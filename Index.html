@@ -848,6 +848,76 @@
       .mobile-detail-actions { gap:7px; }
       .mobile-detail-actions button { padding-left:10px; padding-right:10px; font-size:13px; }
     }
+
+    /* ===== Mobile Responsive v1.0 · Phase 5: Adaptive pickers & overlays ===== */
+    .mobile-product-picker-screen { display:none; position:fixed; inset:0; z-index:120; flex-direction:column; background:var(--bg-app); }
+    .mobile-product-picker-screen.open { display:flex; }
+    .mobile-picker-search { padding:10px 14px; background:#fff; border-bottom:1px solid var(--border); }
+    .mobile-picker-search input { width:100%; min-height:44px; font-size:16px; }
+    .mobile-picker-body { flex:1; min-height:0; overflow:auto; padding:12px 14px; -webkit-overflow-scrolling:touch; }
+    .mobile-picker-actions { flex-wrap:wrap; align-items:center; }
+    .mobile-picker-total { flex:1 0 100%; display:flex; justify-content:space-between; gap:10px; font-size:13px; padding:2px 0; }
+    .mobile-picker-total b { font-size:18px; }
+    .mobile-picker-selected-item { padding:10px 0; border-bottom:1px solid #f1f5f9; }
+    .mobile-picker-item-title { display:flex; flex-direction:column; gap:3px; }
+    .mobile-picker-item-title small { color:var(--text-muted); }
+    .mobile-picker-edit-row { display:grid; grid-template-columns:1fr 1fr auto; align-items:end; gap:8px; margin-top:8px; }
+    .mobile-picker-edit-row label { display:flex; flex-direction:column; gap:4px; color:var(--text-muted); font-size:11px; }
+    .mobile-picker-edit-row input { width:100%; min-width:0; min-height:42px; font-size:16px; }
+    .mobile-picker-remove { min-height:42px; padding:6px 9px; }
+    .mobile-picker-product { padding:10px 0; border-bottom:1px solid #f1f5f9; }
+    .mobile-picker-product button { min-height:42px; padding:7px 9px; flex:0 0 auto; }
+    .mobile-picker-product button:disabled { opacity:.65; }
+    .mobile-sheet-overlay { display:none; position:fixed; inset:0; z-index:125; background:rgba(15,23,42,.48); align-items:flex-end; justify-content:center; }
+    .mobile-sheet-overlay.open { display:flex; }
+    .mobile-bottom-sheet { width:100%; max-width:640px; max-height:88dvh; overflow:auto; background:#fff; border-radius:18px 18px 0 0; padding:8px 16px calc(14px + env(safe-area-inset-bottom)); box-shadow:0 -8px 30px rgba(15,23,42,.14); }
+    .mobile-sheet-grabber,.mobile-choice-grabber { width:42px; height:5px; border-radius:9px; background:#cbd5e1; margin:2px auto 12px; }
+    .mobile-sheet-header { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+    .mobile-sheet-header > div { display:flex; flex-direction:column; gap:3px; }
+    .mobile-sheet-header small { color:var(--text-muted); font-size:12px; }
+    .mobile-sheet-header button { width:42px; height:42px; }
+    .mobile-bottom-sheet > input { width:100%; min-height:44px; font-size:16px; margin-bottom:10px; }
+    .mobile-sheet-list { max-height:52dvh; overflow:auto; }
+    .mobile-sheet-staff { display:flex; align-items:center; gap:10px; min-height:50px; border-bottom:1px solid #f1f5f9; font-size:14px; }
+    .mobile-sheet-staff input { width:20px; height:20px; }
+    .mobile-sheet-staff small { margin-left:auto; color:var(--text-muted); }
+    .mobile-sheet-footer { position:sticky; bottom:0; display:flex; justify-content:space-between; align-items:center; gap:12px; padding-top:12px; background:#fff; }
+    .mobile-sheet-footer button { min-height:48px; min-width:130px; }
+    .mobile-choice-field { display:flex; flex-direction:column; gap:7px; margin-bottom:12px; font-size:13px; font-weight:600; }
+    .mobile-choice-field > span { color:#475569; }
+    .mobile-choice-chips { display:flex; flex-wrap:wrap; gap:7px; }
+    .mobile-choice-chip { background:#fff; color:#475569; border:1px solid var(--border); min-height:44px; padding:8px 13px; }
+    .mobile-choice-chip.active { background:var(--primary-light); color:var(--primary); border-color:var(--primary-border); }
+    .mobile-choice-open { width:100%; min-height:46px; justify-content:space-between; font-size:15px; }
+    .mobile-choice-overlay { display:none; position:fixed; inset:0; z-index:126; background:rgba(15,23,42,.48); align-items:flex-end; justify-content:center; }
+    .mobile-choice-overlay.open { display:flex; }
+    .mobile-choice-panel { width:100%; max-width:640px; max-height:78dvh; overflow:auto; background:#fff; border-radius:18px 18px 0 0; padding:8px 16px calc(16px + env(safe-area-inset-bottom)); }
+    .mobile-choice-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+    .mobile-choice-head button { min-height:42px; width:42px; }
+    .mobile-choice-option { display:block; width:100%; text-align:left; min-height:48px; color:var(--text-main); background:#fff; border:0; border-bottom:1px solid #f1f5f9; border-radius:0; }
+    .mobile-choice-option:hover { background:#f8fafc; color:var(--primary); }
+    .confirm-overlay { position:fixed; inset:0; z-index:140; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(15,23,42,.52); }
+    .confirm-dialog { width:min(100%,380px); background:#fff; border-radius:16px; padding:20px; box-shadow:var(--shadow-md); }
+    .confirm-dialog p { margin:0 0 18px; font-size:14px; }
+    .confirm-actions { display:flex; justify-content:flex-end; gap:9px; }
+    .confirm-actions button { min-height:46px; min-width:92px; }
+    .mobile-scanner-screen { position:fixed; inset:0; z-index:150; display:flex; flex-direction:column; background:#0f172a; color:#fff; }
+    .mobile-scanner-screen > header { min-height:58px; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 12px; }
+    .mobile-scanner-screen > header button { width:44px; height:44px; background:#263449; color:#fff; }
+    .mobile-scanner-content { flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:16px; }
+    #mobile-scanner-video { width:100%; max-height:54dvh; object-fit:cover; border-radius:14px; background:#000; }
+    .mobile-scan-frame { width:min(78vw,330px); height:150px; margin-top:-44dvh; pointer-events:none; border:2px solid #a5b4fc; border-radius:14px; box-shadow:0 0 0 999px rgba(0,0,0,.12); display:flex; align-items:center; }
+    .mobile-scan-frame span { height:2px; width:100%; background:#818cf8; }
+    #mobile-scan-message { color:#e2e8f0; text-align:center; font-size:13px; }
+    .mobile-scan-manual { width:100%; max-width:430px; display:flex; flex-direction:column; gap:9px; }
+    .mobile-scan-manual label { display:flex; flex-direction:column; gap:6px; font-size:12px; color:#cbd5e1; }
+    .mobile-scan-manual input { min-height:46px; font-size:16px; }
+    .mobile-scan-manual button { min-height:48px; }
+    @media (max-width:767px) {
+      #lg-modal { padding:0 !important; align-items:stretch !important; }
+      #lg-modal > div { width:100% !important; max-height:100dvh !important; height:100dvh; border-radius:0 !important; padding:14px !important; overflow:auto; }
+      .mobile-detail-actions { padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+    }
 </style>
 </head>
 <body>
@@ -1275,6 +1345,23 @@
   <footer id="mobile-record-actions" class="mobile-detail-actions"></footer>
 </div>
 
+<div id="mobile-product-picker-screen" aria-hidden="true">
+  <header class="mobile-detail-header">
+    <button type="button" class="sec mobile-back-btn" onclick="closeMobileProductPicker()">←</button>
+    <div class="mobile-detail-title">Chọn sản phẩm</div>
+    <span id="mobile-picker-count" class="badge b-indigo">0 đã chọn</span>
+  </header>
+  <div class="mobile-picker-search"><input id="mobile-picker-search" placeholder="Tìm tên sản phẩm hoặc SKU..." oninput="renderMobilePickerProducts(this.value)"></div>
+  <div class="mobile-picker-body">
+    <section class="mobile-editor-section"><h3>Sản phẩm đã chọn</h3><div id="mobile-picker-selected"></div></section>
+    <section class="mobile-editor-section"><h3>Danh sách sản phẩm</h3><div id="mobile-picker-products"></div></section>
+  </div>
+  <footer class="mobile-detail-actions mobile-picker-actions">
+    <div class="mobile-picker-total"><span>Tổng tiền</span><b id="mobile-picker-total">0 đ</b></div>
+    <button type="button" onclick="confirmMobileProductPicker()">Xác nhận</button>
+  </footer>
+</div>
+
 <div id="zoomBox" style="display:none;position:fixed;z-index:97;width:256px;height:256px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-md);pointer-events:none;padding:4px"><img style="width:100%;height:100%;object-fit:contain"></div>
 <input type="file" id="imgf" accept="image/*" style="display:none">
 <div id="scrl" style="display:none;position:fixed;right:18px;bottom:18px;flex-direction:column;gap:8px;z-index:70"><button onclick="goTop()" title="Lên đầu trang">▲</button><button onclick="goBot()" title="Xuống cuối trang">▼</button></div>
@@ -1663,8 +1750,40 @@ function mobileFormField(label,id,value,opts={}) {
   const type=opts.type||'text', extra=opts.extra||'';
   return `<label class="mobile-form-field"><span>${label}</span><input id="${id}" type="${type}" value="${esc(value==null?'':value)}" ${extra}></label>`;
 }
+let MOBILE_SELECT_OPTIONS = {};
 function mobileFormSelect(label,id,value,options,extra='') {
-  return `<label class="mobile-form-field"><span>${label}</span><select id="${id}" ${extra}>${options.map(o=>`<option value="${esc(o)}" ${String(value)===String(o)?'selected':''}>${esc(o||'-- Chọn --')}</option>`).join('')}</select></label>`;
+  MOBILE_SELECT_OPTIONS[id]={label,options:options.slice()};
+  const choices=options.filter(o=>o!==''),short=choices.length<=3;
+  if(short){
+    return `<div class="mobile-choice-field"><span>${label}</span><input type="hidden" id="${id}" value="${esc(value||'')}"><div class="mobile-choice-chips">${options.filter(o=>o!=='').map(o=>`<button type="button" class="mobile-choice-chip ${String(value)===String(o)?'active':''}" data-choice-id="${id}" data-choice-value="${esc(o)}" onclick="setMobileFormChoiceFromButton(this)">${esc(o)}</button>`).join('')}</div></div>`;
+  }
+  return `<div class="mobile-choice-field"><span>${label}</span><input type="hidden" id="${id}" value="${esc(value||'')}"><button type="button" class="mobile-choice-open sec" onclick="openMobileAdaptiveSelect('${id}')"><span id="${id}-label">${esc(value||'-- Chọn --')}</span><span>⌄</span></button></div>`;
+}
+function setMobileFormChoiceFromButton(button){setMobileFormChoice(button.dataset.choiceId,button.dataset.choiceValue);}
+function setMobileFormChoice(id,value){
+  const input=$(id);if(input)input.value=value;
+  document.querySelectorAll('[data-choice-id="'+id+'"]').forEach(b=>b.classList.toggle('active',b.dataset.choiceValue===value));
+  const label=$(id+'-label');if(label)label.textContent=value||'-- Chọn --';
+  closeMobileAdaptiveSelect();
+  if(id==='m-dv')mobileToggleServiceFields();
+}
+function ensureMobileChoiceOverlay(){
+  let el=$('mobile-choice-overlay');if(el)return el;
+  el=document.createElement('div');el.id='mobile-choice-overlay';el.className='mobile-choice-overlay';
+  el.innerHTML='<div class="mobile-choice-panel"><div class="mobile-choice-grabber"></div><div class="mobile-choice-head"><b id="mobile-choice-title">Chọn mục</b><button type="button" class="sec" onclick="closeMobileAdaptiveSelect()">✕</button></div><div id="mobile-choice-options" class="mobile-choice-options"></div></div>';
+  el.onclick=e=>{if(e.target===el)closeMobileAdaptiveSelect();};
+  document.body.appendChild(el);return el;
+}
+function openMobileAdaptiveSelect(id){
+  const config=MOBILE_SELECT_OPTIONS[id];if(!config)return;
+  const overlay=ensureMobileChoiceOverlay();
+  $('mobile-choice-title').textContent=config.label;
+  $('mobile-choice-options').innerHTML=config.options.filter(o=>o!=='').map(o=>`<button type="button" class="mobile-choice-option ${$(id).value===o?'selected':''}" data-choice-value="${esc(o)}" onclick="setMobileFormChoice('${id}',this.dataset.choiceValue)">${esc(o)}${$(id).value===o?' ✓':''}</button>`).join('');
+  overlay.classList.add('open');document.body.classList.add('mobile-screen-open');
+}
+function closeMobileAdaptiveSelect(){
+  const overlay=$('mobile-choice-overlay');if(overlay)overlay.classList.remove('open');
+  if(!$('mobile-record-screen').classList.contains('open')&&!$('mobile-product-picker-screen')?.classList.contains('open'))document.body.classList.remove('mobile-screen-open');
 }
 function openMobileNewService(){ openMobileEditor('service',null); }
 function openMobileNewOrder(){ openMobileEditor('order',null); }
@@ -1685,6 +1804,7 @@ function openMobileEditor(type,index) {
 }
 function renderMobileEditor(errorText='') {
   const e=MOBILE_EDITOR;if(!e)return;
+  MOBILE_SELECT_OPTIONS={};
   const d=e.data,editing=e.index!=null,titleMap={service:'giao dịch dịch vụ',order:'đơn hàng bán lẻ',product:'sản phẩm',employee:'nhân viên'};
   $('mobile-record-title').textContent=(editing?'Chỉnh sửa ':'Tạo ')+titleMap[e.type];
   let html='';
@@ -1749,6 +1869,141 @@ function mobileShowFormError(message) {
   }
   box.textContent=message;
 }
+
+/* ===== Mobile pickers, confirmation and scanner · Phase 5 ===== */
+let MOBILE_PICKER=null,MOBILE_SHIFT_PICKER=null;
+function openMobileProductPicker(){
+  if(!MOBILE_EDITOR||MOBILE_EDITOR.type!=='order')return;
+  MOBILE_PICKER={items:JSON.parse(JSON.stringify(MOBILE_EDITOR.data.items||[]))};
+  $('mobile-picker-search').value='';
+  renderMobilePicker();
+  $('mobile-product-picker-screen').classList.add('open');
+  $('mobile-product-picker-screen').setAttribute('aria-hidden','false');
+  document.body.classList.add('mobile-screen-open');
+}
+function closeMobileProductPicker(){
+  $('mobile-product-picker-screen').classList.remove('open');
+  $('mobile-product-picker-screen').setAttribute('aria-hidden','true');
+  document.body.classList.toggle('mobile-screen-open',$('mobile-record-screen').classList.contains('open'));
+  MOBILE_PICKER=null;
+}
+function renderMobilePicker(){
+  const items=MOBILE_PICKER.items.filter(x=>x.sp);
+  $('mobile-picker-count').textContent=items.length+' đã chọn';
+  $('mobile-picker-selected').innerHTML=items.length?items.map(x=>{
+    const i=MOBILE_PICKER.items.indexOf(x),h=GX.hh.D.find(p=>p.ten===x.sp);
+    return `<div class="mobile-picker-selected-item">
+      <div class="mobile-picker-item-title"><b>${esc(x.sp)}</b><small>${h?'Tồn kho: '+h.ton:'Sản phẩm'}</small></div>
+      <div class="mobile-picker-edit-row">
+        <label>Số lượng<input type="number" min="1" step="1" value="${esc(x.sl)}" onchange="mobilePickerUpdate(${i},'sl',this.value)"></label>
+        <label>Đơn giá<input type="number" min="0" step="1000" value="${esc(x.dg)}" onchange="mobilePickerUpdate(${i},'dg',this.value)"></label>
+        <button type="button" class="sec mobile-picker-remove" onclick="mobilePickerRemove(${i})">Xóa</button>
+      </div>
+    </div>`;
+  }).join(''):'<p class="hint">Chưa có sản phẩm nào được chọn.</p>';
+  const total=MOBILE_PICKER.items.reduce((a,x)=>a+(+x.sl||0)*(+x.dg||0),0);
+  $('mobile-picker-total').textContent=money(total);
+  renderMobilePickerProducts($('mobile-picker-search').value||'');
+}
+function renderMobilePickerProducts(query=''){
+  if(!MOBILE_PICKER)return;
+  const q=nrm(query),selected=new Set(MOBILE_PICKER.items.filter(x=>x.sp).map(x=>x.sp));
+  const products=GX.hh.D.filter(p=>p.ten&&(!q||nrm(p.ten).includes(q)||nrm(p.sku||'').includes(q)));
+  $('mobile-picker-products').innerHTML=products.length?products.map(p=>{
+    const active=selected.has(p.ten);
+    return `<div class="mobile-picker-product">
+      <div class="mobile-product-row">
+        ${p.img?'<img class="mobile-product-thumb" src="'+esc(p.img)+'" alt="">':'<span class="mobile-product-thumb mobile-product-placeholder">📦</span>'}
+        <span class="mobile-product-main"><b>${esc(p.ten)}</b><small>${esc(p.sku||'Chưa có SKU')} · Tồn: ${p.ton}</small><strong>${money(+p.ban||0)}</strong></span>
+        <button type="button" class="sec" ${active?'disabled':''} onclick="mobilePickerAdd('${esc(p.id)}')">${active?'Đã chọn':'＋ Thêm'}</button>
+      </div>
+    </div>`;
+  }).join(''):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>';
+}
+function mobilePickerAdd(id){
+  const p=GX.hh.D.find(x=>String(x.id)===String(id));if(!p||MOBILE_PICKER.items.some(x=>x.sp===p.ten))return;
+  MOBILE_PICKER.items.push({sp:p.ten,sl:1,dg:p.ban===''||p.ban==null?'':(+p.ban||0)});
+  renderMobilePicker();
+}
+function mobilePickerUpdate(index,field,value){
+  const x=MOBILE_PICKER.items[index];if(!x)return;
+  const n=Number(value);
+  x[field]=value===''?'':(Number.isFinite(n)&&n>=0?n:'');
+  const total=MOBILE_PICKER.items.reduce((a,p)=>a+(+p.sl||0)*(+p.dg||0),0);
+  $('mobile-picker-total').textContent=money(total);
+}
+function mobilePickerRemove(index){MOBILE_PICKER.items.splice(index,1);renderMobilePicker();}
+function confirmMobileProductPicker(){
+  const items=MOBILE_PICKER.items.filter(x=>x.sp&&(+x.sl||0)>0).map(x=>({sp:x.sp,sl:+x.sl,dg:+x.dg||0}));
+  if(!items.length){mobileShowFormError('Hãy chọn ít nhất một sản phẩm và nhập số lượng lớn hơn 0.');closeMobileProductPicker();return;}
+  MOBILE_EDITOR.data.items=items;
+  closeMobileProductPicker();renderMobileOrderItems();
+}
+function openMobileShiftPicker(day,shiftId){
+  const X=xc(),selected=gan(day,shiftId).slice();
+  MOBILE_SHIFT_PICKER={day,shiftId,selected};
+  let overlay=$('mobile-shift-sheet-overlay');
+  if(!overlay){
+    overlay=document.createElement('div');overlay.id='mobile-shift-sheet-overlay';overlay.className='mobile-sheet-overlay';
+    overlay.innerHTML='<div class="mobile-bottom-sheet"><div class="mobile-sheet-grabber"></div><header class="mobile-sheet-header"><div><b>Chọn nhân viên</b><small id="mobile-shift-subtitle"></small></div><button type="button" class="sec" onclick="closeMobileShiftPicker()">✕</button></header><input id="mobile-shift-search" placeholder="Tìm nhân viên..." oninput="renderMobileShiftPicker(this.value)"><div id="mobile-shift-staff-list" class="mobile-sheet-list"></div><footer class="mobile-sheet-footer"><span id="mobile-shift-count"></span><button type="button" onclick="confirmMobileShiftPicker()">Hoàn tất</button></footer></div>';
+    overlay.onclick=e=>{if(e.target===overlay)closeMobileShiftPicker();};document.body.appendChild(overlay);
+  }
+  $('mobile-shift-subtitle').textContent=String(day).padStart(2,'0')+'/'+thang().slice(5)+' · '+(X.ca.find(c=>c.id===shiftId)?.s||'')+'–'+(X.ca.find(c=>c.id===shiftId)?.e||'');
+  $('mobile-shift-search').value='';
+  renderMobileShiftPicker('');
+  overlay.classList.add('open');document.body.classList.add('mobile-screen-open');
+}
+function renderMobileShiftPicker(query=''){
+  if(!MOBILE_SHIFT_PICKER)return;
+  const q=nrm(query),list=M.staff.filter(s=>!q||nrm(s.ten).includes(q));
+  $('mobile-shift-staff-list').innerHTML=list.length?list.map(s=>`
+    <label class="mobile-sheet-staff"><input type="checkbox" ${MOBILE_SHIFT_PICKER.selected.includes(s.ten)?'checked':''} onchange="mobileToggleShiftStaff('${esc(s.ten)}',this.checked)"><span class="employee-color-dot" style="background:${esc(s.mau||'#cbd5e1')}"></span><span>${esc(s.ten)}</span>${s.tia?'<small>Thợ tỉa</small>':''}</label>`).join(''):'<p class="hint">Không tìm thấy nhân viên.</p>';
+  $('mobile-shift-count').textContent='Đã chọn '+MOBILE_SHIFT_PICKER.selected.length+' nhân viên';
+}
+function mobileToggleShiftStaff(name,checked){
+  const a=MOBILE_SHIFT_PICKER.selected,i=a.indexOf(name);if(checked&&i<0)a.push(name);if(!checked&&i>=0)a.splice(i,1);
+  $('mobile-shift-count').textContent='Đã chọn '+a.length+' nhân viên';
+}
+function closeMobileShiftPicker(){
+  const o=$('mobile-shift-sheet-overlay');if(o)o.classList.remove('open');
+  document.body.classList.toggle('mobile-screen-open',$('mobile-record-screen').classList.contains('open')||$('mobile-product-picker-screen').classList.contains('open'));
+  MOBILE_SHIFT_PICKER=null;
+}
+function confirmMobileShiftPicker(){
+  const p=MOBILE_SHIFT_PICKER;if(!p)return;
+  const X=xc();X.gan[p.day]=X.gan[p.day]||{};
+  if(p.selected.length)X.gan[p.day][p.shiftId]=p.selected.slice();else delete X.gan[p.day][p.shiftId];
+  xcSave();closeMobileShiftPicker();renderMobileSchedule();renderSal();
+}
+function mobileScanCodeSet(value){
+  $('hh-q').value=value;hhSearch();closeMobileScanner();
+}
+let MOBILE_SCANNER_STREAM=null,MOBILE_SCANNER_STOP=false;
+function closeMobileScanner(){
+  MOBILE_SCANNER_STOP=true;
+  if(MOBILE_SCANNER_STREAM){MOBILE_SCANNER_STREAM.getTracks().forEach(t=>t.stop());MOBILE_SCANNER_STREAM=null;}
+  const o=$('mobile-scan-screen');if(o)o.remove();
+}
+async function openMobileScanner(){
+  closeMobileScanner();
+  const o=document.createElement('div');o.id='mobile-scan-screen';o.className='mobile-scanner-screen';
+  o.innerHTML='<header><button type="button" onclick="closeMobileScanner()">←</button><b>Quét mã sản phẩm</b><button type="button" onclick="closeMobileScanner()">✕</button></header><div class="mobile-scanner-content"><video id="mobile-scanner-video" autoplay playsinline muted></video><div class="mobile-scan-frame"><span></span></div><p id="mobile-scan-message">Đưa mã vạch vào khung quét</p><div class="mobile-scan-manual"><label>Hoặc nhập SKU thủ công<input id="mobile-scan-sku" placeholder="Nhập mã SKU"></label><button type="button" onclick="mobileScanCodeSet($(\'mobile-scan-sku\').value.trim())">Tìm sản phẩm</button></div></div>';
+  document.body.appendChild(o);document.body.classList.add('mobile-screen-open');
+  try{
+    if(!('BarcodeDetector'in window)||!navigator.mediaDevices?.getUserMedia)throw new Error('Thiết bị hoặc trình duyệt chưa hỗ trợ quét mã tự động.');
+    MOBILE_SCANNER_STREAM=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+    const video=$('mobile-scanner-video');video.srcObject=MOBILE_SCANNER_STREAM;await video.play();
+    const detector=new BarcodeDetector();
+    const loop=async()=>{
+      if(MOBILE_SCANNER_STOP||!$('mobile-scanner-video'))return;
+      try{const results=await detector.detect(video);if(results.length){mobileScanCodeSet(results[0].rawValue);return;}}catch(e){}
+      setTimeout(loop,250);
+    };loop();
+  }catch(err){
+    const msg=$('mobile-scan-message');if(msg)msg.textContent=err.message+' Bạn vẫn có thể nhập SKU thủ công.';
+  }
+}
+
 function mobileToggleServiceFields() {
   const isTrim=$('m-dv').value==='Tỉa';
   $('m-tia-wrap').style.display=isTrim?'block':'none';
@@ -2426,13 +2681,15 @@ const resizeImg = f => new Promise((ok, no) => {
 });
 function ask(msg) {
   return new Promise(ok => {
-    const o = document.createElement('div');
-    o.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:99;display:flex;align-items:center;justify-content:center';
-    o.innerHTML = `<div style="background:#fff;border-radius:12px;padding:20px;max-width:360px;box-shadow:var(--shadow-md)"><p style="margin:0 0 16px">${esc(msg)}</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="sec" id="cfn">Hủy</button><button id="cfy" class="${/^(Nhập|Tải)/.test(msg) ? '' : 'danger'}">${/^(Nhập|Tải)/.test(msg) ? 'Đồng ý' : 'Xóa'}</button></div></div>`;
-    document.body.appendChild(o);
-    const f = v => { o.remove(); ok(v); };
-    o.querySelector('#cfn').onclick = () => f(false);
-    o.querySelector('#cfy').onclick = () => f(true);
+    const o = document.createElement('div');o.className='confirm-overlay';
+    o.innerHTML = `<div class="confirm-dialog" role="dialog" aria-modal="true"><p>${esc(msg)}</p><div class="confirm-actions"><button class="sec" id="cfn">Hủy</button><button id="cfy" class="${/^(Nhập|Tải)/.test(msg) ? '' : 'danger'}">${/^(Nhập|Tải)/.test(msg) ? 'Đồng ý' : 'Xóa'}</button></div></div>`;
+    document.body.appendChild(o);document.body.classList.add('mobile-screen-open');
+    const f = v => { o.remove();document.removeEventListener('keydown',key);document.body.classList.remove('mobile-screen-open');ok(v); };
+    const key=e=>{if(e.key==='Escape'&&isMobileView())f(false);};
+    o.querySelector('#cfn').onclick=()=>f(false);
+    o.querySelector('#cfy').onclick=()=>f(true);
+    o.addEventListener('click',e=>{if(e.target===o&&isMobileView())f(false);});
+    document.addEventListener('keydown',key);
   });
 }
 function Grid(cfg) {
@@ -2813,6 +3070,7 @@ function renameCat(old) {
 }
 async function delCat(n) { if (!await ask('Xóa danh mục "' + n + '"?')) return; try { await run('dmDel', n); if (CAT === n) CAT = ''; await loadCats(); hhSearch(); } catch (e) { alert(e.message); } }
 async function scanCode() {
+  if(isMobileView()){await openMobileScanner();return;}
   const q = $('hh-q'); q.focus();
   try {
     if (!('BarcodeDetector' in window)) throw 0;
@@ -3157,6 +3415,17 @@ async function loadSess() {
   } catch (e) { $('sess').textContent = e.message; }
 }
 async function viewSess(sid, ten) {
+  if(isMobileView()){
+    $('mobile-record-title').textContent='Nhật ký thao tác';
+    $('mobile-record-body').innerHTML='<p class="hint">Đang tải nhật ký...</p>';
+    $('mobile-record-actions').innerHTML='<button type="button" onclick="closeMobileRecord()">Đóng</button>';
+    $('mobile-record-screen').classList.add('open');$('mobile-record-screen').setAttribute('aria-hidden','false');document.body.classList.add('mobile-screen-open');
+    try{
+      const logs=await run('getSessionLog',sid);
+      $('mobile-record-body').innerHTML=mobileDetailSection('Tài khoản', [['Nhân viên',esc(ten)]])+(logs.length?'<div class="mobile-data-cards">'+logs.map(l=>`<div class="mobile-mini-card"><div class="mobile-mini-card-top"><b>${esc(l.loai)}</b><span class="mobile-muted">${esc(l.tg)}</span></div><div class="mobile-muted">${esc(l.mo)}</div></div>`).join('')+'</div>':'<p class="hint">Không có dữ liệu chi tiết.</p>');
+    }catch(e){$('mobile-record-body').innerHTML=`<p class="err">${esc(e.message)}</p>`;}
+    return;
+  }
   $('lg-title').textContent = 'Nhật ký thao tác: ' + ten;
   $('lg-body').innerHTML = '<p class="hint">Đang tải...</p>';
   $('lg-modal').style.display = 'flex';

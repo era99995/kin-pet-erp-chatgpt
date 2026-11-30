@@ -816,6 +816,38 @@
       body.mobile-screen-open .mobile-bottom-nav { display:none !important; }
       body.mobile-screen-open { overflow:hidden; }
     }
+
+    /* ===== Mobile Responsive v1.0 · Phase 4: Full-screen editors ===== */
+    .mobile-editor-section { background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
+    .mobile-editor-section h3 { font-size:14px; margin:0 0 12px; }
+    .mobile-editor-section-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+    .mobile-editor-section-head h3 { margin:0; }
+    .mobile-form-field { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; font-size:13px; font-weight:600; }
+    .mobile-form-field:last-child { margin-bottom:0; }
+    .mobile-form-field > span { color:#475569; }
+    .mobile-form-field input,.mobile-form-field select { width:100%; min-height:46px; font-size:16px; font-weight:400; }
+    .mobile-form-field input[type="color"] { min-height:44px; padding:4px; }
+    .mobile-checklist { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .mobile-checklist label,.mobile-check-row { display:flex; align-items:center; gap:9px; min-height:44px; border:1px solid var(--border); border-radius:9px; padding:8px 10px; font-size:13px; font-weight:500; }
+    .mobile-checklist input,.mobile-check-row input { width:20px; height:20px; flex:0 0 20px; }
+    .mobile-form-error { color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:11px 12px; margin:8px 0; font-size:13px; }
+    .mobile-total-row { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:8px 0; }
+    .mobile-editor-item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #f1f5f9; font-size:13px; }
+    .mobile-editor-item div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+    .mobile-editor-item small { color:var(--text-muted); }
+    .mobile-image-picker { display:flex; align-items:center; gap:12px; margin-bottom:14px; }
+    .mobile-image-picker img,.mobile-image-placeholder { width:76px; height:76px; border-radius:10px; object-fit:contain; background:#f1f5f9; }
+    .mobile-image-placeholder { display:flex; align-items:center; justify-content:center; font-size:28px; }
+    .mobile-list-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:2px 0 3px; color:var(--text-main); font-size:13px; }
+    .mobile-list-toolbar button { min-height:42px; padding:8px 12px; }
+    .mobile-save-success { min-height:55vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:12px; }
+    .mobile-success-icon { width:64px; height:64px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#dcfce7; color:#15803d; font-size:32px; font-weight:700; }
+    .mobile-save-success h2 { font-size:20px; }
+    .mobile-save-success p { color:var(--text-muted); font-size:14px; }
+    @media (max-width:767px) {
+      .mobile-detail-actions { gap:7px; }
+      .mobile-detail-actions button { padding-left:10px; padding-right:10px; font-size:13px; }
+    }
 </style>
 </head>
 <body>
@@ -1623,6 +1655,207 @@ function renderCRM() {
 }
 
 
+
+/* ===== Mobile create/edit forms · Phase 4 ===== */
+let MOBILE_EDITOR = null;
+const mobileDateValue = day => thang() + '-' + String(Math.max(1,Math.min(31,+day||1))).padStart(2,'0');
+function mobileFormField(label,id,value,opts={}) {
+  const type=opts.type||'text', extra=opts.extra||'';
+  return `<label class="mobile-form-field"><span>${label}</span><input id="${id}" type="${type}" value="${esc(value==null?'':value)}" ${extra}></label>`;
+}
+function mobileFormSelect(label,id,value,options,extra='') {
+  return `<label class="mobile-form-field"><span>${label}</span><select id="${id}" ${extra}>${options.map(o=>`<option value="${esc(o)}" ${String(value)===String(o)?'selected':''}>${esc(o||'-- Chọn --')}</option>`).join('')}</select></label>`;
+}
+function openMobileNewService(){ openMobileEditor('service',null); }
+function openMobileNewOrder(){ openMobileEditor('order',null); }
+function openMobileNewProduct(){ openMobileEditor('product',null); }
+function openMobileNewEmployee(){ openMobileEditor('employee',null); }
+function openMobileEditor(type,index) {
+  let data;
+  if(type==='service') data=index==null?{id:'',ngay:new Date().getDate(),khach:'',dv:'',tia:'',ts:[],tien:'',msg:''}:Object.assign({},R[index],{ts:(R[index].ts||[]).slice()});
+  else if(type==='order') data=index==null?{id:'',ngay:new Date().getDate(),khach:'',sdt:'',items:[],tra:'',pt:'',ghichu:'',nguon:''}:JSON.parse(JSON.stringify(GX.ban.D[index]));
+  else if(type==='product') data=index==null?{id:'',ten:'',loai:'',nhap:'',ban:'',ton:'',sku:'',img:''}:Object.assign({},GX.hh.D[index]);
+  else if(type==='employee') data=index==null?{ten:'',tia:false,mau:'#4f46e5',heso:25000,ung:0}:Object.assign({},M.staff[index]);
+  if(!data) return;
+  MOBILE_EDITOR={type,index,data};
+  renderMobileEditor();
+  $('mobile-record-screen').classList.add('open');
+  $('mobile-record-screen').setAttribute('aria-hidden','false');
+  document.body.classList.add('mobile-screen-open');
+}
+function renderMobileEditor(errorText='') {
+  const e=MOBILE_EDITOR;if(!e)return;
+  const d=e.data,editing=e.index!=null,titleMap={service:'giao dịch dịch vụ',order:'đơn hàng bán lẻ',product:'sản phẩm',employee:'nhân viên'};
+  $('mobile-record-title').textContent=(editing?'Chỉnh sửa ':'Tạo ')+titleMap[e.type];
+  let html='';
+  if(e.type==='service'){
+    const staff=M.staff||[];
+    html=`<section class="mobile-editor-section"><h3>Thông tin giao dịch</h3>
+      ${mobileFormField('Ngày giao dịch','m-date',mobileDateValue(d.ngay),{type:'date',extra:'min="'+thang()+'-01" max="'+thang()+'-'+String(new Date(+thang().slice(0,4),+thang().slice(5),0).getDate()).padStart(2,'0')+'"'})}
+      ${mobileFormField('Tên khách hàng','m-khach',d.khach)}
+      ${mobileFormSelect('Loại dịch vụ','m-dv',d.dv,['','Tắm','Cạo','Tỉa'],'onchange="mobileToggleServiceFields()"')}
+      <div id="m-tia-wrap" style="display:${d.dv==='Tỉa'?'block':'none'}">${mobileFormSelect('Thợ tỉa','m-tia',d.tia,['',...staff.filter(x=>x.tia).map(x=>x.ten)])}</div>
+      <div class="mobile-form-field"><span>Nhân viên thực hiện</span><div class="mobile-checklist" id="m-staff-checklist">${staff.map(st=>`<label><input type="checkbox" data-mstaff="${esc(st.ten)}" ${(d.ts||[]).includes(st.ten)?'checked':''}> <span>${esc(st.ten)}</span></label>`).join('')||'<p class="hint">Chưa có nhân viên.</p>'}</div></div>
+      ${mobileFormField('Tiền khách trả (VNĐ)','m-tien',d.tien,{type:'number',extra:'inputmode="numeric" min="0" step="1000"'})}
+    </section>`;
+  } else if(e.type==='order'){
+    html=`<section class="mobile-editor-section"><h3>Thông tin khách hàng</h3>
+      ${mobileFormField('Ngày giao dịch','m-date',mobileDateValue(d.ngay),{type:'date',extra:'min="'+thang()+'-01" max="'+thang()+'-'+String(new Date(+thang().slice(0,4),+thang().slice(5),0).getDate()).padStart(2,'0')+'"'})}
+      ${mobileFormField('Tên khách hàng','m-khach',d.khach)}
+      ${mobileFormField('Số điện thoại','m-sdt',d.sdt,{type:'tel',extra:'inputmode="tel"'})}
+    </section>
+    <section class="mobile-editor-section"><div class="mobile-editor-section-head"><h3>Sản phẩm trong đơn</h3><button type="button" class="sec" onclick="openMobileProductPicker()">＋ Thêm</button></div>
+      <div id="m-order-items"></div>
+    </section>
+    <section class="mobile-editor-section"><h3>Thanh toán</h3>
+      <div class="mobile-total-row"><span>Tổng đơn hàng</span><b id="m-order-total">${money(ordTotal(d))}</b></div>
+      ${mobileFormField('Khách trả (VNĐ)','m-tra',d.tra,{type:'number',extra:'inputmode="numeric" min="0" step="1000"'})}
+      ${mobileFormSelect('Phương thức thanh toán','m-pt',d.pt,['','Tiền mặt','Chuyển khoản'])}
+      ${mobileFormField('Ghi chú','m-ghichu',d.ghichu)}
+      <div class="mobile-total-row"><span>Còn nợ</span><b id="m-order-debt" class="mobile-debt">${money(Math.max(0,ordTotal(d)-(+d.tra||0)))}</b></div>
+    </section>`;
+  } else if(e.type==='product'){
+    html=`<section class="mobile-editor-section"><h3>Thông tin sản phẩm</h3>
+      <div class="mobile-image-picker">
+        ${d.img?`<img id="m-product-preview" src="${esc(d.img)}" alt="">`:'<div id="m-product-preview" class="mobile-image-placeholder">📦</div>'}
+        <button type="button" class="sec" onclick="mobilePickProductImage()">Chụp / chọn ảnh</button>
+      </div>
+      ${mobileFormField('Tên sản phẩm','m-ten',d.ten)}
+      ${mobileFormField('Mã SKU','m-sku',d.sku)}
+      ${mobileFormSelect('Danh mục','m-loai',d.loai,['',...CATS])}
+    </section>
+    <section class="mobile-editor-section"><h3>Giá và tồn kho</h3>
+      ${mobileFormField('Giá nhập (VNĐ)','m-nhap',d.nhap,{type:'number',extra:'inputmode="numeric" min="0" step="1000"'})}
+      ${mobileFormField('Giá bán (VNĐ)','m-ban',d.ban,{type:'number',extra:'inputmode="numeric" min="0" step="1000"'})}
+      ${mobileFormField('Số lượng tồn','m-ton',d.ton,{type:'number',extra:'inputmode="numeric" min="0" step="1"'})}
+    </section>`;
+  } else if(e.type==='employee'){
+    html=`<section class="mobile-editor-section"><h3>Thông tin nhân viên</h3>
+      ${mobileFormField('Tên nhân viên','m-ten',d.ten)}
+      ${mobileFormField('Lương theo giờ (VNĐ)','m-heso',d.heso,{type:'number',extra:'inputmode="numeric" min="0" step="1000"'})}
+      <label class="mobile-check-row"><input type="checkbox" id="m-tia-employee" ${d.tia?'checked':''}> <span>Có thể đảm nhận công việc thợ tỉa</span></label>
+      <label class="mobile-form-field"><span>Màu nhận diện nhân viên</span><input id="m-mau" type="color" value="${esc(d.mau||'#4f46e5')}"></label>
+    </section>`;
+  }
+  $('mobile-record-body').innerHTML=html+(errorText?`<div class="mobile-form-error" id="mobile-form-error">${esc(errorText)}</div>`:'');
+  $('mobile-record-actions').innerHTML=`<button type="button" class="sec" onclick="closeMobileRecord()">Hủy</button><button type="button" id="mobile-editor-save" onclick="saveMobileEditor()">Lưu</button>`;
+  if(e.type==='order') renderMobileOrderItems();
+}
+function mobileToggleServiceFields() {
+  const isTrim=$('m-dv').value==='Tỉa';
+  $('m-tia-wrap').style.display=isTrim?'block':'none';
+}
+function mobileRenderOrderTotals() {
+  const d=MOBILE_EDITOR&&MOBILE_EDITOR.data;if(!d||MOBILE_EDITOR.type!=='order')return;
+  $('m-order-total').textContent=money(ordTotal(d));
+  $('m-order-debt').textContent=money(Math.max(0,ordTotal(d)-(+($('m-tra').value)||0)));
+}
+function renderMobileOrderItems() {
+  const d=MOBILE_EDITOR&&MOBILE_EDITOR.data;if(!d||MOBILE_EDITOR.type!=='order'||!$('m-order-items'))return;
+  const items=(d.items||[]).filter(x=>x.sp);
+  $('m-order-items').innerHTML=items.length?items.map(x=>`<div class="mobile-editor-item"><div><b>${esc(x.sp)}</b><small>${x.sl} × ${money(+x.dg||0)}</small></div><strong>${money((+x.sl||0)*(+x.dg||0))}</strong></div>`).join(''):'<p class="hint">Chưa chọn sản phẩm. Bấm “Thêm” để chọn hàng hóa.</p>';
+  mobileRenderOrderTotals();
+}
+async function mobilePickProductImage() {
+  const inp=$('imgf');if(!inp)return;
+  inp.onchange=async()=>{
+    const file=inp.files&&inp.files[0];inp.value='';if(!file)return;
+    try{
+      $('mobile-editor-save').disabled=true;
+      const base64=await resizeImg(file);
+      const url=await run('uploadImg',$('m-ten').value||'sanpham',base64);
+      MOBILE_EDITOR.data.img=url;
+      const p=$('m-product-preview');
+      if(p){p.outerHTML=`<img id="m-product-preview" src="${esc(url)}" alt="">`;}
+    }catch(err){renderMobileEditor('Không tải được ảnh: '+err.message);}
+    finally{const b=$('mobile-editor-save');if(b)b.disabled=false;}
+  };
+  inp.click();
+}
+function mobileReadDate() {
+  const value=$('m-date').value;
+  if(!value||value.slice(0,7)!==thang())throw new Error('Ngày giao dịch phải thuộc tháng đang chọn.');
+  return +value.slice(8,10);
+}
+function showMobileSaveSummary(type,id,index) {
+  const titleMap={service:'Giao dịch dịch vụ',order:'Đơn hàng bán lẻ',product:'Sản phẩm',employee:'Nhân viên'};
+  $('mobile-record-title').textContent='Lưu thành công';
+  $('mobile-record-body').innerHTML=`<div class="mobile-save-success"><div class="mobile-success-icon">✓</div><h2>${titleMap[type]} đã được lưu</h2><p>Dữ liệu đã được cập nhật thành công.</p></div>`;
+  $('mobile-record-actions').innerHTML=`<button type="button" class="sec" onclick="closeMobileRecord()">Đóng</button><button type="button" onclick="openMobileRecord('${type}',${index})">Xem chi tiết</button><button type="button" onclick="createAnotherMobileRecord('${type}')">Tạo tiếp</button>`;
+  MOBILE_DETAIL={type,index,id};MOBILE_EDITOR=null;
+}
+function createAnotherMobileRecord(type) {
+  if(type==='service')openMobileNewService();
+  else if(type==='order')openMobileNewOrder();
+  else if(type==='product')openMobileNewProduct();
+  else if(type==='employee')openMobileNewEmployee();
+}
+async function saveMobileEditor() {
+  const e=MOBILE_EDITOR;if(!e)return;
+  const btn=$('mobile-editor-save');if(btn)btn.disabled=true;
+  try{
+    const d=e.data;let id=d.id||'',idx=-1;
+    if(e.type==='service'){
+      const day=mobileReadDate(),dv=$('m-dv').value,tien=Number($('m-tien').value);
+      const tia=dv==='Tỉa'?$('m-tia').value:'';
+      const ts=[...document.querySelectorAll('[data-mstaff]:checked')].map(x=>x.dataset.mstaff).filter(n=>n!==tia);
+      const khach=$('m-khach').value.trim();
+      if(!dv)throw new Error('Vui lòng chọn loại dịch vụ.');
+      if(!(tien>0))throw new Error('Vui lòng nhập số tiền lớn hơn 0.');
+      if(dv==='Tỉa'&&!tia)throw new Error('Vui lòng chọn thợ tỉa.');
+      if(dv!=='Tỉa'&&!ts.length)throw new Error('Vui lòng chọn ít nhất một nhân viên thực hiện.');
+      const out=await run('saveRows',thang(),[{id,ngay:day,khach,dv,tia,ts,tien}]);
+      if(out[0]&&out[0].error)throw new Error(out[0].error);
+      id=out[0].id;
+      M=await run('getMonth',thang());buildRows();renderServiceRecords();idx=R.findIndex(x=>x.id===id);
+    } else if(e.type==='order'){
+      const day=mobileReadDate(),khach=$('m-khach').value.trim(),sdt=$('m-sdt').value.replace(/\D/g,'');
+      const items=(d.items||[]).filter(x=>x.sp&&(+x.sl||0)>0);
+      const tra=Number($('m-tra').value)||0,pt=$('m-pt').value,ghichu=$('m-ghichu').value.trim();
+      if(!items.length)throw new Error('Vui lòng chọn ít nhất một sản phẩm và nhập số lượng.');
+      if(tra<0)throw new Error('Số tiền khách trả không hợp lệ.');
+      const out=await run('banSave',thang(),[{id,ngay:day,khach,sdt,items,tra,pt,ghichu}]);
+      id=out[0];await GX.ban.reload();renderMobileOrders();idx=GX.ban.D.findIndex(x=>x.id===id);
+    } else if(e.type==='product'){
+      const ten=$('m-ten').value.trim(),sku=$('m-sku').value.trim(),loai=$('m-loai').value;
+      const nhap=$('m-nhap').value===''?'':Number($('m-nhap').value),ban=$('m-ban').value===''?'':Number($('m-ban').value),ton=$('m-ton').value===''?'':Number($('m-ton').value);
+      if(!ten)throw new Error('Vui lòng nhập tên sản phẩm.');
+      if([nhap,ban,ton].some(x=>x!==''&&(!Number.isFinite(x)||x<0)))throw new Error('Giá và số lượng không được âm hoặc không hợp lệ.');
+      const out=await run('hhSave',[{id,ten,sku,loai,nhap,ban,ton,img:d.img||''}]);
+      id=out[0];await GX.hh.reload();await loadCats();renderMobileInventory();idx=GX.hh.D.findIndex(x=>x.id===id);
+    } else if(e.type==='employee'){
+      const ten=$('m-ten').value.trim(),tia=$('m-tia-employee').checked,heso=Number($('m-heso').value)||0,mau=$('m-mau').value;
+      if(!ten)throw new Error('Vui lòng nhập tên nhân viên.');
+      if(/[,"<>]/.test(ten))throw new Error('Tên không hợp lệ: không dùng dấu phẩy, nháy hoặc dấu ngoặc nhọn.');
+      if(e.index!=null&&ten!==d.ten)await run('renameStaff',thang(),d.ten,ten);
+      await run('saveStaff',thang(),{ten,tia,heso,mau,ung:d.ung||0});
+      M=await run('getMonth',thang());buildRows();renderNV();idx=M.staff.findIndex(x=>x.ten===ten);
+    }
+    closeMobileRecord();
+    showMobileSaveSummary(e.type,id,idx);
+  }catch(err){
+    renderMobileEditor(err.message);
+  }finally{
+    const b=$('mobile-editor-save');if(b)b.disabled=false;
+  }
+}
+async function deleteMobileRecord() {
+  const d=MOBILE_DETAIL;if(!d)return;
+  const labels={service:'giao dịch dịch vụ',order:'đơn hàng',product:'sản phẩm',employee:'nhân viên'};
+  if(!await ask('Xóa '+labels[d.type]+' này?'))return;
+  try{
+    if(d.type==='service')await run('deleteEntry',R[d.index].id);
+    else if(d.type==='order')await run('banDel',GX.ban.D[d.index].id);
+    else if(d.type==='product')await run('hhDel',GX.hh.D[d.index].id);
+    else if(d.type==='employee')await run('delStaff',thang(),M.staff[d.index].ten);
+    if(d.type==='service'){M=await run('getMonth',thang());buildRows();renderServiceRecords();}
+    if(d.type==='order'){await GX.ban.reload();renderMobileOrders();}
+    if(d.type==='product'){await GX.hh.reload();renderMobileInventory();}
+    if(d.type==='employee'){M=await run('getMonth',thang());buildRows();renderNV();}
+    closeMobileRecord();
+  }catch(err){$('mobile-record-body').insertAdjacentHTML('beforeend',`<p class="mobile-form-error">${esc(err.message)}</p>`);}
+}
+
 /* ===== Mobile record lists and full-screen detail views · Phase 3 ===== */
 function isMobileView() { return window.matchMedia('(max-width: 767px)').matches; }
 let MOBILE_DETAIL = null;
@@ -1630,28 +1863,29 @@ let MOBILE_DETAIL = null;
 function renderServiceRecords() {
   if (!isMobileView()) { $('mobile-service-list').innerHTML = ''; renderGrid(); return; }
   const rows = R.map((r, i) => ({ r, i })).filter(x => !isEmpty(x.r));
-  $('mobile-service-list').innerHTML = rows.length ? rows.map(({r,i}) => `
+  $('mobile-service-list').innerHTML = `<div class="mobile-list-toolbar"><b>Giao dịch tháng này</b><button type="button" onclick="openMobileNewService()">＋ Thêm giao dịch</button></div>` + (rows.length ? rows.map(({r,i}) => `
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('service',${i})">
       <div class="mobile-card-heading"><b>${esc(r.khach || 'Khách vãng lai')}</b><strong>${money(+r.tien || 0)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${esc(r.dv || 'Chưa chọn dịch vụ')}</div>
       <div class="mobile-card-stats"><span>${r.ts.length ? esc(r.ts.join(', ')) : (r.tia ? 'Thợ tỉa: ' + esc(r.tia) : 'Chưa phân công')}</span><span class="mobile-status ${r.msg && r.msg[0] === '✓' ? 'ok' : 'pending'}">${esc(r.msg || 'Chưa lưu')}</span></div>
-    </button>`).join('') : '<p class="hint">Chưa có giao dịch dịch vụ trong tháng này.</p>';
+    </button>`).join('') : '<p class="hint">Chưa có giao dịch dịch vụ trong tháng này.</p>');
 }
 function renderMobileOrders() {
   if (!GX.ban || !GX.ban.D) return;
   const rows = GX.ban.D.map((r,i)=>({r,i})).filter(x=>x.r && (x.r.id || x.r.khach || (x.r.items||[]).some(p=>p.sp)));
-  $('mobile-order-list').innerHTML = rows.length ? rows.map(({r,i})=>{
+  $('mobile-order-list').innerHTML = `<div class="mobile-list-toolbar"><b>Đơn hàng trong tháng</b><button type="button" onclick="openMobileNewOrder()">＋ Tạo đơn</button></div>` + (rows.length ? rows.map(({r,i})=>{
     const total=ordTotal(r), paid=+r.tra||0, status=total>0?(paid>=total?'Hoàn thành':paid>0?'Chưa hoàn thành':'Còn nợ'):'Chưa có giá trị';
     return `<button type="button" class="mobile-record-card" onclick="openMobileRecord('order',${i})">
       <div class="mobile-card-heading"><b>${esc(r.khach || 'Khách lẻ')}</b><strong>${money(total)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${(r.items||[]).filter(p=>p.sp).length} mặt hàng</div>
       <div class="mobile-card-stats"><span>Khách trả: ${money(paid)}</span><span class="mobile-status ${status==='Hoàn thành'?'ok':'pending'}">${status}</span></div>
     </button>`;
-  }).join('') : '<p class="hint">Chưa có đơn hàng trong tháng này.</p>';
+  }).join('') : '<p class="hint">Chưa có đơn hàng trong tháng này.</p>');
 }
 function renderMobileInventory() {
   if (!GX.hh || !GX.hh.D) return;
   const cats=['',...CATS], target=$('mobile-inventory-filters'), list=$('mobile-inventory-list');
+  list.innerHTML=`<div class="mobile-list-toolbar"><b>Sản phẩm trong kho</b><button type="button" onclick="openMobileNewProduct()">＋ Thêm</button></div>`;
   target.innerHTML=cats.map(n=>`<button type="button" class="mobile-filter-chip ${CAT===n?'active':''}" onclick="setMobileInventoryCategory('${esc(n)}')">${n?esc(n):'Tất cả'}</button>`).join('');
   const q=nrm($('hh-q').value||'');
   const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>(!CAT||x.r.loai===CAT)&&(!q||nrm(x.r.ten).includes(q)||nrm(x.r.sku||'').includes(q)));
@@ -1670,11 +1904,11 @@ function setMobileInventoryCategory(name) {
 }
 function renderMobileEmployees() {
   const target=$('mobile-employee-list');
-  target.innerHTML=M.staff.length?M.staff.map((s,i)=>`
+  target.innerHTML=`<div class="mobile-list-toolbar"><b>Nhân viên tháng này</b><button type="button" onclick="openMobileNewEmployee()">＋ Thêm</button></div>`+(M.staff.length?M.staff.map((s,i)=>`
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('employee',${i})">
       <div class="mobile-card-heading"><b>${esc(s.ten)}</b><span class="employee-color-dot" style="background:${esc(s.mau||'#cbd5e1')}"></span></div>
       <div class="mobile-card-stats"><span>${s.tia?'Có thể làm thợ tỉa':'Nhân viên'}</span><span>${money(+s.heso||0)}/giờ</span></div>
-    </button>`).join(''):'<p class="hint">Chưa có nhân viên trong tháng này.</p>';
+    </button>`).join(''):'<p class="hint">Chưa có nhân viên trong tháng này.</p>');
 }
 function renderMobileSchedule() {
   const target=$('mobile-xc-view'); if(!target) return;
@@ -1718,7 +1952,7 @@ function openMobileRecord(type,index) {
   $('mobile-record-title').textContent=title;
   $('mobile-record-body').innerHTML=body;
   $('mobile-record-actions').innerHTML=`<button type="button" class="sec" onclick="closeMobileRecord()">Đóng</button>`+
-    (['product','order','service','employee'].includes(type)?`<button type="button" onclick="openMobileEditor('${type}',${index})">Chỉnh sửa</button>`:'');
+    (['product','order','service','employee'].includes(type)?`<button type="button" class="sec" onclick="deleteMobileRecord()">Xóa</button><button type="button" onclick="openMobileEditor('${type}',${index})">Chỉnh sửa</button>`:'');
   $('mobile-record-screen').classList.add('open');
   $('mobile-record-screen').setAttribute('aria-hidden','false');
   document.body.classList.add('mobile-screen-open');
@@ -1727,7 +1961,7 @@ function closeMobileRecord() {
   $('mobile-record-screen').classList.remove('open');
   $('mobile-record-screen').setAttribute('aria-hidden','true');
   document.body.classList.remove('mobile-screen-open');
-  MOBILE_DETAIL=null;
+  MOBILE_DETAIL=null;MOBILE_EDITOR=null;
 }
 
 async function loadFinance() {

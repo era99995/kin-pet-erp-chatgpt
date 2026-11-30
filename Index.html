@@ -700,6 +700,49 @@
       body.drawer-open { overflow:hidden; }
     }
 
+ 
+    /* ===== Mobile Responsive v1.0 · Phase 2: Dashboard ===== */
+    .mobile-data-cards { display:none; }
+    .db-customer-kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+    .db-customer-kpi { background:#f8fafc; padding:10px; border-radius:8px; border:1px solid var(--border); min-width:0; }
+    .db-customer-kpi div { font-size:11.5px; color:var(--text-muted); }
+    .db-customer-kpi strong { display:block; font-size:18px; margin-top:2px; }
+    .mobile-mini-card { background:#fff; border:1px solid var(--border); border-radius:10px; padding:11px 12px; min-width:0; }
+    .mobile-mini-card-top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; min-width:0; }
+    .mobile-mini-card-top > :first-child { min-width:0; overflow-wrap:anywhere; }
+    .mobile-mini-card-top strong { white-space:nowrap; flex-shrink:0; }
+    .mobile-meta-row { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:7px; color:var(--text-muted); font-size:12px; }
+    .mobile-muted { color:var(--text-muted); font-size:12px; margin-top:4px; overflow-wrap:anywhere; }
+    .mobile-debt { color:#dc2626; font-style:normal; font-weight:600; }
+    @media (max-width:767px) {
+      #t-db { display:flex; flex-direction:column; gap:12px; }
+      #t-db > .kpi-grid { order:1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:0; }
+      #t-db > .dash-grid-2, #t-db > .dash-grid-equal { display:contents; }
+      #t-db > .dash-grid-2 > .card:first-child { order:2; }
+      #t-db > .dash-grid-equal > .card:first-child { order:3; }
+      #t-db > .dash-grid-equal > .card:nth-child(2) { order:4; }
+      #t-db > .dash-grid-2 > .card:nth-child(2) { order:5; }
+      #t-db > .card:last-child { order:6; }
+      #t-db .card { padding:14px; margin:0 !important; border-radius:12px; }
+      #t-db .kpi-card { padding:12px; min-height:118px; gap:2px; }
+      #t-db .kpi-label { font-size:12px; line-height:1.35; }
+      #t-db .kpi-icon { width:30px; height:30px; }
+      #t-db .kpi-val { font-size:clamp(17px,4.8vw,21px); line-height:1.25; overflow-wrap:anywhere; }
+      #t-db .kpi-sub { font-size:11px; line-height:1.35; }
+      #t-db .card-head { align-items:flex-start; gap:8px; }
+      #t-db .card-title { font-size:15px; }
+      #t-db .dash-grid-2 > .card:first-child > div[style*="height:250px"] { height:210px !important; }
+      #t-db .rev-period-btn { min-height:40px; flex:1 1 auto; padding:7px 8px; }
+      #t-db .desktop-data-table { display:none; }
+      #t-db .mobile-data-cards { display:flex; flex-direction:column; gap:8px; }
+      #t-db .db-customer-kpis { gap:6px; }
+      #t-db .db-customer-kpi { padding:9px 7px; }
+      #t-db .db-customer-kpi div { font-size:10.5px; line-height:1.3; }
+      #t-db .db-customer-kpi strong { font-size:17px; }
+      #t-db .shortcut-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+      #t-db .sc-btn { min-height:64px; padding:10px; }
+    }
+
 </style>
 </head>
 <body>
@@ -1342,45 +1385,43 @@ async function loadDashboard() {
 
     // 3. Thống kê khách hàng giao dịch
     const topCusts = d.crm.list.slice(0, 4);
-    $('db-crm-stats').innerHTML = `
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px">
-        <div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid var(--border)">
-          <div style="font-size:11.5px;color:var(--text-muted)">Khách có tên/SĐT</div>
-          <div style="font-size:18px;font-weight:700;margin-top:2px">${d.crm.totalCustomers}</div>
-        </div>
-        <div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid var(--border)">
-          <div style="font-size:11.5px;color:var(--text-muted)">Khách quay lại (≥2 lần)</div>
-          <div style="font-size:18px;font-weight:700;color:var(--primary);margin-top:2px">${d.crm.repeatCustomers}</div>
-        </div>
-        <div style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid var(--border)">
-          <div style="font-size:11.5px;color:var(--text-muted)">Khách đang nợ</div>
-          <div style="font-size:18px;font-weight:700;color:#dc2626;margin-top:2px">${d.crm.debtCustomers}</div>
-        </div>
-      </div>
-      ${topCusts.length ? `<table class="t"><tr><th>Khách hàng</th><th class="r">Số lượt</th><th class="r">Tổng chi</th></tr>` +
-        topCusts.map(c => `<tr><td><b>${esc(c.ten)}</b>${c.sdt ? `<br><small style="color:var(--text-muted)">${esc(fmtPhone(c.sdt))}</small>` : ''}</td><td class="r">${c.dvCount + c.banCount}</td><td class="r"><b>${money(c.totalSpent)}</b></td></tr>`).join('') +
-        `</table>` : `<p class="hint">Chưa có giao dịch gắn tên khách hàng trong tháng này.</p>`}`;
+    const crmStats = `
+      <div class="db-customer-kpis">
+        <div class="db-customer-kpi"><div>Khách có tên/SĐT</div><strong>${d.crm.totalCustomers}</strong></div>
+        <div class="db-customer-kpi"><div>Khách quay lại (≥2 lần)</div><strong>${d.crm.repeatCustomers}</strong></div>
+        <div class="db-customer-kpi"><div>Khách đang nợ</div><strong>${d.crm.debtCustomers}</strong></div>
+      </div>`;
+    const crmDesktop = topCusts.length ? `<div class="desktop-data-table"><table class="t"><tr><th>Khách hàng</th><th class="r">Số lượt</th><th class="r">Tổng chi</th></tr>` +
+      topCusts.map(c => `<tr><td><b>${esc(c.ten)}</b>${c.sdt ? `<br><small style="color:var(--text-muted)">${esc(fmtPhone(c.sdt))}</small>` : ''}</td><td class="r">${c.dvCount + c.banCount}</td><td class="r"><b>${money(c.totalSpent)}</b></td></tr>`).join('') + `</table></div>` : `<p class="hint">Chưa có giao dịch gắn tên khách hàng trong tháng này.</p>`;
+    const crmMobile = topCusts.length ? `<div class="mobile-data-cards">` + topCusts.map(c => `
+      <div class="mobile-mini-card">
+        <div class="mobile-mini-card-top"><b>${esc(c.ten)}</b><strong>${money(c.totalSpent)}</strong></div>
+        ${c.sdt ? `<div class="mobile-muted">${esc(fmtPhone(c.sdt))}</div>` : ''}
+        <div class="mobile-meta-row"><span>${c.dvCount + c.banCount} lượt giao dịch</span><span>${c.debt > 0 ? '<em class="mobile-debt">Nợ: ' + money(c.debt) + '</em>' : 'Không còn nợ'}</span></div>
+      </div>`).join('') + `</div>` : `<p class="hint">Chưa có giao dịch gắn tên khách hàng trong tháng này.</p>`;
+    $('db-crm-stats').innerHTML = crmStats + crmDesktop + crmMobile;
 
     // 4. Tình hình tồn kho
     const inv = d.inventory;
-    $('db-inv-box').innerHTML = `
-      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-        <span class="badge b-gray">Tổng mặt hàng: ${inv.totalSku}</span>
-        <span class="badge b-red">Hết hàng (≤0): ${inv.outCount}</span>
-        <span class="badge b-amber">Sắp hết (1–5): ${inv.lowCount}</span>
-      </div>
-      ${inv.alerts.length ? `<table class="t"><tr><th>Sản phẩm</th><th>Danh mục</th><th class="r">Tồn kho</th></tr>` +
-        inv.alerts.map(x => `<tr><td>${esc(x.ten)}${x.sku ? ` <small style="color:var(--text-muted)">(${esc(x.sku)})</small>` : ''}</td><td><span class="badge b-gray">${esc(x.loai)}</span></td><td class="r"><span class="badge ${x.ton <= 0 ? 'b-red' : 'b-amber'}">${x.ton}</span></td></tr>`).join('') +
-        `</table>` : `<p class="hint" style="color:#059669">✓ Tất cả sản phẩm hiện đều có tồn kho an toàn (> 5).</p>`}`;
+    const invDesktop = inv.alerts.length ? `<div class="desktop-data-table"><table class="t"><tr><th>Sản phẩm</th><th>Danh mục</th><th class="r">Tồn kho</th></tr>` +
+      inv.alerts.map(x => `<tr><td>${esc(x.ten)}${x.sku ? ` <small style="color:var(--text-muted)">(${esc(x.sku)})</small>` : ''}</td><td><span class="badge b-gray">${esc(x.loai)}</span></td><td class="r"><span class="badge ${x.ton <= 0 ? 'b-red' : 'b-amber'}">${x.ton}</span></td></tr>`).join('') + `</table></div>` : `<p class="hint" style="color:#059669">✓ Tất cả sản phẩm hiện đều có tồn kho an toàn (> 5).</p>`;
+    const invMobile = inv.alerts.length ? `<div class="mobile-data-cards">` + inv.alerts.slice(0, 5).map(x => `
+      <div class="mobile-mini-card">
+        <div class="mobile-mini-card-top"><b>${esc(x.ten)}</b><span class="badge ${x.ton <= 0 ? 'b-red' : 'b-amber'}">${x.ton <= 0 ? 'Hết hàng' : 'Còn ' + x.ton}</span></div>
+        <div class="mobile-meta-row"><span>${esc(x.loai || 'Chưa phân loại')}</span>${x.sku ? '<span>SKU: ' + esc(x.sku) + '</span>' : ''}</div>
+      </div>`).join('') + `</div>` : `<p class="hint" style="color:#059669">✓ Tất cả sản phẩm hiện đều có tồn kho an toàn (> 5).</p>`;
+    $('db-inv-box').innerHTML = invDesktop + invMobile;
 
     // 5. Giao dịch gần đây
-    $('db-recent-box').innerHTML = d.recent.length ? `<table class="t"><tr><th>Ngày</th><th>Phân hệ</th><th>Khách / Nội dung</th><th class="r">Giá trị</th></tr>` +
-      d.recent.map(r => `<tr>
-        <td style="white-space:nowrap">${String(r.ngay).padStart(2, '0')}/${thang().slice(5)}</td>
-        <td><span class="badge ${r.loai === 'Dịch vụ' ? 'b-indigo' : 'b-green'}">${esc(r.loai)}</span></td>
-        <td><b>${esc(r.khach)}</b><br><small style="color:var(--text-muted)">${esc(r.mota)}</small></td>
-        <td class="r"><b>${money(r.tien)}</b></td>
-      </tr>`).join('') + `</table>` : `<p class="hint">Chưa phát sinh giao dịch nào trong tháng ${thang()}.</p>`;
+    const recentDesktop = d.recent.length ? `<div class="desktop-data-table"><table class="t"><tr><th>Ngày</th><th>Phân hệ</th><th>Khách / Nội dung</th><th class="r">Giá trị</th></tr>` +
+      d.recent.map(r => `<tr><td style="white-space:nowrap">${String(r.ngay).padStart(2, '0')}/${thang().slice(5)}</td><td><span class="badge ${r.loai === 'Dịch vụ' ? 'b-indigo' : 'b-green'}">${esc(r.loai)}</span></td><td><b>${esc(r.khach)}</b><br><small style="color:var(--text-muted)">${esc(r.mota)}</small></td><td class="r"><b>${money(r.tien)}</b></td></tr>`).join('') + `</table></div>` : `<p class="hint">Chưa phát sinh giao dịch nào trong tháng ${thang()}.</p>`;
+    const recentMobile = d.recent.length ? `<div class="mobile-data-cards">` + d.recent.map(r => `
+      <div class="mobile-mini-card">
+        <div class="mobile-mini-card-top"><b>${esc(r.khach || r.mota || 'Giao dịch')}</b><strong>${money(r.tien)}</strong></div>
+        <div class="mobile-meta-row"><span class="badge ${r.loai === 'Dịch vụ' ? 'b-indigo' : 'b-green'}">${esc(r.loai)}</span><span>${String(r.ngay).padStart(2, '0')}/${thang().slice(5)}</span></div>
+        ${r.khach && r.mota ? `<div class="mobile-muted">${esc(r.mota)}</div>` : ''}
+      </div>`).join('') + `</div>` : `<p class="hint">Chưa phát sinh giao dịch nào trong tháng ${thang()}.</p>`;
+    $('db-recent-box').innerHTML = recentDesktop + recentMobile;
 
     // 6. Lối tắt truy cập nhanh
     const shortcuts = [

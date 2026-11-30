@@ -1254,6 +1254,7 @@ async function start() {
   renderMobileNavigation();
 
   CUR = allowedIds.includes('db') ? 'db' : (allowedIds[0] || 'nhap');
+  renderMobileNavigation();
   VER = null; STALE = false;
   $('thang').value = TODAY;
   load();

@@ -237,6 +237,50 @@ function getMonth(t, thang) {
   }
   return { staff: st.map(r => ({ ten: r[1], tia: r[2] === true, mau: r[3], heso: +r[4] || 0, ung: +r[5] || 0 })), rows: rows_(thang), xc: xc_(thang), rate: getRate_() };
 }
+/**
+ * Tổng hợp tiền thực thu theo NGÀY GIAO DỊCH.
+ * Không dùng thời điểm nhập dữ liệu (timestamp/người nhập).
+ * GiaoDich.Tien và BanHang.KhachTra là số tiền đã thu thực tế.
+ */
+function getRevenueTrend(t, period) {
+  auth_(t);
+  period = ['today', 'week', 'month'].indexOf(period) >= 0 ? period : 'week';
+  const parts = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd').split('-').map(Number);
+  const todayUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+  const dayMs = 86400000;
+  let startUtc = todayUtc;
+  if (period === 'week') {
+    const weekday = new Date(todayUtc).getUTCDay();
+    startUtc -= ((weekday + 6) % 7) * dayMs;
+  } else if (period === 'month') {
+    startUtc = Date.UTC(parts[0], parts[1] - 1, 1);
+  }
+  const daily = {}, labels = [], values = [];
+  for (let ts = startUtc; ts <= todayUtc; ts += dayMs) {
+    const d = new Date(ts);
+    const key = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+    daily[key] = 0;
+    labels.push(String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0'));
+  }
+  const makeKey = (monthValue, dayValue) => {
+    const month = ym(monthValue), day = Math.round(Number(dayValue));
+    if (!/^\d{4}-\d{2}$/.test(month) || day < 1 || day > 31) return '';
+    return month + '-' + String(day).padStart(2, '0');
+  };
+  // GiaoDich: D=Thang, E=Ngay, J=Tien.
+  vals(S.GD).forEach(r => {
+    const key = makeKey(r[3], r[4]);
+    if (key && Object.prototype.hasOwnProperty.call(daily, key)) daily[key] += Number(r[9]) || 0;
+  });
+  // BanHang: D=Thang, E=Ngay, K=KhachTra.
+  banSh_().getDataRange().getValues().slice(1).forEach(r => {
+    const key = makeKey(r[3], r[4]);
+    if (key && Object.prototype.hasOwnProperty.call(daily, key)) daily[key] += Number(r[10]) || 0;
+  });
+  Object.keys(daily).sort().forEach(key => values.push(daily[key]));
+  return { period, labels, values, total: values.reduce((sum, amount) => sum + amount, 0) };
+}
+
 function rows_(thang) {
   return vals(S.GD).filter(r => ym(r[3]) === thang).map(r => ({
     id: r[0], tg: r[1] instanceof Date ? r[1].getTime() : 0, nguoiNhap: r[2], ngay: +r[4], khach: r[5], dv: r[6], tia: r[7],

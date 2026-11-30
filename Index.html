@@ -924,6 +924,34 @@
     .mobile-choice-fullscreen.open { display:flex; }
     .mobile-long-choice-list { flex:1; min-height:0; overflow:auto; padding:8px 14px calc(18px + env(safe-area-inset-bottom)); }
     .mobile-long-choice-option { display:block; width:100%; min-height:50px; text-align:left; border:0; border-bottom:1px solid var(--border); border-radius:0; background:#fff; color:var(--text-main); }
+
+    /* ===== Mobile Responsive v1.0 · Phase 6: touch, keyboard, viewport and pagination ===== */
+    button { touch-action:manipulation; }
+    @media (min-width:768px) and (max-width:1023px) {
+      .main-area { height:100vh; height:100dvh; }
+      .content-wrap { overflow:auto; overscroll-behavior:contain; }
+      .content-wrap > section { overflow:visible; }
+    }
+    @media (max-width:767px) {
+      html,body { overscroll-behavior-x:none; }
+      button:not(.mobile-nav-item) { min-height:44px; }
+      button:not(.sec):not(.ghost):not(.mobile-nav-item) { min-height:48px; }
+      input,select,textarea { min-height:44px; font-size:16px !important; }
+      input[type="checkbox"],input[type="radio"] { min-width:20px; min-height:20px; width:20px; height:20px; }
+      .content-wrap { height:auto; min-height:0; overscroll-behavior-y:contain; }
+      .content-wrap > section { min-height:0; overflow:visible; }
+      .mobile-record-screen.open,.mobile-product-picker-screen.open,.mobile-choice-fullscreen.open,.mobile-scanner-screen { height:var(--visual-viewport-height,100dvh); }
+      .mobile-detail-body,.mobile-picker-body,.mobile-choice-panel,.mobile-bottom-sheet { overscroll-behavior:contain; }
+      .mobile-detail-actions { flex-shrink:0; padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+      body.keyboard-open .mobile-detail-actions { padding-bottom:8px; }
+      body.keyboard-open .mobile-bottom-nav { display:none !important; }
+      .mobile-load-more { width:100%; margin:4px 0 8px; min-height:46px; background:#fff; color:var(--primary); border:1px solid var(--primary-border); }
+      .mobile-list-toolbar button { min-height:44px; }
+      .mobile-choice-chip { min-height:44px; }
+      .mobile-detail-row { line-height:1.45; }
+      #mobile-scan-screen input { font-size:16px !important; }
+      .mobile-scan-frame { margin-top:-42dvh; }
+    }
 </style>
 </head>
 <body>
@@ -1116,7 +1144,7 @@
             <h3 class="card-title">Khách hàng phát sinh giao dịch trong tháng</h3>
             <p class="hint" style="margin:4px 0 0">Lưu ý: Dữ liệu CRM hiện được tổng hợp tự động từ lịch sử đơn dịch vụ và đơn bán hàng có ghi tên/SĐT khách trong tháng.</p>
           </div>
-          <input id="crm-q" placeholder="Tìm tên khách hoặc SĐT..." oninput="renderCRM()" style="width:240px">
+          <input id="crm-q" placeholder="Tìm tên khách hoặc SĐT..." oninput="mobileResetList('crm');renderCRM()" style="width:240px">
         </div>
         <div id="crm-out" style="overflow-x:auto"></div>
       </section>
@@ -1736,18 +1764,54 @@ function renderCRM() {
   const desktop = `<div class="desktop-data-table"><table class="t">
     <tr><th>STT</th><th>Tên khách hàng</th><th>Số điện thoại</th><th class="r">Đơn dịch vụ</th><th class="r">Đơn bán hàng</th><th class="r">Tổng chi tiêu</th><th class="r">Còn nợ</th><th class="r">Ngày GD gần nhất</th></tr>` +
     list.map((c, i) => `<tr><td>${i + 1}</td><td><b>${esc(c.ten)}</b></td><td>${c.sdt ? esc(fmtPhone(c.sdt)) : '<span style="color:var(--text-muted)">—</span>'}</td><td class="r">${c.dvCount}</td><td class="r">${c.banCount}</td><td class="r"><b>${money(c.totalSpent)}</b></td><td class="r">${c.debt > 0 ? `<span class="badge b-red">${money(c.debt)}</span>` : '<span class="badge b-green">0 đ</span>'}</td><td class="r">${c.lastDay ? (String(c.lastDay).padStart(2, '0') + '/' + thang().slice(5)) : '—'}</td></tr>`).join('') + `</table></div>`;
-  const mobile = `<div class="mobile-data-cards">` + list.map(c => {
+  const visible=list.slice(0,mobileListLimit('crm',list.length));
+  const mobile = `<div class="mobile-data-cards">` + visible.map(c => {
     const idx = DB_DATA.crm.list.indexOf(c);
     return `<button type="button" class="mobile-record-card" onclick="openMobileRecord('crm',${idx})">
       <div class="mobile-card-heading"><b>${esc(c.ten)}</b><strong>${money(c.totalSpent)}</strong></div>
       <div class="mobile-card-sub">${c.sdt ? esc(fmtPhone(c.sdt)) : 'Chưa có số điện thoại'}</div>
       <div class="mobile-card-stats"><span>${c.dvCount} dịch vụ</span><span>${c.banCount} đơn bán</span><span class="${c.debt > 0 ? 'mobile-debt' : ''}">${c.debt > 0 ? 'Nợ ' + money(c.debt) : 'Không nợ'}</span></div>
     </button>`;
-  }).join('') + `</div>`;
+  }).join('') + mobileMoreButton('crm',list.length) + `</div>`;
   $('crm-out').innerHTML = desktop + mobile;
 }
 
 
+
+
+/* ===== Mobile incremental list loading & keyboard viewport · Phase 6 ===== */
+const MOBILE_PAGE_SIZE=20;
+let MOBILE_LIST_LIMITS={};
+function mobileListLimit(key,total){if(!MOBILE_LIST_LIMITS[key])MOBILE_LIST_LIMITS[key]=MOBILE_PAGE_SIZE;return Math.min(total,MOBILE_LIST_LIMITS[key]);}
+function mobileMoreButton(key,total){
+  const shown=mobileListLimit(key,total);
+  return shown<total?`<button type="button" class="mobile-load-more" onclick="mobileLoadMore('${key}')">Xem thêm ${Math.min(MOBILE_PAGE_SIZE,total-shown)} / ${total-shown}</button>`:'';
+}
+function mobileResetList(key){MOBILE_LIST_LIMITS[key]=MOBILE_PAGE_SIZE;}
+function mobileLoadMore(key){
+  MOBILE_LIST_LIMITS[key]=(MOBILE_LIST_LIMITS[key]||MOBILE_PAGE_SIZE)+MOBILE_PAGE_SIZE;
+  const rerender={crm:renderCRM,service:renderServiceRecords,order:renderMobileOrders,inventory:renderMobileInventory,employee:renderMobileEmployees};
+  if(rerender[key])rerender[key]();
+}
+function syncVisualViewport(){
+  if(!window.visualViewport)return;
+  const vv=window.visualViewport,h=Math.max(240,vv.height);
+  document.documentElement.style.setProperty('--visual-viewport-height',h+'px');
+  const keyboard=Math.max(0,window.innerHeight-vv.height-vv.offsetTop);
+  document.documentElement.style.setProperty('--virtual-keyboard-height',keyboard+'px');
+  document.body.classList.toggle('keyboard-open',keyboard>120);
+}
+window.addEventListener('resize',syncVisualViewport,{passive:true});
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',syncVisualViewport,{passive:true});
+  window.visualViewport.addEventListener('scroll',syncVisualViewport,{passive:true});
+}
+document.addEventListener('focusin',e=>{
+  if(!isMobileView()||!e.target.matches('input,select,textarea,[contenteditable="true"]'))return;
+  syncVisualViewport();
+  setTimeout(()=>{if(e.target.isConnected)e.target.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});syncVisualViewport();},120);
+});
+document.addEventListener('focusout',()=>setTimeout(syncVisualViewport,120));
 
 /* ===== Mobile create/edit forms · Phase 4 ===== */
 let MOBILE_EDITOR = null;
@@ -1901,10 +1965,10 @@ function mobileShowFormError(message) {
 }
 
 /* ===== Mobile pickers, confirmation and scanner · Phase 5 ===== */
-let MOBILE_PICKER=null,MOBILE_SHIFT_PICKER=null;
+let MOBILE_PICKER=null,MOBILE_SHIFT_PICKER=null,MOBILE_PAGE_SIZE_PICKER=20;
 function openMobileProductPicker(){
   if(!MOBILE_EDITOR||MOBILE_EDITOR.type!=='order')return;
-  MOBILE_PICKER={items:JSON.parse(JSON.stringify(MOBILE_EDITOR.data.items||[]))};
+  MOBILE_PICKER={items:JSON.parse(JSON.stringify(MOBILE_EDITOR.data.items||[]))};MOBILE_PAGE_SIZE_PICKER=MOBILE_PAGE_SIZE;
   $('mobile-picker-search').value='';
   renderMobilePicker();
   $('mobile-product-picker-screen').classList.add('open');
@@ -1939,7 +2003,8 @@ function renderMobilePickerProducts(query=''){
   if(!MOBILE_PICKER)return;
   const q=nrm(query),selected=new Set(MOBILE_PICKER.items.filter(x=>x.sp).map(x=>x.sp));
   const products=GX.hh.D.filter(p=>p.ten&&(!q||nrm(p.ten).includes(q)||nrm(p.sku||'').includes(q)));
-  $('mobile-picker-products').innerHTML=products.length?products.map(p=>{
+  const visible=products.slice(0,MOBILE_PAGE_SIZE);
+  $('mobile-picker-products').innerHTML=visible.length?visible.map(p=>{
     const active=selected.has(p.ten);
     return `<div class="mobile-picker-product">
       <div class="mobile-product-row">
@@ -1948,7 +2013,10 @@ function renderMobilePickerProducts(query=''){
         <button type="button" class="sec" ${active?'disabled':''} onclick="mobilePickerAdd('${esc(p.id)}')">${active?'Đã chọn':'＋ Thêm'}</button>
       </div>
     </div>`;
-  }).join(''):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>';
+  }).join('')+(products.length>MOBILE_PAGE_SIZE?`<button type="button" class="mobile-load-more" onclick="mobilePickerShowMore()">Xem thêm sản phẩm</button>`:''):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>';
+}
+function mobilePickerShowMore(){
+  MOBILE_PAGE_SIZE_PICKER+=MOBILE_PAGE_SIZE;renderMobilePickerProducts($('mobile-picker-search').value||'');
 }
 function mobilePickerAdd(id){
   const p=GX.hh.D.find(x=>String(x.id)===String(id));if(!p||MOBILE_PICKER.items.some(x=>x.sp===p.ten))return;
@@ -2160,24 +2228,26 @@ let MOBILE_DETAIL = null;
 function renderServiceRecords() {
   if (!isMobileView()) { $('mobile-service-list').innerHTML = ''; renderGrid(); return; }
   const rows = R.map((r, i) => ({ r, i })).filter(x => !isEmpty(x.r));
-  $('mobile-service-list').innerHTML = `<div class="mobile-list-toolbar"><b>Giao dịch tháng này</b><button type="button" onclick="openMobileNewService()">＋ Thêm giao dịch</button></div>` + (rows.length ? rows.map(({r,i}) => `
+  const visible=rows.slice(0,mobileListLimit('service',rows.length));
+  $('mobile-service-list').innerHTML = `<div class="mobile-list-toolbar"><b>Giao dịch tháng này</b><button type="button" onclick="openMobileNewService()">＋ Thêm giao dịch</button></div>` + (visible.length ? visible.map(({r,i}) => `
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('service',${i})">
       <div class="mobile-card-heading"><b>${esc(r.khach || 'Khách vãng lai')}</b><strong>${money(+r.tien || 0)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${esc(r.dv || 'Chưa chọn dịch vụ')}</div>
       <div class="mobile-card-stats"><span>${r.ts.length ? esc(r.ts.join(', ')) : (r.tia ? 'Thợ tỉa: ' + esc(r.tia) : 'Chưa phân công')}</span><span class="mobile-status ${r.msg && r.msg[0] === '✓' ? 'ok' : 'pending'}">${esc(r.msg || 'Chưa lưu')}</span></div>
-    </button>`).join('') : '<p class="hint">Chưa có giao dịch dịch vụ trong tháng này.</p>');
+    </button>`).join('') + mobileMoreButton('service',rows.length) : '<p class="hint">Chưa có giao dịch dịch vụ trong tháng này.</p>');
 }
 function renderMobileOrders() {
   if (!GX.ban || !GX.ban.D) return;
   const rows = GX.ban.D.map((r,i)=>({r,i})).filter(x=>x.r && (x.r.id || x.r.khach || (x.r.items||[]).some(p=>p.sp)));
-  $('mobile-order-list').innerHTML = `<div class="mobile-list-toolbar"><b>Đơn hàng trong tháng</b><button type="button" onclick="openMobileNewOrder()">＋ Tạo đơn</button></div>` + (rows.length ? rows.map(({r,i})=>{
+  const visible=rows.slice(0,mobileListLimit('order',rows.length));
+  $('mobile-order-list').innerHTML = `<div class="mobile-list-toolbar"><b>Đơn hàng trong tháng</b><button type="button" onclick="openMobileNewOrder()">＋ Tạo đơn</button></div>` + (visible.length ? visible.map(({r,i})=>{
     const total=ordTotal(r), paid=+r.tra||0, status=total>0?(paid>=total?'Hoàn thành':paid>0?'Chưa hoàn thành':'Còn nợ'):'Chưa có giá trị';
     return `<button type="button" class="mobile-record-card" onclick="openMobileRecord('order',${i})">
       <div class="mobile-card-heading"><b>${esc(r.khach || 'Khách lẻ')}</b><strong>${money(total)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${(r.items||[]).filter(p=>p.sp).length} mặt hàng</div>
       <div class="mobile-card-stats"><span>Khách trả: ${money(paid)}</span><span class="mobile-status ${status==='Hoàn thành'?'ok':'pending'}">${status}</span></div>
     </button>`;
-  }).join('') : '<p class="hint">Chưa có đơn hàng trong tháng này.</p>');
+  }).join('') + mobileMoreButton('order',rows.length) : '<p class="hint">Chưa có đơn hàng trong tháng này.</p>');
 }
 function renderMobileInventory() {
   if (!GX.hh || !GX.hh.D) return;
@@ -2185,6 +2255,7 @@ function renderMobileInventory() {
   target.innerHTML=cats.map(n=>`<button type="button" class="mobile-filter-chip ${CAT===n?'active':''}" onclick="setMobileInventoryCategory('${esc(n)}')">${n?esc(n):'Tất cả'}</button>`).join('');
   const q=nrm($('hh-q').value||'');
   const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>(!CAT||x.r.loai===CAT)&&(!q||nrm(x.r.ten).includes(q)||nrm(x.r.sku||'').includes(q)));
+  const visible=rows.slice(0,mobileListLimit('inventory',rows.length));
   list.innerHTML=`<div class="mobile-list-toolbar"><b>Sản phẩm trong kho</b><button type="button" onclick="openMobileNewProduct()">＋ Thêm</button></div>`+(rows.length?rows.map(({r,i})=>`
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('product',${i})">
       <div class="mobile-product-row">
@@ -2193,18 +2264,19 @@ function renderMobileInventory() {
         <span class="mobile-stock-badge ${+r.ton<=0?'out':(+r.ton<=5?'low':'safe')}">${+r.ton<=0?'Hết':r.ton}</span>
       </div>
       <div class="mobile-card-stats"><span>Giá nhập: ${money(+r.nhap||0)}</span><span>Giá bán: ${money(+r.ban||0)}</span></div>
-    </button>`).join(''):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>';
+    </button>`).join('')+mobileMoreButton('inventory',rows.length):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>');
 }
 function setMobileInventoryCategory(name) {
-  CAT=name; drawCats(); renderMobileInventory();
+  CAT=name; mobileResetList('inventory'); drawCats(); renderMobileInventory();
 }
 function renderMobileEmployees() {
   const target=$('mobile-employee-list');
-  target.innerHTML=`<div class="mobile-list-toolbar"><b>Nhân viên tháng này</b><button type="button" onclick="openMobileNewEmployee()">＋ Thêm</button></div>`+(M.staff.length?M.staff.map((s,i)=>`
+  const visible=M.staff.slice(0,mobileListLimit('employee',M.staff.length));
+  target.innerHTML=`<div class="mobile-list-toolbar"><b>Nhân viên tháng này</b><button type="button" onclick="openMobileNewEmployee()">＋ Thêm</button></div>`+(visible.length?visible.map((s,i)=>`
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('employee',${i})">
       <div class="mobile-card-heading"><b>${esc(s.ten)}</b><span class="employee-color-dot" style="background:${esc(s.mau||'#cbd5e1')}"></span></div>
       <div class="mobile-card-stats"><span>${s.tia?'Có thể làm thợ tỉa':'Nhân viên'}</span><span>${money(+s.heso||0)}/giờ</span></div>
-    </button>`).join(''):'<p class="hint">Chưa có nhân viên trong tháng này.</p>');
+    </button>`).join('')+mobileMoreButton('employee',M.staff.length):'<p class="hint">Chưa có nhân viên trong tháng này.</p>');
 }
 function renderMobileSchedule() {
   const target=$('mobile-xc-view'); if(!target) return;
@@ -3081,7 +3153,7 @@ $('hh-cats').addEventListener('click', e => {
   const d = e.target.dataset; if (d.ren !== undefined) { renameCat(d.ren); return; } if (d.delcat !== undefined) { delCat(d.delcat); return; }
   const b = e.target.closest('[data-cat]'); if (b) { CAT = b.dataset.cat; drawCats(); hhSearch(); }
 });
-function hhSearch() { GX.hh.sel = null; GX.hh.build(); GX.hh.render(); if (isMobileView()) renderMobileInventory(); }
+function hhSearch() { GX.hh.sel = null; GX.hh.build(); GX.hh.render(); if (isMobileView()) { mobileResetList('inventory'); renderMobileInventory(); } }
 async function addCat() { const n = prompt('Tên danh mục mới:'); if (!n || !n.trim()) return; try { await run('dmAdd', n.trim()); await loadCats(); } catch (e) { alert(e.message); } }
 function renameCat(old) {
   const row = [...$('hh-cats').children].find(x => x.dataset.cat === old); if (!row) return;

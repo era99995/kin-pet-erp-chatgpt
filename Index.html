@@ -928,6 +928,7 @@
     /* ===== Mobile Responsive v1.0 · Phase 6: touch, keyboard, viewport and pagination ===== */
     button { touch-action:manipulation; }
     @media (min-width:768px) and (max-width:1023px) {
+      .kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
       .main-area { height:100vh; height:100dvh; }
       .content-wrap { overflow:auto; overscroll-behavior:contain; }
       .content-wrap > section { overflow:visible; }
@@ -2149,6 +2150,9 @@ function showMobileSaveSummary(type,id,index) {
   $('mobile-record-body').innerHTML=`<div class="mobile-save-success"><div class="mobile-success-icon">✓</div><h2>${titleMap[type]} đã được lưu</h2><p>Dữ liệu đã được cập nhật thành công.</p></div>`;
   $('mobile-record-actions').innerHTML=`<button type="button" class="sec" onclick="closeMobileRecord()">Đóng</button><button type="button" onclick="openMobileRecord('${type}',${index})">Xem chi tiết</button><button type="button" onclick="createAnotherMobileRecord('${type}')">Tạo tiếp</button>`;
   MOBILE_DETAIL={type,index,id};MOBILE_EDITOR=null;
+  $('mobile-record-screen').classList.add('open');
+  $('mobile-record-screen').setAttribute('aria-hidden','false');
+  document.body.classList.add('mobile-screen-open');
 }
 function createAnotherMobileRecord(type) {
   if(type==='service')openMobileNewService();

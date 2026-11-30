@@ -1264,8 +1264,6 @@ async function loadDashboard() {
     $('kpi-inv').textContent = money(k.inventoryValue);
     $('kpi-inv-sub').textContent = `${k.totalProducts} mã SP (${k.totalStockQty} đơn vị) · Theo giá nhập`;
 
-    $('db-orders-badge').textContent = `${k.serviceOrders + k.salesOrders} giao dịch`;
-
     // 2. Biểu đồ tiền thực thu theo ngày giao dịch
     await renderRevenueTrend();
 

@@ -1385,7 +1385,7 @@
     <div class="mobile-detail-title">Chọn sản phẩm</div>
     <span id="mobile-picker-count" class="badge b-indigo">0 đã chọn</span>
   </header>
-  <div class="mobile-picker-search"><input id="mobile-picker-search" placeholder="Tìm tên sản phẩm hoặc SKU..." oninput="renderMobilePickerProducts(this.value)"></div>
+  <div class="mobile-picker-search"><input id="mobile-picker-search" placeholder="Tìm tên sản phẩm hoặc SKU..." oninput="mobilePickerSearch(this.value)"></div>
   <div class="mobile-picker-body">
     <section class="mobile-editor-section"><h3>Sản phẩm đã chọn</h3><div id="mobile-picker-selected"></div></section>
     <section class="mobile-editor-section"><h3>Danh sách sản phẩm</h3><div id="mobile-picker-products"></div></section>
@@ -2003,7 +2003,7 @@ function renderMobilePickerProducts(query=''){
   if(!MOBILE_PICKER)return;
   const q=nrm(query),selected=new Set(MOBILE_PICKER.items.filter(x=>x.sp).map(x=>x.sp));
   const products=GX.hh.D.filter(p=>p.ten&&(!q||nrm(p.ten).includes(q)||nrm(p.sku||'').includes(q)));
-  const visible=products.slice(0,MOBILE_PAGE_SIZE);
+  const visible=products.slice(0,MOBILE_PAGE_SIZE_PICKER);
   $('mobile-picker-products').innerHTML=visible.length?visible.map(p=>{
     const active=selected.has(p.ten);
     return `<div class="mobile-picker-product">
@@ -2013,8 +2013,9 @@ function renderMobilePickerProducts(query=''){
         <button type="button" class="sec" ${active?'disabled':''} onclick="mobilePickerAdd('${esc(p.id)}')">${active?'Đã chọn':'＋ Thêm'}</button>
       </div>
     </div>`;
-  }).join('')+(products.length>MOBILE_PAGE_SIZE?`<button type="button" class="mobile-load-more" onclick="mobilePickerShowMore()">Xem thêm sản phẩm</button>`:''):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>';
+  }).join('')+(products.length>MOBILE_PAGE_SIZE_PICKER?`<button type="button" class="mobile-load-more" onclick="mobilePickerShowMore()">Xem thêm sản phẩm</button>`:''):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>';
 }
+function mobilePickerSearch(query){MOBILE_PAGE_SIZE_PICKER=MOBILE_PAGE_SIZE;renderMobilePickerProducts(query);}
 function mobilePickerShowMore(){
   MOBILE_PAGE_SIZE_PICKER+=MOBILE_PAGE_SIZE;renderMobilePickerProducts($('mobile-picker-search').value||'');
 }
@@ -2256,7 +2257,7 @@ function renderMobileInventory() {
   const q=nrm($('hh-q').value||'');
   const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>(!CAT||x.r.loai===CAT)&&(!q||nrm(x.r.ten).includes(q)||nrm(x.r.sku||'').includes(q)));
   const visible=rows.slice(0,mobileListLimit('inventory',rows.length));
-  list.innerHTML=`<div class="mobile-list-toolbar"><b>Sản phẩm trong kho</b><button type="button" onclick="openMobileNewProduct()">＋ Thêm</button></div>`+(rows.length?rows.map(({r,i})=>`
+  list.innerHTML=`<div class="mobile-list-toolbar"><b>Sản phẩm trong kho</b><button type="button" onclick="openMobileNewProduct()">＋ Thêm</button></div>`+(visible.length?visible.map(({r,i})=>`
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('product',${i})">
       <div class="mobile-product-row">
         ${r.img?'<img class="mobile-product-thumb" src="'+esc(r.img)+'" alt="">':'<span class="mobile-product-thumb mobile-product-placeholder">📦</span>'}

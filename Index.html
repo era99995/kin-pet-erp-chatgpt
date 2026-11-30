@@ -743,6 +743,79 @@
       #t-db .sc-btn { min-height:64px; padding:10px; }
     }
 
+
+    /* ===== Mobile Responsive v1.0 · Phase 3: Cards & record detail ===== */
+    .mobile-record-list { display:none; }
+    .mobile-filter-chips { display:none; }
+    #mobile-record-screen { display:none; position:fixed; inset:0; z-index:110; background:var(--bg-app); flex-direction:column; min-height:0; }
+    #mobile-record-screen.open { display:flex; }
+    .mobile-detail-header { height:56px; flex:0 0 56px; display:flex; align-items:center; gap:10px; padding:0 12px; background:#fff; border-bottom:1px solid var(--border); }
+    .mobile-detail-title { flex:1; min-width:0; font-size:16px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .mobile-back-btn,.mobile-close-btn { width:44px; height:44px; padding:0; }
+    .mobile-detail-body { flex:1; min-height:0; overflow:auto; padding:14px 14px 24px; -webkit-overflow-scrolling:touch; }
+    .mobile-detail-actions { flex:0 0 auto; display:flex; gap:10px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid var(--border); }
+    .mobile-detail-actions button { flex:1; min-height:48px; }
+    .mobile-detail-section { background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px; margin-bottom:12px; }
+    .mobile-detail-section h3 { font-size:14px; margin-bottom:10px; }
+    .mobile-detail-row { display:flex; justify-content:space-between; gap:14px; padding:9px 0; border-bottom:1px solid #f1f5f9; font-size:13px; }
+    .mobile-detail-row:last-child { border-bottom:0; }
+    .mobile-detail-row span { color:var(--text-muted); flex:0 0 42%; }
+    .mobile-detail-row b { text-align:right; overflow-wrap:anywhere; }
+    .mobile-detail-item { display:flex; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid #f1f5f9; font-size:13px; }
+    .mobile-detail-item span { text-align:right; color:var(--text-muted); }
+    .mobile-detail-note { color:var(--text-muted); font-size:12px; padding:8px 2px; }
+    .mobile-detail-product-image { display:block; max-width:100%; max-height:220px; object-fit:contain; margin:0 auto 12px; border-radius:10px; background:#fff; }
+    .mobile-record-card { display:block; width:100%; text-align:left; color:var(--text-main); background:#fff; border:1px solid var(--border); border-radius:12px; padding:13px; margin:0; box-shadow:var(--shadow-sm); white-space:normal; }
+    .mobile-record-card:hover { background:#fff; border-color:#cbd5e1; }
+    .mobile-card-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+    .mobile-card-heading b { min-width:0; overflow-wrap:anywhere; }
+    .mobile-card-heading strong { flex-shrink:0; white-space:nowrap; }
+    .mobile-card-sub { color:var(--text-muted); font-size:12px; margin-top:5px; }
+    .mobile-card-stats { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center; margin-top:9px; color:var(--text-muted); font-size:12px; }
+    .mobile-status.ok { color:#059669; font-weight:600; }
+    .mobile-status.pending { color:#b45309; font-weight:600; }
+    .mobile-filter-chips { display:flex; gap:7px; overflow-x:auto; padding:3px 0 10px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+    .mobile-filter-chips::-webkit-scrollbar { display:none; }
+    .mobile-filter-chip { min-height:40px; flex:0 0 auto; border:1px solid var(--border); background:#fff; color:#475569; padding:7px 12px; border-radius:999px; font-size:12px; }
+    .mobile-filter-chip.active { color:var(--primary); border-color:var(--primary-border); background:var(--primary-light); }
+    .mobile-product-row { display:flex; align-items:center; gap:10px; min-width:0; }
+    .mobile-product-thumb { width:52px; height:52px; flex:0 0 52px; border-radius:9px; object-fit:cover; background:#f1f5f9; }
+    .mobile-product-placeholder { display:flex; align-items:center; justify-content:center; font-size:22px; }
+    .mobile-product-main { min-width:0; flex:1; display:flex; flex-direction:column; gap:4px; }
+    .mobile-product-main b { overflow-wrap:anywhere; }
+    .mobile-product-main small { color:var(--text-muted); font-size:11px; }
+    .mobile-stock-badge { flex:0 0 auto; min-width:34px; padding:5px 7px; border-radius:8px; text-align:center; font-size:12px; font-weight:700; }
+    .mobile-stock-badge.out { background:#fee2e2; color:#991b1b; }
+    .mobile-stock-badge.low { background:#fef3c7; color:#92400e; }
+    .mobile-stock-badge.safe { background:#dcfce7; color:#166534; }
+    .employee-color-dot { width:12px; height:12px; border-radius:50%; flex:0 0 12px; }
+    .mobile-schedule-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; }
+    .mobile-schedule-toolbar label { font-size:13px; font-weight:600; }
+    .mobile-schedule-day-title { font-weight:700; font-size:15px; margin-bottom:10px; }
+    .mobile-assigned-list { display:flex; flex-wrap:wrap; gap:5px; margin:9px 0; }
+    .mobile-assign-btn { width:100%; min-height:44px; }
+    @media (max-width:767px) {
+      #t-crm .card-head { align-items:stretch; }
+      #crm-q { width:100% !important; min-height:44px; font-size:16px; }
+      #crm-out .desktop-data-table, #t-nhap #gw, #gx-ban, #gx-hh, #t-nv #nv-out, #xc-sch, #xc-sal { display:none !important; }
+      #t-crm #crm-out .mobile-data-cards { display:flex; }
+      #mobile-service-list, #mobile-order-list, #mobile-inventory-list, #mobile-employee-list, #mobile-xc-view { display:flex; flex-direction:column; gap:9px; }
+      #t-nhap .card-head { align-items:flex-start; }
+      #t-hh { padding:14px !important; overflow:visible !important; }
+      #t-hh > .bar2 { margin:-14px -14px 12px !important; }
+      #t-hh > div:nth-child(2) { display:block !important; overflow:visible !important; }
+      #hh-side { display:none !important; }
+      #t-hh > div:nth-child(2) > div:nth-child(2) { display:block !important; padding:0 !important; }
+      #hh-q { min-width:0 !important; width:100%; min-height:44px; font-size:16px; }
+      #t-hh .hint { display:none; }
+      #t-xc { overflow:visible !important; }
+      #xc-out { display:block !important; }
+      #mobile-xc-view { margin-top:12px; }
+      #t-nv .card-head { align-items:stretch; }
+      #nv-new { min-width:0; flex:1; }
+      #mobile-record-screen.open ~ #mobile-bottom-nav { display:none !important; }
+      body.mobile-screen-open { overflow:hidden; }
+    }
 </style>
 </head>
 <body>
@@ -958,6 +1031,7 @@
         </div>
         <p class="hint">Gõ vào dòng trống cuối bảng. Ô nhân viên: bấm hoặc nhấn phím <b>x</b>. Ô "Thợ tỉa" chỉ mở khi chọn dịch vụ Tỉa. Kéo mép tiêu đề cột để chỉnh độ rộng.</p>
         <div class="gw" id="gw" tabindex="0"><table class="g"><colgroup id="g-cols"></colgroup><thead id="g-head"></thead><tbody id="g-body"></tbody></table></div>
+        <div id="mobile-service-list" class="mobile-record-list"></div>
       </section>
 
       <!-- 4. SALES: ĐƠN HÀNG BÁN LẺ -->
@@ -972,6 +1046,7 @@
         </div>
         <p class="hint">Mỗi dòng là một đơn hàng. Bấm vào ô <b>Sản phẩm</b> để chọn nhiều sản phẩm cho đơn (xong bấm "Xong"). Số lượng bán tự động trừ khỏi tồn kho.</p>
         <div id="gx-ban"></div>
+        <div id="mobile-order-list" class="mobile-record-list"></div>
       </section>
 
       <!-- 5. INVENTORY: SẢN PHẨM & TỒN KHO -->
@@ -998,6 +1073,8 @@
               <button class="sec" onclick="GX.hh.redo()" title="Ctrl+Shift+Z">↷ Redo</button>
             </div>
             <p class="hint">Chọn danh mục bên trái để lọc. Bấm tiêu đề cột để sắp xếp, ô "lọc..." để lọc chi tiết.</p>
+            <div id="mobile-inventory-filters" class="mobile-filter-chips"></div>
+            <div id="mobile-inventory-list" class="mobile-record-list"></div>
             <div id="gx-hh"></div>
           </div>
         </div>
@@ -1019,6 +1096,7 @@
         <div id="xc-out" style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap">
           <div id="xc-sch" style="overflow:auto;max-height:75vh;flex:1;min-width:300px"></div>
           <div id="xc-sal" style="min-width:320px"></div>
+          <div id="mobile-xc-view" class="mobile-record-list"></div>
         </div>
       </section>
 
@@ -1034,6 +1112,7 @@
         <p class="hint">Mỗi tháng có danh sách riêng (tháng mới tự lấy từ tháng trước). Kéo thả biểu tượng ⠿ để đổi thứ tự cột trên bảng doanh số.</p>
         <div class="err" id="nv-err"></div>
         <div id="nv-out" style="overflow-x:auto"></div>
+        <div id="mobile-employee-list" class="mobile-record-list"></div>
       </section>
 
       <!-- 8. FINANCE: TÀI CHÍNH -->
@@ -1154,6 +1233,16 @@
 </div>
 
 <!-- POPUPS & MODALS -->
+<div id="mobile-record-screen" aria-hidden="true">
+  <header class="mobile-detail-header">
+    <button class="sec mobile-back-btn" onclick="closeMobileRecord()" aria-label="Quay lại">←</button>
+    <div id="mobile-record-title" class="mobile-detail-title">Chi tiết</div>
+    <button class="sec mobile-close-btn" onclick="closeMobileRecord()" aria-label="Đóng">✕</button>
+  </header>
+  <div id="mobile-record-body" class="mobile-detail-body"></div>
+  <footer id="mobile-record-actions" class="mobile-detail-actions"></footer>
+</div>
+
 <div id="zoomBox" style="display:none;position:fixed;z-index:97;width:256px;height:256px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-md);pointer-events:none;padding:4px"><img style="width:100%;height:100%;object-fit:contain"></div>
 <input type="file" id="imgf" accept="image/*" style="display:none">
 <div id="scrl" style="display:none;position:fixed;right:18px;bottom:18px;flex-direction:column;gap:8px;z-index:70"><button onclick="goTop()" title="Lên đầu trang">▲</button><button onclick="goBot()" title="Xuống cuối trang">▼</button></div>
@@ -1338,9 +1427,9 @@ function draw() {
   const handlers = {
     db: loadDashboard,
     crm: loadCRM,
-    nhap: renderGrid,
-    ban: () => GX.ban.show(),
-    hh: async () => { await GX.hh.show(); loadCats(); },
+    nhap: renderServiceRecords,
+    ban: async () => { await GX.ban.show(); renderMobileOrders(); },
+    hh: async () => { await GX.hh.show(); await loadCats(); renderMobileInventory(); },
     xc: renderXC,
     nv: renderNV,
     fn: loadFinance,
@@ -1519,18 +1608,126 @@ function renderCRM() {
     $('crm-out').innerHTML = '<p class="hint">Không tìm thấy khách hàng có thông tin tên/SĐT phù hợp trong tháng này.</p>';
     return;
   }
-  $('crm-out').innerHTML = `<table class="t">
+  const desktop = `<div class="desktop-data-table"><table class="t">
     <tr><th>STT</th><th>Tên khách hàng</th><th>Số điện thoại</th><th class="r">Đơn dịch vụ</th><th class="r">Đơn bán hàng</th><th class="r">Tổng chi tiêu</th><th class="r">Còn nợ</th><th class="r">Ngày GD gần nhất</th></tr>` +
-    list.map((c, i) => `<tr>
-      <td>${i + 1}</td>
-      <td><b>${esc(c.ten)}</b></td>
-      <td>${c.sdt ? esc(fmtPhone(c.sdt)) : '<span style="color:var(--text-muted)">—</span>'}</td>
-      <td class="r">${c.dvCount}</td>
-      <td class="r">${c.banCount}</td>
-      <td class="r"><b>${money(c.totalSpent)}</b></td>
-      <td class="r">${c.debt > 0 ? `<span class="badge b-red">${money(c.debt)}</span>` : '<span class="badge b-green">0 đ</span>'}</td>
-      <td class="r">${c.lastDay ? (String(c.lastDay).padStart(2, '0') + '/' + thang().slice(5)) : '—'}</td>
-    </tr>`).join('') + `</table>`;
+    list.map((c, i) => `<tr><td>${i + 1}</td><td><b>${esc(c.ten)}</b></td><td>${c.sdt ? esc(fmtPhone(c.sdt)) : '<span style="color:var(--text-muted)">—</span>'}</td><td class="r">${c.dvCount}</td><td class="r">${c.banCount}</td><td class="r"><b>${money(c.totalSpent)}</b></td><td class="r">${c.debt > 0 ? `<span class="badge b-red">${money(c.debt)}</span>` : '<span class="badge b-green">0 đ</span>'}</td><td class="r">${c.lastDay ? (String(c.lastDay).padStart(2, '0') + '/' + thang().slice(5)) : '—'}</td></tr>`).join('') + `</table></div>`;
+  const mobile = `<div class="mobile-data-cards">` + list.map(c => {
+    const idx = DB_DATA.crm.list.indexOf(c);
+    return `<button type="button" class="mobile-record-card" onclick="openMobileRecord('crm',${idx})">
+      <div class="mobile-card-heading"><b>${esc(c.ten)}</b><strong>${money(c.totalSpent)}</strong></div>
+      <div class="mobile-card-sub">${c.sdt ? esc(fmtPhone(c.sdt)) : 'Chưa có số điện thoại'}</div>
+      <div class="mobile-card-stats"><span>${c.dvCount} dịch vụ</span><span>${c.banCount} đơn bán</span><span class="${c.debt > 0 ? 'mobile-debt' : ''}">${c.debt > 0 ? 'Nợ ' + money(c.debt) : 'Không nợ'}</span></div>
+    </button>`;
+  }).join('') + `</div>`;
+  $('crm-out').innerHTML = desktop + mobile;
+}
+
+
+/* ===== Mobile record lists and full-screen detail views · Phase 3 ===== */
+function isMobileView() { return window.matchMedia('(max-width: 767px)').matches; }
+let MOBILE_DETAIL = null;
+
+function renderServiceRecords() {
+  if (!isMobileView()) { $('mobile-service-list').innerHTML = ''; renderGrid(); return; }
+  const rows = R.map((r, i) => ({ r, i })).filter(x => !isEmpty(x.r));
+  $('mobile-service-list').innerHTML = rows.length ? rows.map(({r,i}) => `
+    <button type="button" class="mobile-record-card" onclick="openMobileRecord('service',${i})">
+      <div class="mobile-card-heading"><b>${esc(r.khach || 'Khách vãng lai')}</b><strong>${money(+r.tien || 0)}</strong></div>
+      <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${esc(r.dv || 'Chưa chọn dịch vụ')}</div>
+      <div class="mobile-card-stats"><span>${r.ts.length ? esc(r.ts.join(', ')) : (r.tia ? 'Thợ tỉa: ' + esc(r.tia) : 'Chưa phân công')}</span><span class="mobile-status ${r.msg && r.msg[0] === '✓' ? 'ok' : 'pending'}">${esc(r.msg || 'Chưa lưu')}</span></div>
+    </button>`).join('') : '<p class="hint">Chưa có giao dịch dịch vụ trong tháng này.</p>';
+}
+function renderMobileOrders() {
+  if (!GX.ban || !GX.ban.D) return;
+  const rows = GX.ban.D.map((r,i)=>({r,i})).filter(x=>x.r && (x.r.id || x.r.khach || (x.r.items||[]).some(p=>p.sp)));
+  $('mobile-order-list').innerHTML = rows.length ? rows.map(({r,i})=>{
+    const total=ordTotal(r), paid=+r.tra||0, status=total>0?(paid>=total?'Hoàn thành':paid>0?'Chưa hoàn thành':'Còn nợ'):'Chưa có giá trị';
+    return `<button type="button" class="mobile-record-card" onclick="openMobileRecord('order',${i})">
+      <div class="mobile-card-heading"><b>${esc(r.khach || 'Khách lẻ')}</b><strong>${money(total)}</strong></div>
+      <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${(r.items||[]).filter(p=>p.sp).length} mặt hàng</div>
+      <div class="mobile-card-stats"><span>Khách trả: ${money(paid)}</span><span class="mobile-status ${status==='Hoàn thành'?'ok':'pending'}">${status}</span></div>
+    </button>`;
+  }).join('') : '<p class="hint">Chưa có đơn hàng trong tháng này.</p>';
+}
+function renderMobileInventory() {
+  if (!GX.hh || !GX.hh.D) return;
+  const cats=['',...CATS], target=$('mobile-inventory-filters'), list=$('mobile-inventory-list');
+  target.innerHTML=cats.map(n=>`<button type="button" class="mobile-filter-chip ${CAT===n?'active':''}" onclick="setMobileInventoryCategory('${esc(n)}')">${n?esc(n):'Tất cả'}</button>`).join('');
+  const q=nrm($('hh-q').value||'');
+  const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>(!CAT||x.r.loai===CAT)&&(!q||nrm(x.r.ten).includes(q)||nrm(x.r.sku||'').includes(q)));
+  list.innerHTML=rows.length?rows.map(({r,i})=>`
+    <button type="button" class="mobile-record-card" onclick="openMobileRecord('product',${i})">
+      <div class="mobile-product-row">
+        ${r.img?'<img class="mobile-product-thumb" src="'+esc(r.img)+'" alt="">':'<span class="mobile-product-thumb mobile-product-placeholder">📦</span>'}
+        <span class="mobile-product-main"><b>${esc(r.ten||'Sản phẩm chưa đặt tên')}</b><small>${esc(r.sku||'Chưa có SKU')} · ${esc(r.loai||'Chưa phân loại')}</small></span>
+        <span class="mobile-stock-badge ${+r.ton<=0?'out':(+r.ton<=5?'low':'safe')}">${+r.ton<=0?'Hết':r.ton}</span>
+      </div>
+      <div class="mobile-card-stats"><span>Giá nhập: ${money(+r.nhap||0)}</span><span>Giá bán: ${money(+r.ban||0)}</span></div>
+    </button>`).join(''):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>';
+}
+function setMobileInventoryCategory(name) {
+  CAT=name; drawCats(); renderMobileInventory();
+}
+function renderMobileEmployees() {
+  const target=$('mobile-employee-list');
+  target.innerHTML=M.staff.length?M.staff.map((s,i)=>`
+    <button type="button" class="mobile-record-card" onclick="openMobileRecord('employee',${i})">
+      <div class="mobile-card-heading"><b>${esc(s.ten)}</b><span class="employee-color-dot" style="background:${esc(s.mau||'#cbd5e1')}"></span></div>
+      <div class="mobile-card-stats"><span>${s.tia?'Có thể làm thợ tỉa':'Nhân viên'}</span><span>${money(+s.heso||0)}/giờ</span></div>
+    </button>`).join(''):'<p class="hint">Chưa có nhân viên trong tháng này.</p>';
+}
+function renderMobileSchedule() {
+  const target=$('mobile-xc-view'); if(!target) return;
+  const X=xc(), year=+thang().slice(0,4), month=+thang().slice(5), days=new Date(year,month,0).getDate();
+  const current=new Date(), defaultDay=(current.getFullYear()===year&&current.getMonth()+1===month)?current.getDate():1;
+  if(!$('mobile-xc-date').value) $('mobile-xc-date').value=year+'-'+String(month).padStart(2,'0')+'-'+String(defaultDay).padStart(2,'0');
+  const day=Math.min(days,Math.max(1,+$('mobile-xc-date').value.slice(8,10)||defaultDay));
+  target.innerHTML=`<div class="mobile-schedule-toolbar">
+      <label for="mobile-xc-date">Chọn ngày</label><input id="mobile-xc-date" type="date" min="${year}-${String(month).padStart(2,'0')}-01" max="${year}-${String(month).padStart(2,'0')}-${String(days).padStart(2,'0')}" value="${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}" onchange="renderMobileSchedule()">
+    </div>
+    <div class="mobile-schedule-day-title">${String(day).padStart(2,'0')}/${String(month).padStart(2,'0')}/${year}</div>
+    ${X.ca.map(c=>{
+      const names=gan(day,c.id);
+      return `<div class="mobile-record-card">
+        <div class="mobile-card-heading"><b>${esc(c.co||'Ca làm')}</b><strong>${esc(c.s)} – ${esc(c.e)}</strong></div>
+        <div class="mobile-card-sub">${hrs(c)} giờ · ${names.length} nhân viên</div>
+        <div class="mobile-assigned-list">${names.length?names.map(n=>'<span class="chip">'+esc(n)+'</span>').join(''):'<span class="mobile-muted">Chưa phân công nhân viên</span>'}</div>
+        <button type="button" class="sec mobile-assign-btn" onclick="openMobileShiftPicker(${day},'${esc(c.id)}')">Phân công nhân viên</button>
+      </div>`;
+    }).join('')}`;
+  $('mobile-xc-date').value=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+}
+function mobileDetailSection(title, rows) {
+  return `<section class="mobile-detail-section"><h3>${title}</h3>`+rows.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='').map(x=>`<div class="mobile-detail-row"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')+`</section>`;
+}
+function openMobileRecord(type,index) {
+  let data,title,body='';
+  if(type==='crm'){data=DB_DATA&&DB_DATA.crm.list[index];title='Chi tiết khách hàng';if(!data)return;
+    body=mobileDetailSection('Thông tin khách hàng',[['Tên khách hàng',esc(data.ten)],['Số điện thoại',esc(fmtPhone(data.sdt||''))],['Giao dịch dịch vụ',data.dvCount],['Đơn bán hàng',data.banCount],['Tổng chi tiêu',money(data.totalSpent)],['Công nợ',money(data.debt)],['Giao dịch gần nhất',data.lastDay?String(data.lastDay).padStart(2,'0')+'/'+thang().slice(5):'—']])+`<p class="mobile-detail-note">Thông tin CRM được tổng hợp từ lịch sử giao dịch. Muốn thay đổi thông tin khách hàng, hãy chỉnh sửa đơn giao dịch tương ứng.</p>`;
+  } else if(type==='product'){data=GX.hh.D[index];title='Chi tiết sản phẩm';if(!data)return;
+    body=(data.img?`<img class="mobile-detail-product-image" src="${esc(data.img)}" alt="">`:'')+mobileDetailSection('Thông tin sản phẩm',[['Tên sản phẩm',esc(data.ten)],['SKU',esc(data.sku)],['Danh mục',esc(data.loai)],['Giá nhập',money(+data.nhap||0)],['Giá bán',money(+data.ban||0)],['Tồn kho',data.ton],['Giá trị tồn',money((+data.nhap||0)*(+data.ton||0))]]);
+  } else if(type==='order'){data=GX.ban.D[index];title='Chi tiết đơn hàng';if(!data)return;
+    const items=(data.items||[]).filter(x=>x.sp);
+    body=mobileDetailSection('Thông tin đơn hàng',[['Ngày giao dịch',String(data.ngay).padStart(2,'0')+'/'+thang().slice(5)],['Khách hàng',esc(data.khach||'Khách lẻ')],['Điện thoại',esc(fmtPhone(data.sdt||''))],['Tổng đơn',money(ordTotal(data))],['Khách trả',money(+data.tra||0)],['Còn nợ',money(Math.max(0,ordTotal(data)-(+data.tra||0)))],['Phương thức',esc(data.pt)],['Ghi chú',esc(data.ghichu)]] )+`<section class="mobile-detail-section"><h3>Sản phẩm</h3>${items.map(x=>`<div class="mobile-detail-item"><b>${esc(x.sp)}</b><span>${x.sl} × ${money(+x.dg||0)} = ${money((+x.sl||0)*(+x.dg||0))}</span></div>`).join('')}</section>`;
+  } else if(type==='service'){data=R[index];title='Chi tiết dịch vụ';if(!data)return;
+    body=mobileDetailSection('Thông tin giao dịch',[['Ngày giao dịch',String(data.ngay).padStart(2,'0')+'/'+thang().slice(5)],['Khách hàng',esc(data.khach||'Khách vãng lai')],['Dịch vụ',esc(data.dv)],['Thợ tỉa',esc(data.tia)],['Nhân viên',esc((data.ts||[]).join(', '))],['Tiền khách trả',money(+data.tien||0)],['Trạng thái',esc(data.msg||'Chưa lưu')]]);
+  } else if(type==='employee'){data=M.staff[index];title='Chi tiết nhân viên';if(!data)return;
+    body=mobileDetailSection('Thông tin nhân viên',[['Tên nhân viên',esc(data.ten)],['Vai trò nghiệp vụ',data.tia?'Có thể làm thợ tỉa':'Nhân viên'],['Lương/giờ',money(+data.heso||0)]]);
+  }
+  MOBILE_DETAIL={type,index};
+  $('mobile-record-title').textContent=title;
+  $('mobile-record-body').innerHTML=body;
+  $('mobile-record-actions').innerHTML=`<button type="button" class="sec" onclick="closeMobileRecord()">Đóng</button>`+
+    (['product','order','service','employee'].includes(type)?`<button type="button" onclick="openMobileEditor('${type}',${index})">Chỉnh sửa</button>`:'');
+  $('mobile-record-screen').classList.add('open');
+  $('mobile-record-screen').setAttribute('aria-hidden','false');
+  document.body.classList.add('mobile-screen-open');
+}
+function closeMobileRecord() {
+  $('mobile-record-screen').classList.remove('open');
+  $('mobile-record-screen').setAttribute('aria-hidden','true');
+  document.body.classList.remove('mobile-screen-open');
+  MOBILE_DETAIL=null;
 }
 
 async function loadFinance() {
@@ -1582,10 +1779,9 @@ async function addStaff() { await addStaffReq($('nv-new').value); $('nv-new').va
 async function addStaffReq(n) { try { await run('saveStaff', thang(), { ten: n, tia: false, heso: 25000 }); await keepLoad(); } catch (e) { alert(e.message); $('nv-err').textContent = e.message; } }
 async function keepLoad() { M = await run('getMonth', thang()); draw(); }
 function renderNV() {
-  $('nv-out').innerHTML = '<table class="t"><tr><th>Tên · màu</th><th>Thợ tỉa</th><th>Lương/giờ</th><th></th></tr>' + M.staff.map((s, i) =>
-    `<tr data-drop="${esc(s.ten)}"><td style="white-space:nowrap"><span class="gr" draggable="true" data-nv="${esc(s.ten)}" title="Kéo thả để hoán đổi vị trí">⠿</span><b>${esc(s.ten)}</b> <input type="color" value="${esc(s.mau)}" title="Màu nhân viên" style="width:32px;height:24px;padding:0;border:1px solid var(--border);border-radius:6px;vertical-align:middle;margin-left:6px" onchange="upd(${i},'mau',this.value)"></td>
-    <td><input type="checkbox" ${s.tia ? 'checked' : ''} onchange="upd(${i},'tia',this.checked)"></td><td><input type="number" value="${s.heso}" onchange="upd(${i},'heso',this.value)"></td>
-    <td style="white-space:nowrap"><button class="sec" onclick="renameStaff(${i})">✎ Sửa tên</button> <button class="sec" onclick="delStaff(${i})">Xóa khỏi tháng</button></td></tr>`).join('') + '</table>';
+  $('nv-out').innerHTML = '<div class="desktop-data-table"><table class="t"><tr><th>Tên · màu</th><th>Thợ tỉa</th><th>Lương/giờ</th><th></th></tr>' + M.staff.map((s, i) =>
+    `<tr data-drop="${esc(s.ten)}"><td style="white-space:nowrap"><span class="gr" draggable="true" data-nv="${esc(s.ten)}" title="Kéo thả để hoán đổi vị trí">⠿</span><b>${esc(s.ten)}</b> <input type="color" value="${esc(s.mau)}" title="Màu nhân viên" style="width:32px;height:24px;padding:0;border:1px solid var(--border);border-radius:6px;vertical-align:middle;margin-left:6px" onchange="upd(${i},'mau',this.value)"></td><td><input type="checkbox" ${s.tia ? 'checked' : ''} onchange="upd(${i},'tia',this.checked)"></td><td><input type="number" value="${s.heso}" onchange="upd(${i},'heso',this.value)"></td><td style="white-space:nowrap"><button class="sec" onclick="renameStaff(${i})">✎ Sửa tên</button> <button class="sec" onclick="delStaff(${i})">Xóa khỏi tháng</button></td></tr>`).join('') + '</table></div>';
+  renderMobileEmployees();
 }
 async function renameStaff(i) {
   const s = M.staff[i], n = prompt('Tên mới cho "' + s.ten + '" (đổi trong tháng ' + thang() + '; đơn hàng và xếp ca của tháng cũng được đổi theo):', s.ten);
@@ -2598,7 +2794,7 @@ function renderXC() {
     const w = new Date(y, m - 1, d).getDay(), cl = w === 6 ? 'sat' : w === 0 ? 'sun' : '';
     h += `<tr><td class="${cl}">${WD[w]}</td><td class="${cl}">${String(d).padStart(2, '0')}</td>` + X.ca.map(c => `<td class="xcell" onclick="pick(${d},'${c.id}',this)">${chips(gan(d, c.id))}</td>`).join('') + '<td></td></tr>';
   }
-  $('xc-sch').innerHTML = h + '</table>'; renderSal();
+  $('xc-sch').innerHTML = h + '</table>'; renderSal(); renderMobileSchedule();
 }
 function renderSal() {
   const X = xc(), n = new Date(+thang().slice(0, 4), +thang().slice(5), 0).getDate(); let tot = 0;

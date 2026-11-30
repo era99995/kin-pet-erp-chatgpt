@@ -1741,6 +1741,14 @@ function renderMobileEditor(errorText='') {
   $('mobile-record-actions').innerHTML=`<button type="button" class="sec" onclick="closeMobileRecord()">Hủy</button><button type="button" id="mobile-editor-save" onclick="saveMobileEditor()">Lưu</button>`;
   if(e.type==='order') renderMobileOrderItems();
 }
+function mobileShowFormError(message) {
+  let box=$('mobile-form-error');
+  if(!box){
+    box=document.createElement('div');box.id='mobile-form-error';box.className='mobile-form-error';
+    $('mobile-record-body').prepend(box);
+  }
+  box.textContent=message;
+}
 function mobileToggleServiceFields() {
   const isTrim=$('m-dv').value==='Tỉa';
   $('m-tia-wrap').style.display=isTrim?'block':'none';
@@ -1767,7 +1775,7 @@ async function mobilePickProductImage() {
       MOBILE_EDITOR.data.img=url;
       const p=$('m-product-preview');
       if(p){p.outerHTML=`<img id="m-product-preview" src="${esc(url)}" alt="">`;}
-    }catch(err){renderMobileEditor('Không tải được ảnh: '+err.message);}
+    }catch(err){mobileShowFormError('Không tải được ảnh: '+err.message);}
     finally{const b=$('mobile-editor-save');if(b)b.disabled=false;}
   };
   inp.click();
@@ -1834,7 +1842,7 @@ async function saveMobileEditor() {
     closeMobileRecord();
     showMobileSaveSummary(e.type,id,idx);
   }catch(err){
-    renderMobileEditor(err.message);
+    mobileShowFormError(err.message);
   }finally{
     const b=$('mobile-editor-save');if(b)b.disabled=false;
   }
@@ -1885,11 +1893,10 @@ function renderMobileOrders() {
 function renderMobileInventory() {
   if (!GX.hh || !GX.hh.D) return;
   const cats=['',...CATS], target=$('mobile-inventory-filters'), list=$('mobile-inventory-list');
-  list.innerHTML=`<div class="mobile-list-toolbar"><b>Sản phẩm trong kho</b><button type="button" onclick="openMobileNewProduct()">＋ Thêm</button></div>`;
   target.innerHTML=cats.map(n=>`<button type="button" class="mobile-filter-chip ${CAT===n?'active':''}" onclick="setMobileInventoryCategory('${esc(n)}')">${n?esc(n):'Tất cả'}</button>`).join('');
   const q=nrm($('hh-q').value||'');
   const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>(!CAT||x.r.loai===CAT)&&(!q||nrm(x.r.ten).includes(q)||nrm(x.r.sku||'').includes(q)));
-  list.innerHTML=rows.length?rows.map(({r,i})=>`
+  list.innerHTML=`<div class="mobile-list-toolbar"><b>Sản phẩm trong kho</b><button type="button" onclick="openMobileNewProduct()">＋ Thêm</button></div>`+(rows.length?rows.map(({r,i})=>`
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('product',${i})">
       <div class="mobile-product-row">
         ${r.img?'<img class="mobile-product-thumb" src="'+esc(r.img)+'" alt="">':'<span class="mobile-product-thumb mobile-product-placeholder">📦</span>'}

@@ -813,7 +813,7 @@
       #mobile-xc-view { margin-top:12px; }
       #t-nv .card-head { align-items:stretch; }
       #nv-new { min-width:0; flex:1; }
-      #mobile-record-screen.open ~ #mobile-bottom-nav { display:none !important; }
+      body.mobile-screen-open .mobile-bottom-nav { display:none !important; }
       body.mobile-screen-open { overflow:hidden; }
     }
 </style>
@@ -1680,8 +1680,8 @@ function renderMobileSchedule() {
   const target=$('mobile-xc-view'); if(!target) return;
   const X=xc(), year=+thang().slice(0,4), month=+thang().slice(5), days=new Date(year,month,0).getDate();
   const current=new Date(), defaultDay=(current.getFullYear()===year&&current.getMonth()+1===month)?current.getDate():1;
-  if(!$('mobile-xc-date').value) $('mobile-xc-date').value=year+'-'+String(month).padStart(2,'0')+'-'+String(defaultDay).padStart(2,'0');
-  const day=Math.min(days,Math.max(1,+$('mobile-xc-date').value.slice(8,10)||defaultDay));
+  const priorDate=$('mobile-xc-date') ? $('mobile-xc-date').value : '';
+  const day=Math.min(days,Math.max(1,+priorDate.slice(8,10)||defaultDay));
   target.innerHTML=`<div class="mobile-schedule-toolbar">
       <label for="mobile-xc-date">Chọn ngày</label><input id="mobile-xc-date" type="date" min="${year}-${String(month).padStart(2,'0')}-01" max="${year}-${String(month).padStart(2,'0')}-${String(days).padStart(2,'0')}" value="${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}" onchange="renderMobileSchedule()">
     </div>
@@ -2549,7 +2549,7 @@ $('hh-cats').addEventListener('click', e => {
   const d = e.target.dataset; if (d.ren !== undefined) { renameCat(d.ren); return; } if (d.delcat !== undefined) { delCat(d.delcat); return; }
   const b = e.target.closest('[data-cat]'); if (b) { CAT = b.dataset.cat; drawCats(); hhSearch(); }
 });
-function hhSearch() { GX.hh.sel = null; GX.hh.build(); GX.hh.render(); }
+function hhSearch() { GX.hh.sel = null; GX.hh.build(); GX.hh.render(); if (isMobileView()) renderMobileInventory(); }
 async function addCat() { const n = prompt('Tên danh mục mới:'); if (!n || !n.trim()) return; try { await run('dmAdd', n.trim()); await loadCats(); } catch (e) { alert(e.message); } }
 function renameCat(old) {
   const row = [...$('hh-cats').children].find(x => x.dataset.cat === old); if (!row) return;

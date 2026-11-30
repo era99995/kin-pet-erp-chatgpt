@@ -772,25 +772,27 @@
           </div>
         </div>
 
-        <!-- Biểu đồ cơ cấu doanh thu + Thống kê khách hàng & Tồn kho -->
+        <!-- Biểu đồ tiền thực thu theo ngày + Thống kê khách hàng -->
         <div class="dash-grid-2">
           <div class="card" style="margin-bottom:0">
             <div class="card-head">
               <div>
-                <h3 class="card-title">Cơ cấu doanh thu Dịch vụ & Bán hàng</h3>
-                <p class="hint" style="margin:2px 0 0">Tỷ trọng doanh thu thực tế phát sinh trong tháng</p>
+                <h3 class="card-title">Tiền thực thu theo ngày</h3>
+                <p class="hint" style="margin:2px 0 0">Tổng tiền đã thu từ dịch vụ và bán hàng, theo ngày giao dịch</p>
               </div>
-              <span class="badge b-indigo" id="db-orders-badge">0 giao dịch</span>
+              <span class="badge b-indigo" id="db-revenue-total">0 đ</span>
             </div>
-            <div style="display:grid;grid-template-columns:220px 1fr;gap:16px;align-items:center;min-height:210px">
-              <div style="height:200px;position:relative">
-                <canvas id="revChart"></canvas>
-              </div>
-              <div id="db-rev-detail"></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px">
+              <button class="sec rev-period-btn" data-period="today" onclick="setRevenuePeriod('today')">Hôm nay</button>
+              <button class="sec rev-period-btn" data-period="week" onclick="setRevenuePeriod('week')">Tuần này</button>
+              <button class="sec rev-period-btn" data-period="month" onclick="setRevenuePeriod('month')">Tháng này</button>
+            </div>
+            <div style="height:250px;position:relative">
+              <canvas id="revChart"></canvas>
             </div>
           </div>
 
-          <div class="card" style="margin-bottom:0">
+                  <div class="card" style="margin-bottom:0">
             <div class="card-head">
               <div>
                 <h3 class="card-title">Thống kê khách hàng giao dịch</h3>
@@ -1264,55 +1266,8 @@ async function loadDashboard() {
 
     $('db-orders-badge').textContent = `${k.serviceOrders + k.salesOrders} giao dịch`;
 
-    // 2. Biểu đồ cơ cấu doanh thu Dịch vụ & Bán hàng
-    const ctx = $('revChart').getContext('2d');
-    if (REV_CHART) REV_CHART.destroy();
-    const hasData = (k.serviceRevenue + k.salesRevenue) > 0;
-    REV_CHART = new Chart(ctx, {
-      type: 'doughnut',
-      data: {
-        labels: hasData ? ['Dịch vụ', 'Bán hàng'] : ['Chưa có doanh thu'],
-        datasets: [{
-          data: hasData ? [k.serviceRevenue, k.salesRevenue] : [1],
-          backgroundColor: hasData ? ['#4f46e5', '#10b981'] : ['#e2e8f0'],
-          borderWidth: 0
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: '68%',
-        plugins: {
-          legend: { position: 'bottom', labels: { boxWidth: 12, font: { family: 'Inter', size: 12 } } }
-        }
-      }
-    });
-
-    const totR = k.totalRevenue || 1;
-    const pctDv = hasData ? Math.round((k.serviceRevenue / totR) * 100) : 0;
-    const pctBan = hasData ? (100 - pctDv) : 0;
-    const dvTypes = d.breakdown.dvByType;
-    $('db-rev-detail').innerHTML = `
-      <div style="display:flex;flex-direction:column;gap:10px">
-        <div style="padding:10px 12px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
-          <div style="display:flex;justify-content:space-between;font-weight:600;margin-bottom:4px">
-            <span style="color:#4f46e5">● Doanh thu dịch vụ (${pctDv}%)</span>
-            <span>${money(k.serviceRevenue)}</span>
-          </div>
-          <div style="font-size:12px;color:var(--text-muted)">
-            ${k.serviceOrders} đơn · Tắm: ${money(dvTypes['Tắm'] || 0)} · Cạo: ${money(dvTypes['Cạo'] || 0)} · Tỉa: ${money(dvTypes['Tỉa'] || 0)}
-          </div>
-        </div>
-        <div style="padding:10px 12px;background:#f8fafc;border-radius:8px;border:1px solid var(--border)">
-          <div style="display:flex;justify-content:space-between;font-weight:600;margin-bottom:4px">
-            <span style="color:#059669">● Doanh số bán hàng (${pctBan}%)</span>
-            <span>${money(k.salesRevenue)}</span>
-          </div>
-          <div style="font-size:12px;color:var(--text-muted)">
-            ${k.salesOrders} đơn · Đã thu: ${money(k.salesCollected)} · Còn nợ: ${money(k.salesDebt)}
-          </div>
-        </div>
-      </div>`;
+    // 2. Biểu đồ tiền thực thu theo ngày giao dịch
+    await renderRevenueTrend();
 
     // 3. Thống kê khách hàng giao dịch
     const topCusts = d.crm.list.slice(0, 4);
@@ -1379,6 +1334,59 @@ async function loadDashboard() {
     $('db-loading').classList.remove('hide');
     $('db-loading').innerHTML = `<p class="err">Không tải được Dashboard: ${esc(e.message)}</p>`;
   }
+}
+
+let REVENUE_PERIOD = 'week';
+
+function setRevenuePeriod(period) {
+  REVENUE_PERIOD = period;
+  renderRevenueTrend().catch(e => {
+    const el = $('db-revenue-total');
+    if (el) el.textContent = 'Không tải được';
+    console.error(e);
+  });
+}
+
+async function renderRevenueTrend() {
+  const period = REVENUE_PERIOD || 'week';
+  document.querySelectorAll('.rev-period-btn').forEach(btn => {
+    const active = btn.dataset.period === period;
+    btn.classList.toggle('on', active);
+    btn.classList.toggle('sec', !active);
+  });
+  const data = await run('getRevenueTrend', period);
+  $('db-revenue-total').textContent = money(data.total || 0);
+  if (REV_CHART) REV_CHART.destroy();
+  REV_CHART = new Chart($('revChart').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: data.labels,
+      datasets: [{
+        label: 'Tiền thực thu', data: data.values,
+        borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,0.12)',
+        borderWidth: 2.5, pointRadius: data.values.length > 14 ? 2 : 3.5,
+        pointHoverRadius: 6, pointBackgroundColor: '#4f46e5',
+        fill: true, tension: 0.3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => 'Thực thu: ' + money(c.parsed.y || 0) } }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10, font: { family: 'Inter', size: 11 } } },
+        y: { beginAtZero: true, ticks: { font: { family: 'Inter', size: 11 }, callback: v => {
+          const n = Number(v) || 0;
+          if (n >= 1000000) return (n / 1000000).toLocaleString('vi-VN') + ' tr';
+          if (n >= 1000) return (n / 1000).toLocaleString('vi-VN') + 'k';
+          return n.toLocaleString('vi-VN');
+        } } }
+      }
+    }
+  });
 }
 
 async function loadCRM() {

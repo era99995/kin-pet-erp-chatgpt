@@ -918,6 +918,12 @@
       #lg-modal > div { width:100% !important; max-height:100dvh !important; height:100dvh; border-radius:0 !important; padding:14px !important; overflow:auto; }
       .mobile-detail-actions { padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
     }
+
+    /* Phase 5 QA refinements */
+    .mobile-choice-fullscreen { display:none; position:fixed; inset:0; z-index:127; flex-direction:column; background:var(--bg-app); }
+    .mobile-choice-fullscreen.open { display:flex; }
+    .mobile-long-choice-list { flex:1; min-height:0; overflow:auto; padding:8px 14px calc(18px + env(safe-area-inset-bottom)); }
+    .mobile-long-choice-option { display:block; width:100%; min-height:50px; text-align:left; border:0; border-bottom:1px solid var(--border); border-radius:0; background:#fff; color:var(--text-main); }
 </style>
 </head>
 <body>
@@ -1774,16 +1780,40 @@ function ensureMobileChoiceOverlay(){
   el.onclick=e=>{if(e.target===el)closeMobileAdaptiveSelect();};
   document.body.appendChild(el);return el;
 }
+function syncMobileScreenLock(){
+  const ids=['mobile-record-screen','mobile-product-picker-screen','mobile-shift-sheet-overlay','mobile-choice-overlay','mobile-choice-fullscreen','mobile-scan-screen'];
+  const active=ids.some(id=>{const el=$(id);return el&&el.classList.contains('open');})||!!document.querySelector('.confirm-overlay');
+  document.body.classList.toggle('mobile-screen-open',active);
+}
 function openMobileAdaptiveSelect(id){
   const config=MOBILE_SELECT_OPTIONS[id];if(!config)return;
+  if(config.options.filter(o=>o!=='').length>10){
+    let screen=$('mobile-choice-fullscreen');
+    if(!screen){
+      screen=document.createElement('div');screen.id='mobile-choice-fullscreen';screen.className='mobile-choice-fullscreen';
+      screen.innerHTML='<header class="mobile-detail-header"><button type="button" class="sec mobile-back-btn" onclick="closeMobileAdaptiveSelect()">←</button><b id="mobile-long-choice-title" class="mobile-detail-title">Chọn mục</b><button type="button" class="sec mobile-close-btn" onclick="closeMobileAdaptiveSelect()">✕</button></header><div class="mobile-picker-search"><input id="mobile-long-choice-search" placeholder="Tìm trong danh sách..." oninput="renderMobileLongChoice()"></div><div id="mobile-long-choice-list" class="mobile-long-choice-list"></div>';
+      document.body.appendChild(screen);
+    }
+    screen.dataset.choiceId=id;$('mobile-long-choice-title').textContent=config.label;$('mobile-long-choice-search').value='';
+    renderMobileLongChoice();screen.classList.add('open');syncMobileScreenLock();return;
+  }
   const overlay=ensureMobileChoiceOverlay();
   $('mobile-choice-title').textContent=config.label;
   $('mobile-choice-options').innerHTML=config.options.filter(o=>o!=='').map(o=>`<button type="button" class="mobile-choice-option ${$(id).value===o?'selected':''}" data-choice-value="${esc(o)}" onclick="setMobileFormChoice('${id}',this.dataset.choiceValue)">${esc(o)}${$(id).value===o?' ✓':''}</button>`).join('');
-  overlay.classList.add('open');document.body.classList.add('mobile-screen-open');
+  overlay.onclick=e=>{if(e.target===overlay)closeMobileAdaptiveSelect();};
+  overlay.classList.add('open');syncMobileScreenLock();
+}
+function renderMobileLongChoice(){
+  const screen=$('mobile-choice-fullscreen');if(!screen||!screen.classList.contains('open')&&!screen.dataset.choiceId)return;
+  const id=screen.dataset.choiceId,config=MOBILE_SELECT_OPTIONS[id];if(!config)return;
+  const q=nrm($('mobile-long-choice-search').value||'');
+  const values=config.options.filter(o=>o!==''&&(!q||nrm(o).includes(q)));
+  $('mobile-long-choice-list').innerHTML=values.length?values.map(o=>`<button type="button" class="mobile-long-choice-option" onclick="setMobileFormChoice('${id}',this.dataset.value)" data-value="${esc(o)}">${esc(o)}${$(id).value===o?' ✓':''}</button>`).join(''):'<p class="hint">Không tìm thấy lựa chọn phù hợp.</p>';
 }
 function closeMobileAdaptiveSelect(){
   const overlay=$('mobile-choice-overlay');if(overlay)overlay.classList.remove('open');
-  if(!$('mobile-record-screen').classList.contains('open')&&!$('mobile-product-picker-screen')?.classList.contains('open'))document.body.classList.remove('mobile-screen-open');
+  const screen=$('mobile-choice-fullscreen');if(screen)screen.classList.remove('open');
+  syncMobileScreenLock();
 }
 function openMobileNewService(){ openMobileEditor('service',null); }
 function openMobileNewOrder(){ openMobileEditor('order',null); }
@@ -1884,8 +1914,8 @@ function openMobileProductPicker(){
 function closeMobileProductPicker(){
   $('mobile-product-picker-screen').classList.remove('open');
   $('mobile-product-picker-screen').setAttribute('aria-hidden','true');
-  document.body.classList.toggle('mobile-screen-open',$('mobile-record-screen').classList.contains('open'));
   MOBILE_PICKER=null;
+  syncMobileScreenLock();
 }
 function renderMobilePicker(){
   const items=MOBILE_PICKER.items.filter(x=>x.sp);
@@ -1956,18 +1986,21 @@ function openMobileShiftPicker(day,shiftId){
 function renderMobileShiftPicker(query=''){
   if(!MOBILE_SHIFT_PICKER)return;
   const q=nrm(query),list=M.staff.filter(s=>!q||nrm(s.ten).includes(q));
-  $('mobile-shift-staff-list').innerHTML=list.length?list.map(s=>`
-    <label class="mobile-sheet-staff"><input type="checkbox" ${MOBILE_SHIFT_PICKER.selected.includes(s.ten)?'checked':''} onchange="mobileToggleShiftStaff('${esc(s.ten)}',this.checked)"><span class="employee-color-dot" style="background:${esc(s.mau||'#cbd5e1')}"></span><span>${esc(s.ten)}</span>${s.tia?'<small>Thợ tỉa</small>':''}</label>`).join(''):'<p class="hint">Không tìm thấy nhân viên.</p>';
+  $('mobile-shift-staff-list').innerHTML=list.length?list.map(st=>{
+    const idx=M.staff.indexOf(st);
+    return `<label class="mobile-sheet-staff"><input type="checkbox" ${MOBILE_SHIFT_PICKER.selected.includes(st.ten)?'checked':''} onchange="mobileToggleShiftStaffByIndex(${idx},this.checked)"><span class="employee-color-dot" style="background:${esc(st.mau||'#cbd5e1')}"></span><span>${esc(st.ten)}</span>${st.tia?'<small>Thợ tỉa</small>':''}</label>`;
+  }).join(''):'<p class="hint">Không tìm thấy nhân viên.</p>';
   $('mobile-shift-count').textContent='Đã chọn '+MOBILE_SHIFT_PICKER.selected.length+' nhân viên';
 }
 function mobileToggleShiftStaff(name,checked){
   const a=MOBILE_SHIFT_PICKER.selected,i=a.indexOf(name);if(checked&&i<0)a.push(name);if(!checked&&i>=0)a.splice(i,1);
   $('mobile-shift-count').textContent='Đã chọn '+a.length+' nhân viên';
 }
+function mobileToggleShiftStaffByIndex(index,checked){const person=M.staff[index];if(person)mobileToggleShiftStaff(person.ten,checked);}
 function closeMobileShiftPicker(){
   const o=$('mobile-shift-sheet-overlay');if(o)o.classList.remove('open');
-  document.body.classList.toggle('mobile-screen-open',$('mobile-record-screen').classList.contains('open')||$('mobile-product-picker-screen').classList.contains('open'));
   MOBILE_SHIFT_PICKER=null;
+  syncMobileScreenLock();
 }
 function confirmMobileShiftPicker(){
   const p=MOBILE_SHIFT_PICKER;if(!p)return;
@@ -1983,6 +2016,7 @@ function closeMobileScanner(){
   MOBILE_SCANNER_STOP=true;
   if(MOBILE_SCANNER_STREAM){MOBILE_SCANNER_STREAM.getTracks().forEach(t=>t.stop());MOBILE_SCANNER_STREAM=null;}
   const o=$('mobile-scan-screen');if(o)o.remove();
+  syncMobileScreenLock();
 }
 async function openMobileScanner(){
   closeMobileScanner();
@@ -2684,7 +2718,7 @@ function ask(msg) {
     const o = document.createElement('div');o.className='confirm-overlay';
     o.innerHTML = `<div class="confirm-dialog" role="dialog" aria-modal="true"><p>${esc(msg)}</p><div class="confirm-actions"><button class="sec" id="cfn">Hủy</button><button id="cfy" class="${/^(Nhập|Tải)/.test(msg) ? '' : 'danger'}">${/^(Nhập|Tải)/.test(msg) ? 'Đồng ý' : 'Xóa'}</button></div></div>`;
     document.body.appendChild(o);document.body.classList.add('mobile-screen-open');
-    const f = v => { o.remove();document.removeEventListener('keydown',key);document.body.classList.remove('mobile-screen-open');ok(v); };
+    const f = v => { o.remove();document.removeEventListener('keydown',key);syncMobileScreenLock();ok(v); };
     const key=e=>{if(e.key==='Escape'&&isMobileView())f(false);};
     o.querySelector('#cfn').onclick=()=>f(false);
     o.querySelector('#cfy').onclick=()=>f(true);

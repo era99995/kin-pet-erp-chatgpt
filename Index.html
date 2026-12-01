@@ -2554,7 +2554,7 @@ function renderServiceRecords() {
   if (!isMobileView()) { $('mobile-service-list').innerHTML = ''; renderGrid(); return; }
   const rows = R.map((r, i) => ({ r, i })).filter(x => !isEmpty(x.r));
   const visible=rows.slice(0,mobileListLimit('service',rows.length));
-  $('mobile-service-list').innerHTML = `<div class="mobile-list-toolbar"><b>Giao dịch tháng này</b><button type="button" onclick="openMobileNewService()">＋ Thêm giao dịch</button></div>` + (visible.length ? visible.map(({r,i}) => `
+  $('mobile-service-list').innerHTML = `<div class="mobile-list-toolbar"><b>Giao dịch tháng này</b><button type="button" onclick="openMobileNewService()">＋ Tạo</button></div>` + (visible.length ? visible.map(({r,i}) => `
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('service',${i})">
       <div class="mobile-card-heading"><b>${esc(r.khach || 'Khách vãng lai')}</b><strong>${money(+r.tien || 0)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${esc(r.dv || 'Chưa chọn dịch vụ')}</div>

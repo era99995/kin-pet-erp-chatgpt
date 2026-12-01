@@ -879,6 +879,21 @@
     .mobile-checklist label,.mobile-check-row { display:flex; align-items:center; gap:9px; min-height:44px; border:1px solid var(--border); border-radius:9px; padding:8px 10px; font-size:13px; font-weight:500; }
     .mobile-checklist input,.mobile-check-row input { width:20px; height:20px; flex:0 0 20px; }
     .mobile-form-error { color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:11px 12px; margin:8px 0; font-size:13px; }
+    .mobile-service-error-toast {
+      position:fixed; top:calc(66px + env(safe-area-inset-top, 0px)); left:50%; z-index:150;
+      display:flex; align-items:flex-start; gap:9px; width:max-content; max-width:calc(100vw - 28px);
+      padding:11px 14px; border:1px solid #fecaca; border-radius:12px;
+      background:#fef2f2; color:#991b1b; box-shadow:0 8px 24px rgba(127,29,29,.16);
+      font-size:13px; line-height:1.4; font-weight:600; opacity:0; pointer-events:none;
+      transform:translate(-50%,-10px); transition:opacity .22s ease, transform .22s ease;
+    }
+    .mobile-service-error-toast.is-visible { opacity:1; transform:translate(-50%,0); }
+    .mobile-service-error-toast.is-hiding { opacity:0; transform:translate(-50%,-8px); }
+    .mobile-service-error-icon {
+      width:20px; height:20px; flex:0 0 20px; display:inline-flex; align-items:center; justify-content:center;
+      border-radius:50%; background:#fee2e2; color:#b91c1c; font-size:13px; font-weight:800;
+    }
+    .mobile-service-error-text { min-width:0; overflow-wrap:anywhere; }
     .mobile-total-row { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:8px 0; }
     .mobile-editor-item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #f1f5f9; font-size:13px; }
     .mobile-editor-item div { display:flex; flex-direction:column; gap:3px; min-width:0; }
@@ -2511,6 +2526,33 @@ function mobileShowFormError(message) {
   box.textContent=message;
 }
 
+let MOBILE_SERVICE_TOAST_TIMER=null;
+function mobileShowServiceToast(message) {
+  const host=$('mobile-record-screen')||document.body;
+  let toast=$('mobile-service-error-toast');
+  if(!toast){
+    toast=document.createElement('div');
+    toast.id='mobile-service-error-toast';
+    toast.className='mobile-service-error-toast';
+    toast.setAttribute('role','alert');
+    toast.setAttribute('aria-live','assertive');
+    toast.innerHTML='<span class="mobile-service-error-icon" aria-hidden="true">!</span><span class="mobile-service-error-text"></span>';
+  }
+  if(toast.parentNode!==host)host.appendChild(toast);
+  if(MOBILE_SERVICE_TOAST_TIMER)clearTimeout(MOBILE_SERVICE_TOAST_TIMER);
+  toast.querySelector('.mobile-service-error-text').textContent=String(message||'Đã xảy ra lỗi.');
+  toast.classList.remove('is-visible','is-hiding');
+  requestAnimationFrame(()=>{if(toast.isConnected)toast.classList.add('is-visible');});
+  MOBILE_SERVICE_TOAST_TIMER=setTimeout(()=>{
+    toast.classList.remove('is-visible');
+    toast.classList.add('is-hiding');
+    MOBILE_SERVICE_TOAST_TIMER=setTimeout(()=>{
+      if(toast.isConnected)toast.remove();
+      MOBILE_SERVICE_TOAST_TIMER=null;
+    },220);
+  },1780);
+}
+
 /* ===== Mobile pickers, confirmation and scanner · Phase 5 ===== */
 let MOBILE_PICKER=null,MOBILE_SHIFT_PICKER=null,MOBILE_PAGE_SIZE_PICKER=20;
 function openMobileProductPicker(){
@@ -2751,7 +2793,8 @@ async function saveMobileEditor() {
     closeMobileRecord();
     showMobileSaveSummary(e.type,id,idx);
   }catch(err){
-    mobileShowFormError(err.message);
+    if(e.type==='service')mobileShowServiceToast(err.message);
+    else mobileShowFormError(err.message);
   }finally{
     const b=$('mobile-editor-save');if(b)b.disabled=false;
   }

@@ -2809,7 +2809,7 @@ async function saveMobileEditor() {
       const tra=Number($('m-tra').value)||0,pt=$('m-pt').value,ghichu=$('m-ghichu').value.trim();
       if(!items.length)throw new Error('Vui lòng chọn ít nhất một sản phẩm và nhập số lượng.');
       if(tra<0)throw new Error('Số tiền khách trả không hợp lệ.');
-      const previous=GX.ban.D.find(x=>x.id===id);
+      const previous=id?GX.ban.D.find(x=>x.id===id):null;
       const out=await run('banSave',thang(),[{id,ngay:day,khach,sdt,items,tra,pt,ghichu}]);
       if(!out||!out[0])throw new Error('Không nhận được kết quả lưu đơn hàng.');
       id=out[0];
@@ -2851,7 +2851,7 @@ async function saveMobileEditor() {
       await run('saveStaff',thang(),{ten,tia,heso,mau,ung:d.ung||0});
       if(renamed){
         // Renaming a staff member also changes historical transaction and shift references.
-        M=await run('getMonth',thang());
+        M=await run('getMonth',thang());buildRows();renderServiceRecords();
       }else{
         const savedStaff={ten,tia,heso,mau,ung:d.ung||0};
         const staffIndex=M.staff.findIndex(x=>x.ten===ten|| (e.index!=null&&x.ten===d.ten));

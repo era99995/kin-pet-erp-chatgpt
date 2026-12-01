@@ -1311,8 +1311,24 @@
 
       /* Service action row: create button sits beside Add Staff. */
       .mobile-service-create { display:inline-flex !important; min-height:44px; white-space:nowrap; }
-      #t-nhap .card-head > div:nth-child(2) { width:100%; flex-wrap:nowrap; align-items:center; gap:8px; }
-      #t-nhap .card-head > div:nth-child(2) > button { flex:0 1 auto; min-width:0; }
+      #t-nhap .card-head > div:nth-child(2) {
+        display:flex;
+        width:100%;
+        flex-wrap:nowrap;
+        align-items:center;
+        gap:8px;
+        padding:5px;
+        background:#f8fafc;
+        border:1px solid var(--border);
+        border-radius:12px;
+        box-shadow:var(--shadow-sm);
+        box-sizing:border-box;
+      }
+      #t-nhap .card-head > div:nth-child(2) > button {
+        flex:0 1 auto;
+        min-width:0;
+        border-radius:8px;
+      }
       #t-nhap .card-head > div:nth-child(2) > button[onclick="addStaffQuick()"] { white-space:nowrap; }
       .mobile-service-list-end { width:100%; height:1px; flex:0 0 1px; pointer-events:none; }
     }

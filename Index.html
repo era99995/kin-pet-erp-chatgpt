@@ -3132,11 +3132,30 @@ function setRange(v) {
 function after() { fillTail(); renderGrid(); queueSave(); gw.focus(); }
 const nrm = x => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
 const closeSg = () => { const d = $('sg'); if (d) d.remove(); };
+const IME_EDITORS = new WeakSet();
+gw.addEventListener('compositionstart', e => {
+  if (e.target && e.target.tagName === 'INPUT') IME_EDITORS.add(e.target);
+});
+gw.addEventListener('compositionend', e => {
+  if (e.target && e.target.tagName === 'INPUT') IME_EDITORS.delete(e.target);
+});
+function isImeComposing(ev) {
+  return !!(ev && (ev.isComposing || ev.keyCode === 229 || ev.which === 229 ||
+    (ev.target && IME_EDITORS.has(ev.target))));
+}
 function editKey(ev, typed, commitFn, moveFn, cancelFn, noVert) {
+  // Không được commit/chuyển ô khi bộ gõ đang ghép một ký tự tiếng Việt.
+  if (isImeComposing(ev)) return true;
   const k = ev.key; let d = null;
   if (k === 'Enter') d = [1, 0]; else if (k === 'Tab') d = [0, ev.shiftKey ? -1 : 1];
   else if (!noVert && k === 'ArrowDown') d = [1, 0]; else if (!noVert && k === 'ArrowUp') d = [-1, 0];
-  else if (typed && (k === 'ArrowLeft' || k === 'ArrowRight')) d = [0, k === 'ArrowLeft' ? -1 : 1];
+  else if (k === 'ArrowLeft' || k === 'ArrowRight') {
+    const el = ev.target;
+    const hasCaret = el && typeof el.selectionStart === 'number' && typeof el.selectionEnd === 'number';
+    const collapsed = hasCaret && el.selectionStart === el.selectionEnd;
+    const atBoundary = collapsed && (k === 'ArrowLeft' ? el.selectionStart === 0 : el.selectionEnd === String(el.value || '').length);
+    if (atBoundary) d = [0, k === 'ArrowLeft' ? -1 : 1];
+  }
   if (d) { ev.preventDefault(); ev.stopPropagation(); commitFn(); moveFn(d[0], d[1]); return true; }
   if (k === 'Escape') { ev.stopPropagation(); cancelFn(); return true; }
   return false;
@@ -3160,6 +3179,7 @@ function ddInit(el, k, td, old, init) {
   const choose = () => { const p = (hi >= 0 && list[hi]) || opts.find(o => nrm(o) === nrm(el.value)); el.value = p || (el.value.trim() === '' ? '' : old); };
   el.oninput = () => { all = false; hi = 0; show(); };
   el.onkeydown = ev => {
+    if (isImeComposing(ev)) return;
     if (ev.key === 'ArrowDown') { ev.preventDefault(); hi = Math.min(list.length - 1, hi + 1); show(); }
     else if (ev.key === 'ArrowUp') { ev.preventDefault(); hi = Math.max(0, hi - 1); show(); }
     else if (ev.key === 'Enter' || ev.key === 'Tab') { ev.preventDefault(); ev.stopPropagation(); const dr = ev.key === 'Enter' ? [1, 0] : [0, ev.shiftKey ? -1 : 1]; choose(); commitEdit(); move(dr[0], dr[1]); }
@@ -3252,7 +3272,7 @@ gw.addEventListener('paste', e => {
   after();
 });
 gw.addEventListener('keydown', e => {
-  if (EDIT || !SEL) return;
+  if (isImeComposing(e) || EDIT || !SEL) return;
   const mod = e.ctrlKey || e.metaKey, d = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
   if (d) { e.preventDefault(); move(d[0], d[1], e.shiftKey); return; }
   if (mod) return;
@@ -3282,7 +3302,7 @@ async function restore(js) {
 function undo() { if (EDIT || !HIST.length) return; REDO.push(cur()); restore(HIST.pop()); }
 function redo() { if (EDIT || !REDO.length) return; HIST.push(cur()); restore(REDO.pop()); }
 gw.addEventListener('keydown', e => {
-  if (EDIT || !(e.ctrlKey || e.metaKey)) return;
+  if (isImeComposing(e) || EDIT || !(e.ctrlKey || e.metaKey)) return;
   const k = e.key.toLowerCase();
   if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   else if (k === 'y') { e.preventDefault(); redo(); }
@@ -3560,6 +3580,7 @@ function Grid(cfg) {
     };
     el.oninput = () => { all = false; nav = false; hi = 0; show(); };
     el.onkeydown = ev => {
+      if (isImeComposing(ev)) return;
       if (ev.key === 'ArrowDown') { ev.preventDefault(); nav = true; hi = Math.min(list.length - 1, hi + 1); show(); }
       else if (ev.key === 'ArrowUp') { ev.preventDefault(); nav = true; hi = Math.max(0, hi - 1); show(); }
       else if (ev.key === 'Enter' || ev.key === 'Tab') { ev.preventDefault(); ev.stopPropagation(); const dr = ev.key === 'Enter' ? [1, 0] : [0, ev.shiftKey ? -1 : 1]; choose(); commit(); mv(dr[0], dr[1]); }

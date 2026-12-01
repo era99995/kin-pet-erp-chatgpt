@@ -1471,6 +1471,33 @@
       }
     }
 
+
+    /* ===== Mobile finance: stack the three summary KPI cards ===== */
+    @media (max-width:767px) {
+      #t-fn #fn-out > .kpi-grid {
+        grid-template-columns:minmax(0,1fr) !important;
+        grid-auto-flow:row;
+        gap:10px;
+        margin:8px 0 14px;
+      }
+      #t-fn #fn-out > .kpi-grid > .kpi-card {
+        width:100%;
+        min-width:0;
+        box-sizing:border-box;
+        padding:14px 16px;
+        gap:4px;
+      }
+      #t-fn #fn-out > .kpi-grid .kpi-val {
+        font-size:clamp(20px,5.5vw,24px);
+        line-height:1.25;
+        overflow-wrap:anywhere;
+      }
+      #t-fn #fn-out > .kpi-grid .kpi-sub {
+        line-height:1.4;
+        overflow-wrap:anywhere;
+      }
+    }
+
 </style>
 </head>
 <body>

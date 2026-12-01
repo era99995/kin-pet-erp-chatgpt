@@ -333,7 +333,7 @@ function renameStaff(t, thang, oldN, newN) {
     return true;
   } finally { lock.releaseLock(); }
 }
-function delStaff(t, thang, ten) { const r = delStaff0_(t, thang, ten); bump_(auth_(t)); return r; }
+function delStaff(t, thang, ten) { return delStaff0_(t, thang, ten); }
 function delStaff0_(t, thang, ten) {
   const u = authP_(t, 'nv');
   [S.NV].forEach(n => {
@@ -378,7 +378,7 @@ function saveRows(t, thang, list) {
     return out;
   } finally { lock.releaseLock(); }
 }
-function importRows(t, thang, data, replace) { const r = importRows0_(t, thang, data, replace); bump_(auth_(t)); return r; }
+function importRows(t, thang, data, replace) { return importRows0_(t, thang, data, replace); }
 function importRows0_(t, thang, data, replace) {
   const u = authP_(t, 'io');
   const sh = db(S.NV), d0 = sh.getDataRange().getValues(), have = {}, flag = {};
@@ -453,17 +453,23 @@ function exportSheet(t, thang) {
   sh.setFrozenRows(4); sh.setFrozenColumns(3);
   return ss.getUrl();
 }
-function deleteEntry(t, id) { const r = deleteEntry0_(t, id); bump_(auth_(t)); return r; }
+function deleteEntry(t, id) { return deleteEntry0_(t, id); }
 function deleteEntry0_(t, id) {
-  const u = authP_(t, 'nhap');
-  const gd = db(S.GD), d = gd.getDataRange().getValues();
-  for (let i = 1; i < d.length; i++) if (d[i][0] === id) {
-    const desc = '[T' + ym(d[i][3]) + '] Ngày ' + d[i][4] + ' · ' + d[i][6] + ' · ' + fm_(d[i][9]) + (d[i][5] ? ' · khách: ' + d[i][5] : '');
-    gd.deleteRow(i + 1);
-    logAct_(u, 'Xóa đơn', desc);
-    return true;
-  }
-  throw new Error('Không tìm thấy đơn.');
+  const u = authP_(t, 'nhap'), gd = db(S.GD);
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  let desc = '';
+  try {
+    const d = gd.getDataRange().getValues();
+    for (let i = 1; i < d.length; i++) if (d[i][0] === id) {
+      desc = '[T' + ym(d[i][3]) + '] Ngày ' + d[i][4] + ' · ' + d[i][6] + ' · ' + fm_(d[i][9]) + (d[i][5] ? ' · khách: ' + d[i][5] : '');
+      gd.deleteRow(i + 1);
+      break;
+    }
+    if (!desc) throw new Error('Không tìm thấy đơn.');
+  } finally { lock.releaseLock(); }
+  // Ghi nhật ký sau khi nhả khóa; logAct_ sẽ flush thay đổi trước khi phát tín hiệu đồng bộ.
+  logAct_(u, 'Xóa đơn', desc);
+  return true;
 }
 
 /* ---------- Xếp ca làm ---------- */
@@ -480,7 +486,6 @@ function xc_(thang) {
 function saveXC(t, thang, xc) {
   const u = auth_(t), r = saveXC0_(t, thang, xc);
   logAct_(u, 'Xếp ca', 'Cập nhật bảng xếp ca tháng ' + thang);
-  bump_(u);
   return r;
 }
 function saveXC0_(t, thang, xc) {
@@ -757,8 +762,19 @@ function hhSave(t, list) {
   return ids;
 }
 function hhDel(t, id) {
-  const u = authP_(t, 'hh'), sh = hhSh_(), r = sh.getDataRange().getValues().find(x => x[0] === id);
-  delRow_(sh, id); logAct_(u, 'Hàng hóa', 'Xóa mặt hàng: ' + (r ? r[1] : id)); return true;
+  const u = authP_(t, 'hh'), sh = hhSh_();
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  let name = id;
+  try {
+    const data = sh.getDataRange().getValues();
+    const index = data.findIndex((row, i) => i > 0 && row[0] === id);
+    if (index >= 0) {
+      name = data[index][1] || id;
+      sh.deleteRow(index + 1);
+    }
+  } finally { lock.releaseLock(); }
+  logAct_(u, 'Hàng hóa', 'Xóa mặt hàng: ' + name);
+  return true;
 }
 function itemsOf_(r) {
   if (r[13]) { try { return JSON.parse(r[13]); } catch (e) {} }
@@ -822,10 +838,27 @@ function adjustStock_(deltas) {
   finally { lock.releaseLock(); }
 }
 function banDel(t, id) {
-  const u = authP_(t, 'ban'), sh = banSh_(), r = sh.getDataRange().getValues().find(x => x[0] === id);
-  delRow_(sh, id);
-  if (r) { const dl = {}; itemsOf_(r).forEach(x => { const k = String(x.sp || '').trim().toLowerCase(); if (k) dl[k] = (dl[k] || 0) - (+x.sl || 0); }); adjustStock_(dl); }
-  logAct_(u, 'Bán hàng', 'Xóa đơn bán hàng của khách: ' + (r ? (r[5] || 'khách lẻ') : id)); return true;
+  const u = authP_(t, 'ban'), sh = banSh_();
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  let customer = 'khách lẻ';
+  try {
+    const data = sh.getDataRange().getValues();
+    const index = data.findIndex((row, i) => i > 0 && row[0] === id);
+    if (index >= 0) {
+      const row = data[index];
+      customer = row[5] || customer;
+      const deltas = Object.create(null);
+      itemsOf_(row).forEach(item => {
+        const key = String(item.sp || '').trim().toLowerCase();
+        if (key) deltas[key] = (deltas[key] || 0) - (Number(item.sl) || 0);
+      });
+      // Xóa đơn và hoàn tồn trong cùng một khóa để tránh lệch kho khi có thao tác đồng thời.
+      sh.deleteRow(index + 1);
+      adjustStockLocked_(deltas);
+    }
+  } finally { lock.releaseLock(); }
+  logAct_(u, 'Bán hàng', 'Xóa đơn bán hàng của khách: ' + customer);
+  return true;
 }
 function ban_(thang) {
   const rows = banSh_().getDataRange().getValues().slice(1).filter(r => ym(r[3]) === thang);

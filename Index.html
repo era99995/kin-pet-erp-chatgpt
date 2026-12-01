@@ -988,6 +988,222 @@
       #mobile-scan-screen input { font-size:16px !important; }
       .mobile-scan-frame { margin-top:-42dvh; }
     }
+
+    /* ===== Mobile layout containment & viewport-safe frames · Fix ===== */
+    @media (max-width:767px) {
+      /* App viewport: header, scrollable content, bottom navigation are separate regions. */
+      .app-shell {
+        display:flex;
+        height:100vh;
+        height:100dvh;
+        min-height:0;
+        overflow:hidden;
+      }
+      .main-area {
+        display:flex;
+        flex:1 1 0;
+        flex-direction:column;
+        width:100%;
+        height:100vh;
+        height:100dvh;
+        min-width:0;
+        min-height:0;
+        margin:0 !important;
+        overflow:hidden;
+      }
+      .topbar {
+        position:relative;
+        top:auto;
+        flex:0 0 var(--header-h);
+        width:100%;
+        height:var(--header-h);
+        min-height:var(--header-h);
+        z-index:30;
+      }
+      .content-wrap {
+        display:flex;
+        flex:1 1 0;
+        flex-direction:column;
+        width:100%;
+        height:auto !important;
+        min-width:0;
+        min-height:0 !important;
+        max-height:none;
+        margin:0;
+        padding:12px 12px calc(82px + env(safe-area-inset-bottom));
+        overflow-x:hidden !important;
+        overflow-y:auto !important;
+        -webkit-overflow-scrolling:touch;
+        overscroll-behavior-y:contain;
+      }
+      .content-wrap > section {
+        flex:0 0 auto;
+        width:100%;
+        max-width:100%;
+        min-width:0;
+        min-height:0;
+        overflow:visible !important;
+        box-sizing:border-box;
+      }
+      .content-wrap > section:not(.hide) {
+        display:flex;
+        flex:0 0 auto;
+        flex-direction:column;
+      }
+      .content-wrap > section > * {
+        flex-shrink:0;
+        min-width:0;
+        max-width:100%;
+        box-sizing:border-box;
+      }
+
+      /* The legacy sidebar and its trigger are not part of the phone layout. */
+      .sidebar,
+      .sb-backdrop,
+      .menu-btn,
+      .sb-logout-mobile {
+        display:none !important;
+        visibility:hidden !important;
+        pointer-events:none !important;
+      }
+      body.drawer-open { overflow:visible !important; }
+
+      /* Keep long mobile lists inside their own section width; let the content frame scroll. */
+      #t-nhap, #t-ban, #t-hh {
+        width:100%;
+        max-width:100%;
+        min-width:0;
+        overflow:visible !important;
+        box-sizing:border-box;
+      }
+      #t-hh { padding:14px !important; }
+      #t-hh > .bar2 { margin:-14px -14px 12px !important; }
+      #t-hh > div:nth-child(2) {
+        display:block !important;
+        width:100%;
+        max-width:100%;
+        min-width:0;
+        overflow:visible !important;
+      }
+      #t-hh > div:nth-child(2) > div:nth-child(2) {
+        display:block !important;
+        width:100%;
+        max-width:100%;
+        min-width:0;
+        padding:0 !important;
+      }
+      #t-hh #hh-q {
+        width:100%;
+        min-width:0 !important;
+        max-width:100%;
+        font-size:16px;
+      }
+      #mobile-inventory-filters,
+      #mobile-service-list,
+      #mobile-order-list,
+      #mobile-inventory-list {
+        width:100%;
+        max-width:100%;
+        min-width:0;
+        box-sizing:border-box;
+      }
+      #mobile-service-list,
+      #mobile-order-list,
+      #mobile-inventory-list {
+        display:flex;
+        flex:0 0 auto;
+        flex-direction:column;
+        align-items:stretch;
+        gap:9px;
+        overflow:visible;
+      }
+      .mobile-record-card {
+        display:block;
+        width:100%;
+        max-width:100%;
+        min-width:0;
+        align-self:stretch;
+        box-sizing:border-box;
+      }
+      .mobile-card-heading {
+        min-width:0;
+        flex-wrap:wrap;
+      }
+      .mobile-card-heading > b {
+        min-width:0;
+        flex:1 1 130px;
+        overflow-wrap:anywhere;
+      }
+      .mobile-card-heading > strong {
+        flex:0 1 auto;
+        max-width:100%;
+        white-space:normal;
+        overflow-wrap:anywhere;
+        text-align:right;
+      }
+      .mobile-card-stats {
+        min-width:0;
+        align-items:flex-start;
+        flex-wrap:wrap;
+      }
+      .mobile-card-stats > span {
+        min-width:0;
+        flex:1 1 120px;
+        overflow-wrap:anywhere;
+      }
+      .mobile-product-row,
+      .mobile-product-main {
+        width:100%;
+        min-width:0;
+      }
+      .mobile-stock-badge {
+        max-width:76px;
+        overflow-wrap:anywhere;
+      }
+
+      /* Hide legacy floating page-jump controls on phones. */
+      #scrl { display:none !important; }
+    }
+
+    /* Full-screen forms and pickers use the visible phone viewport.
+       Their own body scrolls between the built-in header and action footer. */
+    @media (max-width:767px) {
+      #mobile-record-screen.open,
+      #mobile-product-picker-screen.open,
+      #mobile-choice-fullscreen.open,
+      #mobile-scan-screen.open {
+        position:fixed;
+        top:0;
+        right:0;
+        bottom:auto;
+        left:0;
+        height:var(--visual-viewport-height,100dvh);
+        max-height:var(--visual-viewport-height,100dvh);
+        min-height:0;
+        overflow:hidden;
+        box-sizing:border-box;
+      }
+      #mobile-record-screen.open,
+      #mobile-product-picker-screen.open {
+        display:flex;
+        flex-direction:column;
+      }
+      #mobile-record-body,
+      #mobile-picker-body {
+        flex:1 1 0;
+        min-height:0;
+        overflow-y:auto;
+        overflow-x:hidden;
+        padding-bottom:24px;
+        -webkit-overflow-scrolling:touch;
+      }
+      #mobile-record-actions,
+      #mobile-product-picker-screen > .mobile-picker-actions {
+        flex:0 0 auto;
+        padding-bottom:calc(10px + env(safe-area-inset-bottom));
+      }
+    }
+
 </style>
 </head>
 <body>

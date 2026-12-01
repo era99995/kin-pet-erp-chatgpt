@@ -689,18 +689,56 @@ function ping(t, thang, me, since) {
 const hhSh_ = () => { const sh = shEnsure_('HangHoa', ['ID', 'Ten', 'PhanLoai', 'GiaNhap', 'GiaBan', 'TonKho', 'SKU', 'HinhAnh']); if (sh.getLastColumn() < 8) sh.getRange(1, 7, 1, 2).setValues([['SKU', 'HinhAnh']]); return sh; };
 const banSh_ = () => { const sh = shEnsure_('BanHang', ['ID', 'ThoiGian', 'NguoiNhap', 'Thang', 'Ngay', 'KhachHang', 'SanPham', 'SoLuong', 'DonGia', 'PTTT', 'KhachTra', 'GhiChu', 'SDT', 'Items'], 'D'); if (sh.getLastColumn() < 14) sh.getRange(1, 13, 1, 2).setValues([['SDT', 'Items']]); return sh; };
 const nn_ = v => (v === '' || v === null || v === undefined || isNaN(+v)) ? '' : +v;
+function writeRowRuns_(sh, rows, startCol) {
+  if (!rows.length) return;
+  rows.sort((a, b) => a.row - b.row);
+  let start = rows[0].row, last = start, values = [rows[0].values];
+  const flush = () => sh.getRange(start, startCol, values.length, values[0].length).setValues(values);
+  for (let i = 1; i < rows.length; i++) {
+    const item = rows[i];
+    if (item.row === last + 1) values.push(item.values);
+    else { flush(); start = item.row; values = [item.values]; }
+    last = item.row;
+  }
+  flush();
+}
+function formatRowRuns_(sh, rowNumbers, column, format) {
+  const rows = [...new Set(rowNumbers)].sort((a, b) => a - b);
+  if (!rows.length) return;
+  let start = rows[0], last = start;
+  const flush = () => sh.getRange(start, column, last - start + 1, 1).setNumberFormat(format);
+  for (let i = 1; i < rows.length; i++) {
+    if (rows[i] === last + 1) last = rows[i];
+    else { flush(); start = last = rows[i]; }
+  }
+  flush();
+}
+// Caller must hold the script lock. The supplied snapshot avoids a second full-sheet read.
+function upsertFromData_(sh, list, part, pre, from, data, textColumn) {
+  const idx = {}, ids = [], updates = new Map(), news = [];
+  data.forEach((r, n) => { if (n > 0) idx[r[0]] = n + 1; });
+  list.forEach(e => {
+    const p = part(e);
+    if (e.id && idx[e.id]) { updates.set(idx[e.id], p); ids.push(e.id); }
+    else { const id = Utilities.getUuid(); news.push(pre(id).concat(p)); ids.push(id); }
+  });
+  const updateRows = [...updates.entries()].map(([row, values]) => ({ row, values })).sort((a, b) => a.row - b.row);
+  const firstNewRow = data.length + 1;
+  if (textColumn) {
+    const changedRows = updateRows.map(x => x.row);
+    for (let i = 0; i < news.length; i++) changedRows.push(firstNewRow + i);
+    formatRowRuns_(sh, changedRows, textColumn, '@');
+  }
+  writeRowRuns_(sh, updateRows, from);
+  if (news.length) sh.getRange(firstNewRow, 1, news.length, news[0].length).setValues(news);
+  return ids;
+}
 function upsert_(sh, list, part, pre, from) {
+  if (!list || !list.length) return [];
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    const d = sh.getDataRange().getValues(), idx = {}, ids = [], news = [];
-    d.forEach((r, n) => { if (n > 0) idx[r[0]] = n + 1; });
-    list.forEach(e => {
-      const p = part(e);
-      if (e.id && idx[e.id]) { sh.getRange(idx[e.id], from, 1, p.length).setValues([p]); ids.push(e.id); }
-      else { const id = Utilities.getUuid(); news.push(pre(id).concat(p)); ids.push(id); }
-    });
-    if (news.length) sh.getRange(sh.getLastRow() + 1, 1, news.length, news[0].length).setValues(news);
-    return ids;
+    const data = sh.getDataRange().getValues();
+    return upsertFromData_(sh, list, part, pre, from, data);
   } finally { lock.releaseLock(); }
 }
 function delRow_(sh, id) {
@@ -734,30 +772,54 @@ function banList(t, thang) {
     .sort((a, b) => a.ngay - b.ngay);
 }
 function banSave(t, thang, list) {
-  const u = authP_(t, 'ban'), old = {};
-  banSh_().getRange('M:M').setNumberFormat('@');
-  banSh_().getDataRange().getValues().forEach((r, n) => { if (n > 0) old[r[0]] = itemsOf_(r); });
-  const norm = e => (e.items || []).filter(x => x && (x.sp || x.sl || x.dg)).map(x => ({ sp: String(x.sp || ''), sl: nn_(x.sl), dg: nn_(x.dg) }));
-  const ids = upsert_(banSh_(), list, e => {
-    let n = Math.round(+e.ngay); if (!(n >= 1 && n <= 31)) n = 1;
-    const it = norm(e), q = it.reduce((a, x) => a + (+x.sl || 0), 0);
-    return [thang, n, String(e.khach || ''), it.length === 1 ? it[0].sp : (it.length ? 'Nhiều sản phẩm' : ''), q || '', '',
-      ['Tiền mặt', 'Chuyển khoản'].indexOf(e.pt) >= 0 ? e.pt : '', nn_(e.tra), String(e.ghichu || ''), String(e.sdt || '').replace(/\D/g, ''), JSON.stringify(it)];
-  }, id => [id, new Date(), u.ma], 4);
-  const dl = {}, add = (n, q) => { const k = String(n || '').trim().toLowerCase(); if (k && q) dl[k] = (dl[k] || 0) + q; };
-  list.forEach(e => { ((e.id && old[e.id]) || []).forEach(x => add(x.sp, -(+x.sl || 0))); norm(e).forEach(x => add(x.sp, +x.sl || 0)); });
-  adjustStock_(dl);
-  logAct_(u, 'Bán hàng', '[T' + thang + '] Lưu ' + list.length + ' đơn bán hàng: ' + list.slice(0, 3).map(e => (e.khach || 'khách lẻ') + ' (' + norm(e).length + ' món)').join(', ') + (list.length > 3 ? '...' : ''));
-  return ids;
-}
-function adjustStock_(deltas) {
-  if (!Object.keys(deltas).length) return;
+  const u = authP_(t, 'ban');
+  if (!list || !list.length) return [];
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    const sh = hhSh_(), d = sh.getDataRange().getValues(); let ch = false;
-    for (let i = 1; i < d.length; i++) { const k = String(d[i][1]).trim().toLowerCase(); if (k in deltas) { d[i][5] = (+d[i][5] || 0) - deltas[k]; ch = true; } }
-    if (ch) sh.getRange(2, 6, d.length - 1, 1).setValues(d.slice(1).map(r => [r[5]]));
+    const sh = banSh_(), data = sh.getDataRange().getValues(), old = {}, targetIds = new Set(list.map(e => e.id).filter(Boolean));
+    data.forEach((r, n) => { if (n > 0 && targetIds.has(r[0])) old[r[0]] = itemsOf_(r); });
+    const norm = e => (e.items || []).filter(x => x && (x.sp || x.sl || x.dg)).map(x => ({ sp: String(x.sp || ''), sl: nn_(x.sl), dg: nn_(x.dg) }));
+    const ids = upsertFromData_(sh, list, e => {
+      let n = Math.round(+e.ngay); if (!(n >= 1 && n <= 31)) n = 1;
+      const it = norm(e), q = it.reduce((a, x) => a + (+x.sl || 0), 0);
+      return [thang, n, String(e.khach || ''), it.length === 1 ? it[0].sp : (it.length ? 'Nhiều sản phẩm' : ''), q || '', '',
+        ['Tiền mặt', 'Chuyển khoản'].indexOf(e.pt) >= 0 ? e.pt : '', nn_(e.tra), String(e.ghichu || ''), String(e.sdt || '').replace(/\D/g, ''), JSON.stringify(it)];
+    }, id => [id, new Date(), u.ma], 4, data, 13);
+    const deltas = Object.create(null);
+    const add = (name, quantity) => {
+      const key = String(name || '').trim().toLowerCase();
+      if (key && quantity) deltas[key] = (deltas[key] || 0) + quantity;
+    };
+    list.forEach(e => {
+      ((e.id && old[e.id]) || []).forEach(x => add(x.sp, -(+x.sl || 0)));
+      norm(e).forEach(x => add(x.sp, +x.sl || 0));
+    });
+    adjustStockLocked_(deltas);
+    logAct_(u, 'Bán hàng', '[T' + thang + '] Lưu ' + list.length + ' đơn bán hàng: ' + list.slice(0, 3).map(e => (e.khach || 'khách lẻ') + ' (' + norm(e).length + ' món)').join(', ') + (list.length > 3 ? '...' : ''));
+    return ids;
   } finally { lock.releaseLock(); }
+}
+function adjustStockLocked_(deltas) {
+  const keys = Object.keys(deltas || {});
+  if (!keys.length) return;
+  const sh = hhSh_(), lastRow = sh.getLastRow();
+  if (lastRow < 2) return;
+  // Only read product names and current stock (columns B:F), not the whole product table.
+  const data = sh.getRange(2, 2, lastRow - 1, 5).getValues(), updates = [];
+  data.forEach((r, i) => {
+    const key = String(r[0] || '').trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(deltas, key)) {
+      updates.push({ row: i + 2, values: [(+r[4] || 0) - deltas[key]] });
+    }
+  });
+  // Write only stock cells that actually changed, combining adjacent rows.
+  writeRowRuns_(sh, updates, 6);
+}
+function adjustStock_(deltas) {
+  if (!Object.keys(deltas || {}).length) return;
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try { adjustStockLocked_(deltas); }
+  finally { lock.releaseLock(); }
 }
 function banDel(t, id) {
   const u = authP_(t, 'ban'), sh = banSh_(), r = sh.getDataRange().getValues().find(x => x[0] === id);

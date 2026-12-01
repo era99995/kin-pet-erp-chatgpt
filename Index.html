@@ -2792,6 +2792,11 @@ function renderMobileOrders() {
 }
 function renderMobileInventory() {
   if (!GX.hh || !GX.hh.D) return;
+  // Set the mobile label directly after the grid renderer so it is not overwritten by its generic summary.
+  if (window.matchMedia('(max-width: 767px)').matches) {
+    const inventoryValue = GX.hh.D.filter(r => r.ten).reduce((total, r) => total + (+r.nhap || 0) * (+r.ton || 0), 0);
+    $('hh-sum').textContent = 'Tồn kho: ' + vnd(inventoryValue);
+  }
   const cats=['',...CATS], target=$('mobile-inventory-filters'), list=$('mobile-inventory-list');
   target.innerHTML=cats.map(n=>`<button type="button" class="mobile-filter-chip ${CAT===n?'active':''}" onclick="setMobileInventoryCategory('${esc(n)}')">${n?esc(n):'Tất cả'}</button>`).join('');
   const q=nrm($('hh-q').value||'');
@@ -3683,7 +3688,7 @@ GX.hh = Grid({
   blank: () => ({ id: '', ten: '', img: '', sku: '', loai: '', nhap: '', ban: '', ton: '' }),
   ext: r => { if (CAT && r.loai !== CAT) return false; const q = nrm($('hh-q').value || ''); return !q || nrm(r.ten || '').indexOf(q) >= 0 || nrm(r.sku || '').indexOf(q) >= 0; },
   load: () => run('hhList'), save: rows => run('hhSave', rows), del: id => run('hhDel', id),
-  sum: G => (isMobileView() ? 'Tồn kho: ' : 'Tổng giá trị tồn kho: ') + vnd(G.D.filter(r => r.ten).reduce((a, r) => a + (+r.nhap || 0) * (+r.ton || 0), 0))
+  sum: G => 'Tổng giá trị tồn kho: ' + vnd(G.D.filter(r => r.ten).reduce((a, r) => a + (+r.nhap || 0) * (+r.ton || 0), 0))
 });
 async function loadCats() { try { CATS = await run('dmList'); drawCats(); } catch (e) {} }
 function drawCats() {

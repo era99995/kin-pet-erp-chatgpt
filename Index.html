@@ -1296,6 +1296,27 @@
       }
     }
 
+
+    /* ===== Mobile retail label and service sort control ===== */
+    .mobile-service-sort { display:none; }
+    @media (max-width:767px) {
+      .mobile-service-sort {
+        display:inline-flex !important;
+        align-items:center;
+        justify-content:center;
+        width:44px;
+        min-width:44px !important;
+        height:44px;
+        min-height:44px;
+        padding:0;
+        font-size:20px;
+        line-height:1;
+      }
+      #mobile-order-list > .mobile-list-toolbar {
+        justify-content:flex-end;
+      }
+    }
+
 </style>
 </head>
 <body>
@@ -1504,6 +1525,7 @@
             <button class="sec" onclick="redo()" title="Ctrl+Shift+Z" style="padding:5px 10px">↷ Redo</button>
             <button class="sec" onclick="addStaffQuick()">＋ Thêm nhân viên</button>
             <button type="button" class="sec mobile-service-create" onclick="openMobileNewService()">＋ Tạo</button>
+            <button type="button" class="sec mobile-service-sort" onclick="toggleMobileServiceSort()" title="Đảo thứ tự giao dịch" aria-label="Đảo thứ tự giao dịch" aria-pressed="false">⇵</button>
             <span id="errbox" style="display:none;align-items:center;gap:6px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:4px 10px;font-size:12.5px">
               <span id="errtxt"></span>
               <button class="danger" onclick="gotoErr()" title="Đến dòng đang lỗi" style="padding:2px 8px">🔍</button>
@@ -2628,11 +2650,24 @@ async function deleteMobileRecord() {
 function isMobileView() { return window.matchMedia('(max-width: 767px)').matches; }
 let MOBILE_DETAIL = null;
 
+let MOBILE_SERVICE_REVERSED=false;
+function toggleMobileServiceSort(){
+  MOBILE_SERVICE_REVERSED=!MOBILE_SERVICE_REVERSED;
+  mobileResetList('service');
+  renderServiceRecords();
+  const button=document.querySelector('.mobile-service-sort');
+  if(button){
+    button.setAttribute('aria-pressed',String(MOBILE_SERVICE_REVERSED));
+    button.title=MOBILE_SERVICE_REVERSED?'Đang hiển thị từ dưới lên · Nhấn để đổi':'Đang hiển thị từ trên xuống · Nhấn để đổi';
+    button.setAttribute('aria-label',button.title);
+  }
+}
 function renderServiceRecords() {
   if (!isMobileView()) { $('mobile-service-list').innerHTML = ''; if(MOBILE_SERVICE_OBSERVER){MOBILE_SERVICE_OBSERVER.disconnect();MOBILE_SERVICE_OBSERVER=null;} renderGrid(); return; }
   const rows = R.map((r, i) => ({ r, i })).filter(x => !isEmpty(x.r));
-  const visible=rows.slice(0,mobileListLimit('service',rows.length));
-  const hasMore=visible.length<rows.length;
+  const orderedRows=MOBILE_SERVICE_REVERSED?rows.slice().reverse():rows;
+  const visible=orderedRows.slice(0,mobileListLimit('service',orderedRows.length));
+  const hasMore=visible.length<orderedRows.length;
   $('mobile-service-list').innerHTML = (visible.length ? visible.map(({r,i},serviceNo) => `
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('service',${i})">
       <div class="mobile-card-heading"><b><span class="mobile-order-number">${serviceNo+1}.</span> ${esc(r.khach || 'Khách vãng lai')}</b><strong>${money(+r.tien || 0)}</strong></div>
@@ -2640,13 +2675,13 @@ function renderServiceRecords() {
       <div class="mobile-card-stats"><span>${r.ts.length ? esc(r.ts.join(', ')) : (r.tia ? 'Thợ tỉa: ' + esc(r.tia) : 'Chưa phân công')}</span><span class="mobile-status ${r.msg && r.msg[0] === '✓' ? 'ok' : 'pending'}">${esc(r.msg || 'Chưa lưu')}</span></div>
     </button>`).join('') : '<p class="hint">Chưa có giao dịch dịch vụ trong tháng này.</p>') +
     (hasMore ? '<div id="mobile-service-list-end" class="mobile-service-list-end" aria-hidden="true"></div>' : '');
-  observeMobileServiceTail(rows.length,visible.length);
+  observeMobileServiceTail(orderedRows.length,visible.length);
 }
 function renderMobileOrders() {
   if (!GX.ban || !GX.ban.D) return;
   const rows = GX.ban.D.map((r,i)=>({r,i})).filter(x=>x.r && (x.r.id || x.r.khach || (x.r.items||[]).some(p=>p.sp)));
   const visible=rows.slice(0,mobileListLimit('order',rows.length));
-  $('mobile-order-list').innerHTML = `<div class="mobile-list-toolbar"><b>Đơn hàng trong tháng</b><button type="button" onclick="openMobileNewOrder()">＋ Tạo đơn</button></div>` + (visible.length ? visible.map(({r,i},orderNo)=>{
+  $('mobile-order-list').innerHTML = `<div class="mobile-list-toolbar"><button type="button" onclick="openMobileNewOrder()">＋ Tạo đơn</button></div>` + (visible.length ? visible.map(({r,i},orderNo)=>{
     const total=ordTotal(r), paid=+r.tra||0, status=total>0?(paid>=total?'Hoàn thành':paid>0?'Chưa hoàn thành':'Còn nợ'):'Chưa có giá trị';
     return `<button type="button" class="mobile-record-card" onclick="openMobileRecord('order',${i})">
       <div class="mobile-card-heading"><b><span class="mobile-order-number">${orderNo+1}.</span> ${esc(r.khach || 'Khách lẻ')}</b><strong>${money(total)}</strong></div>
@@ -3682,7 +3717,7 @@ GX.ban = Grid({
   pop: itemPop,
   cellCls: (row, k, G, t) => k.id === 'tt' ? ({ 'Hoàn thành': 'sOk', 'Chưa hoàn thành': 'sMid', 'Còn nợ': 'sBad' }[t] || '') : '',
   blank: G => { const l = G.D[G.D.length - 1]; return { id: '', ngay: l ? l.ngay : (thang() === TODAY ? now.getDate() : 1), khach: '', sdt: '', items: [], tra: '', pt: '', ghichu: '' }; },
-  sum: G => 'Doanh số bán hàng tháng ' + thang().slice(5) + ': ' + vnd(G.D.reduce((a, r) => a + ordTotal(r), 0)),
+  sum: G => (isMobileView() ? 'DSBH Tháng ' : 'Doanh số bán hàng tháng ') + thang().slice(5) + ': ' + vnd(G.D.reduce((a, r) => a + ordTotal(r), 0)),
   load: async () => { if (!GX.hh.loaded) { GX.hh.D = await run('hhList'); GX.hh.loaded = true; } return run('banList', thang()); },
   save: async rows => { const r = await run('banSave', thang(), rows); GX.hh.loaded = false; return r; },
   del: async id => { const r = await run('banDel', id); GX.hh.loaded = false; return r; }

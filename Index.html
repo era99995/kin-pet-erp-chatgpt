@@ -1297,9 +1297,35 @@
     }
 
 
-    /* ===== Mobile retail label and service sort control ===== */
-    .mobile-service-sort { display:none; }
+    /* ===== Mobile retail order create action + service sort control ===== */
+    .mobile-service-sort,
+    .mobile-order-create { display:none; }
     @media (max-width:767px) {
+      #t-ban > .bar2 {
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        flex-wrap:nowrap;
+        gap:8px;
+        min-height:56px;
+        padding:6px 10px;
+        margin-bottom:10px;
+      }
+      #t-ban > .bar2 #ban-sum {
+        flex:1 1 auto;
+        min-width:0;
+        overflow-wrap:anywhere;
+        line-height:1.35;
+      }
+      #t-ban > .bar2 .mobile-order-create {
+        display:inline-flex !important;
+        flex:0 0 auto;
+        align-items:center;
+        justify-content:center;
+        min-height:42px;
+        padding:8px 12px;
+        white-space:nowrap;
+      }
       .mobile-service-sort {
         display:inline-flex !important;
         align-items:center;
@@ -1312,9 +1338,6 @@
         padding:0;
         font-size:20px;
         line-height:1;
-      }
-      #mobile-order-list > .mobile-list-toolbar {
-        justify-content:flex-end;
       }
     }
 
@@ -1547,6 +1570,7 @@
             <button class="sec" onclick="GX.ban.redo()" title="Ctrl+Shift+Z" style="padding:4px 10px">↷ Redo</button>
           </div>
           <span id="ban-sum" style="font-weight:600;color:var(--primary)"></span>
+          <button type="button" class="mobile-order-create" onclick="openMobileNewOrder()">＋ Tạo đơn</button>
         </div>
         <p class="hint">Mỗi dòng là một đơn hàng. Bấm vào ô <b>Sản phẩm</b> để chọn nhiều sản phẩm cho đơn (xong bấm "Xong"). Số lượng bán tự động trừ khỏi tồn kho.</p>
         <div id="gx-ban"></div>
@@ -2682,7 +2706,7 @@ function renderMobileOrders() {
   if (!GX.ban || !GX.ban.D) return;
   const rows = GX.ban.D.map((r,i)=>({r,i})).filter(x=>x.r && (x.r.id || x.r.khach || (x.r.items||[]).some(p=>p.sp)));
   const visible=rows.slice(0,mobileListLimit('order',rows.length));
-  $('mobile-order-list').innerHTML = `<div class="mobile-list-toolbar"><button type="button" onclick="openMobileNewOrder()">＋ Tạo đơn</button></div>` + (visible.length ? visible.map(({r,i},orderNo)=>{
+  $('mobile-order-list').innerHTML = (visible.length ? visible.map(({r,i},orderNo)=>{
     const total=ordTotal(r), paid=+r.tra||0, status=total>0?(paid>=total?'Hoàn thành':paid>0?'Chưa hoàn thành':'Còn nợ'):'Chưa có giá trị';
     return `<button type="button" class="mobile-record-card" onclick="openMobileRecord('order',${i})">
       <div class="mobile-card-heading"><b><span class="mobile-order-number">${orderNo+1}.</span> ${esc(r.khach || 'Khách lẻ')}</b><strong>${money(total)}</strong></div>

@@ -347,6 +347,28 @@
     .month-pill input[type="month"] {
       border: 0; background: transparent; padding: 2px 4px; font-weight: 600; color: var(--primary); box-shadow: none;
     }
+    /* Keep the native month picker, but render its value as MM / YYYY. */
+    .month-format-wrap {
+      position:relative; display:inline-flex; align-items:center; justify-content:center;
+      width:136px; height:38px; flex:0 0 auto; overflow:hidden;
+      border:1px solid var(--border); border-radius:8px; background:#fff;
+    }
+    .month-format-wrap-main {
+      width:104px; height:30px; border:0; border-radius:0; background:transparent;
+    }
+    .month-format-label {
+      display:flex; align-items:center; justify-content:center; gap:7px;
+      width:100%; height:100%; color:var(--primary); font-size:13px; font-weight:700;
+      white-space:nowrap; font-variant-numeric:tabular-nums; pointer-events:none;
+    }
+    .month-format-label [aria-hidden="true"] { color:var(--text-muted); font-size:11px; }
+    .month-format-wrap input[type="month"] {
+      position:absolute; inset:0; z-index:2; width:100% !important; max-width:none !important;
+      height:100% !important; min-height:0 !important; margin:0; padding:0 !important;
+      border:0 !important; border-radius:0 !important; opacity:0; cursor:pointer;
+    }
+    .month-format-wrap:focus-within { outline:2px solid rgba(79,70,229,.24); outline-offset:1px; }
+    .month-pill .month-format-wrap-main input[type="month"] { background:transparent; box-shadow:none; }
     .live-badge {
       font-size: 12px; color: #059669; background: #ecfdf5;
       border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 99px;
@@ -691,7 +713,8 @@
       .top-right { gap:6px; flex:0 0 auto; }
       .live-badge, .user-chip, .month-pill > span { display:none !important; }
       .month-pill { padding:2px 5px; min-width:0; border:0; background:transparent; }
-      .month-pill input[type="month"] { width:132px; max-width:36vw; min-height:40px; padding:4px 2px; font-size:13px; }
+      .month-pill .month-format-wrap-main { width:120px; max-width:36vw; height:40px; }
+      .month-pill .month-format-wrap-main input[type="month"] { width:100% !important; max-width:none !important; min-height:0 !important; padding:0 !important; }
       .content-wrap { --gap:12px; flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; padding:12px 12px calc(82px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling:touch; overscroll-behavior-y:contain; }
       .content-wrap > section { overflow:visible; min-height:0; }
       .mobile-bottom-nav { position:fixed; z-index:40; left:0; right:0; bottom:0; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px; padding:6px 8px calc(6px + env(safe-area-inset-bottom)); min-height:calc(62px + env(safe-area-inset-bottom)); background:rgba(255,255,255,.96); border-top:1px solid var(--border); box-shadow:0 -4px 14px rgba(15,23,42,.06); backdrop-filter:blur(12px); }
@@ -1514,7 +1537,10 @@
         <span id="live" class="live-badge">● Đồng bộ trực tiếp</span>
         <div class="month-pill">
           <span style="font-size:12px;color:var(--text-muted)">Tháng:</span>
-          <input type="month" id="thang" onchange="load()">
+          <div class="month-format-wrap month-format-wrap-main">
+            <span id="thang-display" class="month-format-label"><span data-month-value>-- / ----</span><span aria-hidden="true">▾</span></span>
+            <input type="month" id="thang" aria-label="Chọn tháng và năm" onchange="syncMonthDisplay('thang');load()">
+          </div>
         </div>
         <div class="user-chip">
           <span id="who"></span>
@@ -1780,7 +1806,10 @@
         <p class="hint">Dùng đúng mẫu sheet "UploadForm": Ngày | Khách | Dịch vụ | tên nhân viên... | Tiền khách trả.</p>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
           <span>Nhập vào tháng/năm:</span>
-          <input type="month" id="io-thang">
+          <div class="month-format-wrap">
+            <span id="io-thang-display" class="month-format-label"><span data-month-value>-- / ----</span><span aria-hidden="true">▾</span></span>
+            <input type="month" id="io-thang" aria-label="Chọn tháng nhập dữ liệu" onchange="syncMonthDisplay('io-thang')">
+          </div>
           <input type="file" id="io-file" accept=".xlsx,.xls,.csv">
         </div>
         <textarea id="io-text" rows="4" style="width:100%" placeholder="...hoặc dán dữ liệu copy từ Google Sheet vào đây (gồm cả dòng tiêu đề)"></textarea>
@@ -1802,7 +1831,10 @@
         <h3 class="card-title" style="margin-bottom:6px">Xuất dữ liệu (mẫu ExportForm)</h3>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <span>Tháng/năm:</span>
-          <input type="month" id="ex-thang">
+          <div class="month-format-wrap">
+            <span id="ex-thang-display" class="month-format-label"><span data-month-value>-- / ----</span><span aria-hidden="true">▾</span></span>
+            <input type="month" id="ex-thang" aria-label="Chọn tháng xuất dữ liệu" onchange="syncMonthDisplay('ex-thang')">
+          </div>
           <button onclick="doExport('xlsx')">Xuất file .xlsx</button>
           <button class="sec" onclick="doExport('gs')">Xuất ra Google Sheet mới</button>
           <span id="ex-msg" class="hint"></span>
@@ -2044,6 +2076,7 @@ async function start() {
   renderMobileNavigation();
   VER = null; STALE = false;
   $('thang').value = TODAY;
+  syncMonthDisplay('thang');
   // Chốt mốc đồng bộ trước khi tải dữ liệu ban đầu để không bỏ lỡ thay đổi xảy ra lúc mở trang.
   try { const syncState = await run('ping', thang(), null, null); VER = syncState.n; } catch (e) {}
   await load();
@@ -2133,7 +2166,7 @@ function draw() {
     nv: renderNV,
     fn: loadFinance,
     bc: loadBC,
-    io: () => { ['io-thang', 'ex-thang'].forEach(i => $(i).value = $(i).value || thang()); },
+    io: () => { ['io-thang', 'ex-thang'].forEach(i => { $(i).value = $(i).value || thang(); syncMonthDisplay(i); }); },
     ql: loadQL
   };
   if (handlers[CUR]) handlers[CUR]();
@@ -2991,6 +3024,13 @@ async function loadFinance() {
 }
 
 /* ===== Nhân viên theo tháng ===== */
+function syncMonthDisplay(id) {
+  const input=$(id), label=$(id+'-display');
+  if(!input||!label)return;
+  const match=/^(\d{4})-(\d{2})$/.exec(input.value||'');
+  const value=label.querySelector('[data-month-value]');
+  if(value)value.textContent=match?match[2]+' / '+match[1]:'-- / ----';
+}
 const thang = () => $('thang').value;
 async function addStaffQuick() { const n = prompt('Tên nhân viên mới (thêm vào tháng ' + thang() + '):'); if (!n) return; await addStaffReq(n); }
 async function addStaff() { await addStaffReq($('nv-new').value); $('nv-new').value = ''; }

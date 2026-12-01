@@ -1283,6 +1283,18 @@
       }
     }
 
+
+    /* Mobile retail order sequence labels */
+    @media (max-width:767px) {
+      #mobile-order-list .mobile-order-number {
+        display:inline-block;
+        margin-right:5px;
+        color:var(--primary);
+        font-weight:700;
+        font-variant-numeric:tabular-nums;
+      }
+    }
+
 </style>
 </head>
 <body>
@@ -2633,10 +2645,10 @@ function renderMobileOrders() {
   if (!GX.ban || !GX.ban.D) return;
   const rows = GX.ban.D.map((r,i)=>({r,i})).filter(x=>x.r && (x.r.id || x.r.khach || (x.r.items||[]).some(p=>p.sp)));
   const visible=rows.slice(0,mobileListLimit('order',rows.length));
-  $('mobile-order-list').innerHTML = `<div class="mobile-list-toolbar"><b>Đơn hàng trong tháng</b><button type="button" onclick="openMobileNewOrder()">＋ Tạo đơn</button></div>` + (visible.length ? visible.map(({r,i})=>{
+  $('mobile-order-list').innerHTML = `<div class="mobile-list-toolbar"><b>Đơn hàng trong tháng</b><button type="button" onclick="openMobileNewOrder()">＋ Tạo đơn</button></div>` + (visible.length ? visible.map(({r,i},orderNo)=>{
     const total=ordTotal(r), paid=+r.tra||0, status=total>0?(paid>=total?'Hoàn thành':paid>0?'Chưa hoàn thành':'Còn nợ'):'Chưa có giá trị';
     return `<button type="button" class="mobile-record-card" onclick="openMobileRecord('order',${i})">
-      <div class="mobile-card-heading"><b>${esc(r.khach || 'Khách lẻ')}</b><strong>${money(total)}</strong></div>
+      <div class="mobile-card-heading"><b><span class="mobile-order-number">${orderNo+1}.</span> ${esc(r.khach || 'Khách lẻ')}</b><strong>${money(total)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${(r.items||[]).filter(p=>p.sp).length} mặt hàng</div>
       <div class="mobile-card-stats"><span>Khách trả: ${money(paid)}</span><span class="mobile-status ${status==='Hoàn thành'?'ok':'pending'}">${status}</span></div>
     </button>`;

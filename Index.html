@@ -1267,6 +1267,21 @@
     .mobile-service-create,
     .mobile-inventory-create { display:none; }
     @media (max-width:767px) {
+      /* Keep the inventory summary, search controls and category filters together while scrolling. */
+      #t-hh > .bar2 {
+        position:sticky;
+        top:0;
+        z-index:32;
+      }
+      #t-hh .mobile-inventory-toolbar {
+        position:sticky;
+        top:44px;
+        z-index:31;
+        padding:0 0 4px;
+        background:var(--bg-card);
+        box-shadow:0 4px 10px rgba(15,23,42,.05);
+      }
+
       /* Inventory total and add action share one compact mobile row. */
       .mobile-inventory-create { display:none; }
       #t-hh > .bar2 {
@@ -1671,6 +1686,7 @@
             <button class="sec" onclick="addCat()" style="margin-top:10px;border-style:dashed;width:100%">+ Thêm danh mục</button>
           </div>
           <div style="flex:1;padding:16px;min-width:0">
+            <div class="mobile-inventory-toolbar">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
               <input id="hh-q" placeholder="Tìm tên sản phẩm hoặc mã SKU..." oninput="hhSearch()" style="flex:1;min-width:200px">
               <button class="sec" onclick="hhSearch()" title="Tìm">🔍 Tìm</button>
@@ -1680,6 +1696,7 @@
             </div>
             <p class="hint">Chọn danh mục bên trái để lọc. Bấm tiêu đề cột để sắp xếp, ô "lọc..." để lọc chi tiết.</p>
             <div id="mobile-inventory-filters" class="mobile-filter-chips"></div>
+            </div>
             <div id="mobile-inventory-list" class="mobile-record-list"></div>
             <div id="gx-hh"></div>
           </div>

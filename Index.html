@@ -2457,7 +2457,7 @@ function renderMobileEditor(errorText='') {
       ${mobileFormSelect('Loại dịch vụ','m-dv',d.dv,['','Tắm','Cạo','Tỉa'],'onchange="mobileToggleServiceFields()"')}
       <div id="m-tia-wrap" style="display:${d.dv==='Tỉa'?'block':'none'}">${mobileFormSelect('Thợ tỉa','m-tia',d.tia,['',...staff.filter(x=>x.tia).map(x=>x.ten)])}</div>
       <div class="mobile-form-field"><span>Nhân viên thực hiện</span><div class="mobile-checklist" id="m-staff-checklist">${staff.map(st=>`<label><input type="checkbox" data-mstaff="${esc(st.ten)}" ${(d.ts||[]).includes(st.ten)?'checked':''}> <span>${esc(st.ten)}</span></label>`).join('')||'<p class="hint">Chưa có nhân viên.</p>'}</div></div>
-      ${mobileFormField('Tiền khách trả (VNĐ)','m-tien',d.tien,{type:'number',extra:'inputmode="numeric" min="0" step="1000"'})}
+      ${mobileFormField('Tiền khách trả (VNĐ, không bắt buộc)','m-tien',d.tien,{type:'number',extra:'inputmode="numeric" min="0" step="1000"'})}
     </section>`;
   } else if(e.type==='order'){
     html=`<section class="mobile-editor-section"><h3>Thông tin khách hàng</h3>
@@ -2712,12 +2712,13 @@ async function saveMobileEditor() {
   try{
     const d=e.data;let id=d.id||'',idx=-1;
     if(e.type==='service'){
-      const day=mobileReadDate(),dv=$('m-dv').value,tien=Number($('m-tien').value);
+      const day=mobileReadDate(),dv=$('m-dv').value,rawTien=$('m-tien').value.trim();
+      const tien=rawTien===''?'':Number(rawTien);
       const tia=dv==='Tỉa'?$('m-tia').value:'';
       const ts=[...document.querySelectorAll('[data-mstaff]:checked')].map(x=>x.dataset.mstaff).filter(n=>n!==tia);
       const khach=$('m-khach').value.trim();
       if(!dv)throw new Error('Vui lòng chọn loại dịch vụ.');
-      if(!(tien>0))throw new Error('Vui lòng nhập số tiền lớn hơn 0.');
+      if(rawTien!==''&&(!Number.isFinite(tien)||tien<=0))throw new Error('Số tiền phải lớn hơn 0 hoặc để trống nếu chưa nhập.');
       if(dv==='Tỉa'&&!tia)throw new Error('Vui lòng chọn thợ tỉa.');
       if(dv!=='Tỉa'&&!ts.length)throw new Error('Vui lòng chọn ít nhất một nhân viên thực hiện.');
       const out=await run('saveRows',thang(),[{id,ngay:day,khach,dv,tia,ts,tien}]);
@@ -2796,9 +2797,9 @@ function renderServiceRecords() {
   const hasMore=visible.length<orderedRows.length;
   $('mobile-service-list').innerHTML = (visible.length ? visible.map(({r,i},serviceNo) => `
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('service',${i})">
-      <div class="mobile-card-heading"><b><span class="mobile-order-number">${serviceNo+1}.</span> ${esc(r.khach || 'Khách vãng lai')}</b><strong>${money(+r.tien || 0)}</strong></div>
+      <div class="mobile-card-heading"><b><span class="mobile-order-number">${serviceNo+1}.</span> ${esc(r.khach || 'Khách vãng lai')}</b><strong>${r.tien === '' || r.tien == null ? 'Chưa nhập tiền' : money(+r.tien || 0)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${esc(r.dv || 'Chưa chọn dịch vụ')}</div>
-      <div class="mobile-card-stats"><span>${r.ts.length ? esc(r.ts.join(', ')) : (r.tia ? 'Thợ tỉa: ' + esc(r.tia) : 'Chưa phân công')}</span><span class="mobile-status ${r.msg && r.msg[0] === '✓' ? 'ok' : 'pending'}">${esc(r.msg || 'Chưa lưu')}</span></div>
+      <div class="mobile-card-stats"><span>${r.ts.length ? esc(r.ts.join(', ')) : (r.tia ? 'Thợ tỉa: ' + esc(r.tia) : 'Chưa phân công')}</span><span class="mobile-status ${r.msg && r.msg[0] === '✓' ? 'ok' : 'pending'}">${r.id && (r.tien === '' || r.tien == null) ? 'Đã lưu · Chưa nhập tiền' : esc(r.msg || 'Chưa lưu')}</span></div>
     </button>`).join('') : '<p class="hint">Chưa có giao dịch dịch vụ trong tháng này.</p>') +
     (hasMore ? '<div id="mobile-service-list-end" class="mobile-service-list-end" aria-hidden="true"></div>' : '');
   observeMobileServiceTail(orderedRows.length,visible.length);

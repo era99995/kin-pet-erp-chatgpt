@@ -806,6 +806,8 @@
     .mobile-status.ok { color:#059669; font-weight:600; }
     .mobile-status.pending { color:#b45309; font-weight:600; }
     .mobile-filter-chips { display:flex; gap:7px; overflow-x:auto; padding:3px 0 10px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+    /* The inventory category chip strip is mobile-only; keep it hidden on desktop. */
+    #mobile-inventory-filters { display:none !important; }
     .mobile-filter-chips::-webkit-scrollbar { display:none; }
     .mobile-filter-chip { min-height:40px; flex:0 0 auto; border:1px solid var(--border); background:#fff; color:#475569; padding:7px 12px; border-radius:999px; font-size:12px; }
     .mobile-filter-chip.active { color:var(--primary); border-color:var(--primary-border); background:var(--primary-light); }
@@ -1123,6 +1125,7 @@
         box-sizing:border-box;
       }
       #mobile-inventory-filters {
+        display:flex !important;
         gap:6px;
       }
       #mobile-inventory-filters .mobile-filter-chip {

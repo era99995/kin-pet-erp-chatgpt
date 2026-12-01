@@ -362,9 +362,11 @@ function prep_(e, rate) {
   return { chia, body: [ngay, String(e.khach || ''), dv, tia, ts.join(','), t, rate, JSON.stringify(chia)] };
 }
 function saveRows(t, thang, list) {
-  const u = authP_(t, 'nhap'), rate = getRate_(), lock = LockService.getScriptLock(); lock.waitLock(30000);
+  const u = authP_(t, 'nhap'), rate = getRate_(), lock = LockService.getScriptLock();
+  const out = [], news = [], addL = [], updL = [];
+  lock.waitLock(30000);
   try {
-    const gd = db(S.GD), d = gd.getDataRange().getValues(), idx = {}, out = [], news = [], addL = [], updL = [];
+    const gd = db(S.GD), d = gd.getDataRange().getValues(), idx = {};
     d.forEach((r, n) => { if (n > 0) idx[r[0]] = n + 1; });
     list.forEach(e => {
       try {
@@ -374,9 +376,10 @@ function saveRows(t, thang, list) {
       } catch (x) { out.push({ error: x.message }); }
     });
     if (news.length) gd.getRange(gd.getLastRow() + 1, 1, news.length, 12).setValues(news);
-    logBatch_(u, 'Thêm đơn', addL, thang); logBatch_(u, 'Sửa đơn', updL, thang);
-    return out;
   } finally { lock.releaseLock(); }
+  // Nhật ký không cần nằm trong vùng khóa dữ liệu; logAct_ vẫn flush trước khi phát tín hiệu đồng bộ.
+  logBatch_(u, 'Thêm đơn', addL, thang); logBatch_(u, 'Sửa đơn', updL, thang);
+  return out;
 }
 function importRows(t, thang, data, replace) { return importRows0_(t, thang, data, replace); }
 function importRows0_(t, thang, data, replace) {
@@ -790,12 +793,13 @@ function banList(t, thang) {
 function banSave(t, thang, list) {
   const u = authP_(t, 'ban');
   if (!list || !list.length) return [];
+  const norm = e => (e.items || []).filter(x => x && (x.sp || x.sl || x.dg)).map(x => ({ sp: String(x.sp || ''), sl: nn_(x.sl), dg: nn_(x.dg) }));
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  let ids = [], logMessage = '';
   try {
     const sh = banSh_(), data = sh.getDataRange().getValues(), old = {}, targetIds = new Set(list.map(e => e.id).filter(Boolean));
     data.forEach((r, n) => { if (n > 0 && targetIds.has(r[0])) old[r[0]] = itemsOf_(r); });
-    const norm = e => (e.items || []).filter(x => x && (x.sp || x.sl || x.dg)).map(x => ({ sp: String(x.sp || ''), sl: nn_(x.sl), dg: nn_(x.dg) }));
-    const ids = upsertFromData_(sh, list, e => {
+    ids = upsertFromData_(sh, list, e => {
       let n = Math.round(+e.ngay); if (!(n >= 1 && n <= 31)) n = 1;
       const it = norm(e), q = it.reduce((a, x) => a + (+x.sl || 0), 0);
       return [thang, n, String(e.khach || ''), it.length === 1 ? it[0].sp : (it.length ? 'Nhiều sản phẩm' : ''), q || '', '',
@@ -811,9 +815,11 @@ function banSave(t, thang, list) {
       norm(e).forEach(x => add(x.sp, +x.sl || 0));
     });
     adjustStockLocked_(deltas);
-    logAct_(u, 'Bán hàng', '[T' + thang + '] Lưu ' + list.length + ' đơn bán hàng: ' + list.slice(0, 3).map(e => (e.khach || 'khách lẻ') + ' (' + norm(e).length + ' món)').join(', ') + (list.length > 3 ? '...' : ''));
-    return ids;
+    logMessage = '[T' + thang + '] Lưu ' + list.length + ' đơn bán hàng: ' + list.slice(0, 3).map(e => (e.khach || 'khách lẻ') + ' (' + norm(e).length + ' món)').join(', ') + (list.length > 3 ? '...' : '');
   } finally { lock.releaseLock(); }
+  // Giải phóng khóa trước khi ghi nhật ký để các giao dịch khác không phải chờ thao tác log.
+  logAct_(u, 'Bán hàng', logMessage);
+  return ids;
 }
 function adjustStockLocked_(deltas) {
   const keys = Object.keys(deltas || {});

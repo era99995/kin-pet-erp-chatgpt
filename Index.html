@@ -1537,18 +1537,26 @@
       gap: 10px;
       margin-top: 10px;
     }
-    .rev-custom-help {
-      margin-top: 8px;
-      color: var(--text-muted);
-      font-size: 11.5px;
-    }
     .rev-custom-error {
       margin-top: 8px;
       color: #dc2626;
       font-size: 12px;
     }
     @media (max-width: 767px) {
-      .rev-custom-fields { grid-template-columns: minmax(0, 1fr); }
+      .rev-custom-range { padding: 10px; }
+      .rev-custom-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .rev-custom-field {
+        gap: 4px;
+        font-size: 11px;
+      }
+      .rev-custom-field input[type="date"] {
+        padding: 7px 4px;
+        min-height: 38px;
+        font-size: 12px;
+      }
       .rev-custom-actions button { width: 100%; }
     }
 
@@ -1693,18 +1701,17 @@
             <div class="rev-custom-range hide" id="rev-custom-range">
               <div class="rev-custom-fields">
                 <label class="rev-custom-field" for="rev-start-date">
-                  <span>Từ ngày</span>
+                  <span>Ngày bắt đầu</span>
                   <input type="date" id="rev-start-date">
                 </label>
                 <label class="rev-custom-field" for="rev-end-date">
-                  <span>Đến ngày</span>
+                  <span>Ngày kết thúc</span>
                   <input type="date" id="rev-end-date">
                 </label>
               </div>
               <div class="rev-custom-actions">
                 <button type="button" onclick="applyRevenueCustomRange()">Áp dụng khoảng ngày</button>
               </div>
-              <p class="rev-custom-help">Chọn khoảng ngày cần xem (tối đa 365 ngày), sau đó nhấn “Áp dụng”.</p>
               <p class="rev-custom-error hide" id="rev-custom-error" role="alert"></p>
             </div>
             <div style="height:250px;position:relative">

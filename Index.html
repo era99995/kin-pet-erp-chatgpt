@@ -701,6 +701,37 @@
     }
 
  
+
+    /* ===== Mobile "Thêm" full-screen navigation ===== */
+    #mobile-more-menu { display:none; position:fixed; inset:0; z-index:160; flex-direction:column; min-height:0; width:100%; background:var(--bg-app); padding-top:env(safe-area-inset-top); }
+    #mobile-more-menu.open { display:flex; }
+    .mobile-more-header { flex:0 0 58px; display:flex; align-items:center; gap:10px; padding:0 14px; background:#fff; border-bottom:1px solid var(--border); }
+    .mobile-more-header h2 { flex:1; min-width:0; font-size:17px; }
+    .mobile-more-header button { width:44px; height:44px; padding:0; flex:0 0 44px; }
+    .mobile-more-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:16px 14px 20px; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+    .mobile-more-group { margin-bottom:20px; }
+    .mobile-more-group-title { margin:0 4px 8px; color:var(--text-muted); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+    .mobile-more-link { display:flex; align-items:center; gap:13px; width:100%; min-height:54px; margin:0 0 7px; padding:9px 13px; text-align:left; color:var(--text-main); background:#fff; border:1px solid var(--border); border-radius:11px; font-size:14px; font-weight:600; }
+    .mobile-more-link:hover { background:var(--primary-light); border-color:var(--primary-border); color:var(--primary); }
+    .mobile-more-link.current { background:var(--primary-light); border-color:var(--primary-border); color:var(--primary); }
+    .mobile-more-link-icon { display:flex; align-items:center; justify-content:center; width:34px; height:34px; flex:0 0 34px; border-radius:9px; background:#f1f5f9; font-size:18px; }
+    .mobile-more-link.current .mobile-more-link-icon { background:#fff; }
+    .mobile-more-footer { flex:0 0 auto; padding:12px 14px calc(14px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid var(--border); box-shadow:0 -4px 14px rgba(15,23,42,.04); }
+    .mobile-more-account { display:flex; align-items:center; gap:11px; min-width:0; padding:2px 2px 12px; }
+    .mobile-more-avatar { display:flex; align-items:center; justify-content:center; width:42px; height:42px; flex:0 0 42px; border-radius:50%; background:var(--primary-light); color:var(--primary); font-weight:700; font-size:16px; }
+    .mobile-more-account-info { display:flex; flex-direction:column; min-width:0; flex:1; }
+    .mobile-more-account-info strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; }
+    .mobile-more-account-info small { color:var(--text-muted); font-size:12px; }
+    .mobile-more-logout { width:100%; min-height:48px; color:#dc2626 !important; border-color:#fecaca !important; background:#fff !important; }
+    body.mobile-more-open { overflow:hidden; }
+    @media (max-width:767px) {
+      #mobile-more-menu { display:none; }
+      #mobile-more-menu.open { display:flex; }
+    }
+    @media (min-width:768px) {
+      #mobile-more-menu { display:none !important; }
+    }
+
     /* ===== Mobile Responsive v1.0 · Phase 2: Dashboard ===== */
     .mobile-data-cards { display:none; }
     .db-customer-kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
@@ -1368,7 +1399,7 @@
       <button type="button" class="mobile-nav-item" id="mn-ban" onclick="tab('ban')"><span class="mobile-nav-icon">🛍️</span><span>Bán hàng</span></button>
       <button type="button" class="mobile-nav-item" id="mn-hh" onclick="tab('hh')"><span class="mobile-nav-icon">📦</span><span>Kho</span></button>
       <button type="button" class="mobile-nav-item" id="mn-crm" onclick="tab('crm')"><span class="mobile-nav-icon">🐾</span><span>Khách hàng</span></button>
-      <button type="button" class="mobile-nav-item" id="mn-more" onclick="toggleSidebar(true)"><span class="mobile-nav-icon">☰</span><span>Thêm</span></button>
+      <button type="button" class="mobile-nav-item" id="mn-more" onclick="openMobileMoreMenu()" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-more-menu"><span class="mobile-nav-icon">☰</span><span>Thêm</span></button>
     </nav>
   </div>
 </div>
@@ -1553,13 +1584,51 @@ async function start() {
 
 let CUR = 'db';
 function tab(n) {
+  closeMobileMoreMenu();
   CUR = n;
   toggleSidebar(false);
   renderMobileNavigation();
   draw();
   run('logTab', TABN[n]).catch(() => {});
 }
-function doLogout() { if (T) run('logout').catch(() => {}); logout(); }
+
+function renderMobileMoreMenu() {
+  const list=$('mobile-more-menu-list');
+  if(!list||!U)return;
+  list.innerHTML=NAV_GROUPS.map(group=>{
+    const items=group.items.filter(item=>hasPerm(item.id));
+    if(!items.length)return '';
+    return '<section class="mobile-more-group"><h3 class="mobile-more-group-title">'+esc(group.group)+'</h3>'+
+      items.map(item=>'<button type="button" class="mobile-more-link '+(item.id===CUR?'current':'')+'" onclick="tab(\''+item.id+'\')" '+(item.id===CUR?'aria-current="page"':'')+'><span class="mobile-more-link-icon">'+item.icon+'</span><span>'+esc(item.label)+'</span></button>').join('')+
+      '</section>';
+  }).join('');
+  const name=U.ten||'Tài khoản';
+  const role=U.role==='chu'?'Chủ cửa hàng':(U.role==='quanly'?'Quản lý':'Nhân viên');
+  $('mobile-more-user-name').textContent=name;
+  $('mobile-more-user-role').textContent=role+' · @'+(U.ma||'');
+  $('mobile-more-avatar').textContent=String(name).trim().charAt(0).toUpperCase()||'U';
+}
+function openMobileMoreMenu() {
+  if(!window.matchMedia||!window.matchMedia('(max-width: 767px)').matches)return;
+  const menu=$('mobile-more-menu');if(!menu)return;
+  renderMobileMoreMenu();
+  menu.classList.add('open');
+  menu.setAttribute('aria-hidden','false');
+  const trigger=$('mn-more');if(trigger)trigger.setAttribute('aria-expanded','true');
+  document.body.classList.add('mobile-more-open','mobile-screen-open');
+}
+function closeMobileMoreMenu() {
+  const menu=$('mobile-more-menu');if(menu){menu.classList.remove('open');menu.setAttribute('aria-hidden','true');}
+  const trigger=$('mn-more');if(trigger)trigger.setAttribute('aria-expanded','false');
+  document.body.classList.remove('mobile-more-open');
+  if(typeof syncMobileScreenLock==='function')syncMobileScreenLock();
+  else document.body.classList.remove('mobile-screen-open');
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&$('mobile-more-menu')&&$('mobile-more-menu').classList.contains('open'))closeMobileMoreMenu();
+});
+
+function doLogout() { closeMobileMoreMenu(); if (T) run('logout').catch(() => {}); logout(); }
 
 async function load() {
   try {
@@ -1850,7 +1919,7 @@ function ensureMobileChoiceOverlay(){
   document.body.appendChild(el);return el;
 }
 function syncMobileScreenLock(){
-  const ids=['mobile-record-screen','mobile-product-picker-screen','mobile-shift-sheet-overlay','mobile-choice-overlay','mobile-choice-fullscreen','mobile-scan-screen'];
+  const ids=['mobile-record-screen','mobile-product-picker-screen','mobile-shift-sheet-overlay','mobile-choice-overlay','mobile-choice-fullscreen','mobile-scan-screen','mobile-more-menu'];
   const active=ids.some(id=>{const el=$(id);return el&&el.classList.contains('open');})||!!document.querySelector('.confirm-overlay');
   document.body.classList.toggle('mobile-screen-open',active);
 }
@@ -3559,5 +3628,25 @@ async function viewSess(sid, ten) {
   } catch (e) {}
 })();
 </script>
+
+  <div id="mobile-more-menu" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="mobile-more-title">
+    <header class="mobile-more-header">
+      <button type="button" class="sec" onclick="closeMobileMoreMenu()" aria-label="Quay lại">←</button>
+      <h2 id="mobile-more-title">Tất cả chức năng</h2>
+      <button type="button" class="sec" onclick="closeMobileMoreMenu()" aria-label="Đóng menu">✕</button>
+    </header>
+    <div id="mobile-more-menu-list" class="mobile-more-body"></div>
+    <footer class="mobile-more-footer">
+      <div class="mobile-more-account">
+        <div id="mobile-more-avatar" class="mobile-more-avatar">U</div>
+        <div class="mobile-more-account-info">
+          <strong id="mobile-more-user-name">Tài khoản</strong>
+          <small id="mobile-more-user-role"></small>
+        </div>
+      </div>
+      <button type="button" class="sec mobile-more-logout" onclick="closeMobileMoreMenu();doLogout()">↪ Đăng xuất</button>
+    </footer>
+  </div>
+
 </body>
 </html>

@@ -2029,7 +2029,9 @@ async function start() {
   renderMobileNavigation();
   VER = null; STALE = false;
   $('thang').value = TODAY;
-  load();
+  // Chốt mốc đồng bộ trước khi tải dữ liệu ban đầu để không bỏ lỡ thay đổi xảy ra lúc mở trang.
+  try { const syncState = await run('ping', thang(), null, null); VER = syncState.n; } catch (e) {}
+  await load();
   run('logTab', TABN[CUR]).catch(() => {});
 }
 
@@ -2040,6 +2042,10 @@ function tab(n) {
   toggleSidebar(false);
   renderMobileNavigation();
   draw();
+  // Các màn hình dùng chung snapshot theo tháng cần tải mới khi được mở lại.
+  if (['nhap', 'xc', 'nv'].includes(n)) {
+    liveReload().then(ok => { if (!ok) STALE = true; }).catch(() => { STALE = true; });
+  }
   run('logTab', TABN[n]).catch(() => {});
 }
 
@@ -3291,8 +3297,7 @@ $('g-head').addEventListener('mousedown', e => {
 });
 
 /* ===== Đồng bộ gần thời gian thực ===== */
-let VER = null, STALE = false, PL = 0, PT = null, PEERS = [], LASTACT = Date.now(), SK = 0, XCP = 0;
-['mousemove', 'keydown', 'click'].forEach(ev => document.addEventListener(ev, () => { LASTACT = Date.now(); }, true));
+let VER = null, STALE = false, PL = 0, PT = null, PEERS = [], XCP = 0;
 const rk = r => R[r] && R[r].id ? 'd:' + R[r].id : 'i:' + r;
 const pcol = n => { let h = 0; for (const ch of String(n)) h = (h * 31 + ch.charCodeAt(0)) % 360; return 'hsl(' + h + ',65%,42%)'; };
 function meNow() {
@@ -3357,17 +3362,23 @@ async function liveReload() {
 }
 async function poll() {
   if (PL || !T || document.hidden) return;
-  if (Date.now() - LASTACT > 120000 && (++SK % 4)) return;
   PL = 1;
   try {
     const r = await run('ping', thang(), meNow(), VER);
-    if (VER === null) VER = r.n; else if (r.n !== VER) { VER = r.n; if (r.foreign) STALE = true; }
+    if (VER === null) { VER = r.n; STALE = true; }
+    else if (r.n !== VER) {
+      if (r.foreign || r.n < VER) STALE = true;
+      VER = r.n;
+    }
     PEERS = r.others;
     if (STALE && await liveReload()) STALE = false;
     applyPeers();
     const names = r.others.map(o => o.ten).filter((v, i, a) => a.indexOf(v) === i);
     $('live').textContent = names.length ? '● ' + names.join(', ') + ' đang nhập' : '● Đồng bộ trực tiếp';
-  } catch (e) {}
+  } catch (e) {
+    const live = $('live');
+    if (live) live.textContent = '⚠ Đồng bộ đang kết nối lại';
+  }
   finally { PL = 0; }
 }
 setInterval(poll, 2500);

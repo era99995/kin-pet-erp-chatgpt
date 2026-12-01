@@ -1204,6 +1204,37 @@
       }
     }
 
+
+    /* ===== Mobile cleanup: Sales service & Inventory headers ===== */
+    @media (max-width:767px) {
+      /* Doanh số dịch vụ: remove undo/redo, title and desktop guidance text. */
+      #t-nhap .card-head > div:first-child {
+        display:none !important;
+      }
+      #t-nhap .card-head button[onclick="undo()"],
+      #t-nhap .card-head button[onclick="redo()"],
+      #t-nhap > p.hint {
+        display:none !important;
+      }
+
+      /* Sản phẩm & tồn kho: keep live search input and other actions, hide redundant controls/title. */
+      #t-hh button[onclick="hhSearch()"],
+      #t-hh button[onclick="GX.hh.undo()"],
+      #t-hh button[onclick="GX.hh.redo()"] {
+        display:none !important;
+      }
+      #t-hh > .bar2 > b {
+        display:none !important;
+      }
+      #t-hh > .bar2 {
+        min-height:0;
+        padding-top:0;
+        padding-bottom:0;
+        border:0;
+        background:transparent;
+      }
+    }
+
 </style>
 </head>
 <body>

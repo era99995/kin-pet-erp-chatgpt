@@ -1498,7 +1498,61 @@
       }
     }
 
-</style>
+
+    /* Dashboard revenue chart: custom date range controls */
+    .rev-custom-range {
+      margin: -2px 0 14px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fafbff;
+    }
+    .rev-custom-fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .rev-custom-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .rev-custom-field input[type="date"] {
+      width: 100%;
+      min-width: 0;
+      min-height: 38px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text-main);
+    }
+    .rev-custom-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .rev-custom-help {
+      margin-top: 8px;
+      color: var(--text-muted);
+      font-size: 11.5px;
+    }
+    .rev-custom-error {
+      margin-top: 8px;
+      color: #dc2626;
+      font-size: 12px;
+    }
+    @media (max-width: 767px) {
+      .rev-custom-fields { grid-template-columns: minmax(0, 1fr); }
+      .rev-custom-actions button { width: 100%; }
+    }
+
+  </style>
 </head>
 <body>
 
@@ -1632,9 +1686,26 @@
               <span class="badge b-indigo" id="db-revenue-total">0 đ</span>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px">
-              <button class="sec rev-period-btn" data-period="today" onclick="setRevenuePeriod('today')">Hôm nay</button>
+              <button class="sec rev-period-btn" data-period="custom" onclick="setRevenuePeriod('custom')">Tùy chỉnh</button>
               <button class="sec rev-period-btn" data-period="week" onclick="setRevenuePeriod('week')">Tuần này</button>
               <button class="sec rev-period-btn" data-period="month" onclick="setRevenuePeriod('month')">Tháng này</button>
+            </div>
+            <div class="rev-custom-range hide" id="rev-custom-range">
+              <div class="rev-custom-fields">
+                <label class="rev-custom-field" for="rev-start-date">
+                  <span>Từ ngày</span>
+                  <input type="date" id="rev-start-date">
+                </label>
+                <label class="rev-custom-field" for="rev-end-date">
+                  <span>Đến ngày</span>
+                  <input type="date" id="rev-end-date">
+                </label>
+              </div>
+              <div class="rev-custom-actions">
+                <button type="button" onclick="applyRevenueCustomRange()">Áp dụng khoảng ngày</button>
+              </div>
+              <p class="rev-custom-help">Chọn khoảng ngày cần xem (tối đa 365 ngày), sau đó nhấn “Áp dụng”.</p>
+              <p class="rev-custom-error hide" id="rev-custom-error" role="alert"></p>
             </div>
             <div style="height:250px;position:relative">
               <canvas id="revChart"></canvas>
@@ -2297,9 +2368,47 @@ async function loadDashboard() {
 }
 
 let REVENUE_PERIOD = 'week';
+let REVENUE_CUSTOM_RANGE = null;
+
+function revenueDateToIso(date) {
+  return date.getFullYear() + '-' +
+    String(date.getMonth() + 1).padStart(2, '0') + '-' +
+    String(date.getDate()).padStart(2, '0');
+}
+
+function shiftRevenueIsoDate(isoDate, days) {
+  const p = String(isoDate).split('-').map(Number);
+  const date = new Date(Date.UTC(p[0], p[1] - 1, p[2] + days));
+  return date.toISOString().slice(0, 10);
+}
+
+function syncRevenuePeriodButtons() {
+  document.querySelectorAll('.rev-period-btn').forEach(btn => {
+    const active = btn.dataset.period === REVENUE_PERIOD;
+    btn.classList.toggle('on', active);
+    btn.classList.toggle('sec', !active);
+  });
+}
 
 function setRevenuePeriod(period) {
+  if (period === 'custom') {
+    REVENUE_PERIOD = 'custom';
+    const panel = $('rev-custom-range');
+    const fromInput = $('rev-start-date');
+    const toInput = $('rev-end-date');
+    if (panel) panel.classList.remove('hide');
+    if (fromInput && toInput && !fromInput.value && !toInput.value) {
+      const today = revenueDateToIso(new Date());
+      toInput.value = today;
+      fromInput.value = shiftRevenueIsoDate(today, -6);
+    }
+    syncRevenuePeriodButtons();
+    return;
+  }
+
   REVENUE_PERIOD = period;
+  const panel = $('rev-custom-range');
+  if (panel) panel.classList.add('hide');
   renderRevenueTrend().catch(e => {
     const el = $('db-revenue-total');
     if (el) el.textContent = 'Không tải được';
@@ -2307,14 +2416,65 @@ function setRevenuePeriod(period) {
   });
 }
 
+async function applyRevenueCustomRange() {
+  const from = $('rev-start-date') ? $('rev-start-date').value : '';
+  const to = $('rev-end-date') ? $('rev-end-date').value : '';
+  const error = $('rev-custom-error');
+  const validDate = value => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+    if (!m) return false;
+    const y = Number(m[1]), month = Number(m[2]), day = Number(m[3]);
+    const d = new Date(Date.UTC(y, month - 1, day));
+    return d.getUTCFullYear() === y && d.getUTCMonth() === month - 1 && d.getUTCDate() === day;
+  };
+
+  if (!validDate(from) || !validDate(to)) {
+    error.textContent = 'Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc.';
+    error.classList.remove('hide');
+    return;
+  }
+  const fromUtc = Date.parse(from + 'T00:00:00Z');
+  const toUtc = Date.parse(to + 'T00:00:00Z');
+  if (toUtc < fromUtc) {
+    error.textContent = 'Ngày kết thúc không được trước ngày bắt đầu.';
+    error.classList.remove('hide');
+    return;
+  }
+  const rangeDays = Math.floor((toUtc - fromUtc) / 86400000) + 1;
+  if (rangeDays > 365) {
+    error.textContent = 'Mỗi lần xem chỉ hỗ trợ tối đa 365 ngày.';
+    error.classList.remove('hide');
+    return;
+  }
+
+  REVENUE_PERIOD = 'custom';
+  REVENUE_CUSTOM_RANGE = { startDate: from, endDate: to };
+  syncRevenuePeriodButtons();
+  error.classList.add('hide');
+  const applyButton = document.querySelector('.rev-custom-actions button');
+  if (applyButton) applyButton.disabled = true;
+  try {
+    await renderRevenueTrend();
+  } catch (e) {
+    error.textContent = e && e.message ? e.message : 'Không tải được dữ liệu theo khoảng ngày đã chọn.';
+    error.classList.remove('hide');
+  } finally {
+    if (applyButton) applyButton.disabled = false;
+  }
+}
+
 async function renderRevenueTrend() {
   const period = REVENUE_PERIOD || 'week';
-  document.querySelectorAll('.rev-period-btn').forEach(btn => {
-    const active = btn.dataset.period === period;
-    btn.classList.toggle('on', active);
-    btn.classList.toggle('sec', !active);
-  });
-  const data = await run('getRevenueTrend', period);
+  syncRevenuePeriodButtons();
+
+  let data;
+  if (period === 'custom') {
+    if (!REVENUE_CUSTOM_RANGE) return;
+    data = await run('getRevenueTrend', 'custom', REVENUE_CUSTOM_RANGE.startDate, REVENUE_CUSTOM_RANGE.endDate);
+  } else {
+    data = await run('getRevenueTrend', period);
+  }
+
   $('db-revenue-total').textContent = money(data.total || 0);
   if (REV_CHART) REV_CHART.destroy();
   REV_CHART = new Chart($('revChart').getContext('2d'), {

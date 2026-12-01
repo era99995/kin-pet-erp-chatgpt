@@ -3312,14 +3312,47 @@ function applyPeers() {
   });
 }
 async function liveReload() {
-  if (EDIT || DIRTY.size || SAVING || XCP || $('pop')) return false;
-  const ae = document.activeElement; if (CUR !== 'nhap' && ae && /INPUT|SELECT|TEXTAREA/.test(ae.tagName)) return false;
+  // Keep remote changes pending while this device has unsaved edits or an open editor.
+  if (EDIT || DIRTY.size || SAVING || XCP || $('pop') || MOBILE_EDITOR) return false;
+  const ae = document.activeElement;
+  if (CUR === 'nv' && ae && $('t-nv') && $('t-nv').contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName)) return false;
+  if (CUR === 'ql' && ae && $('t-ql') && $('t-ql').contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName)) return false;
+
   const sel = SEL ? { a: SEL.a.slice(), b: SEL.b.slice() } : null;
-  M = await run('getMonth', thang()); buildRows();
-  if (CUR === 'nhap') { renderGrid(); if (sel && sel.b[0] < R.length) { SEL = sel; paintSel(); } }
-  else if (CUR === 'xc' || CUR === 'nv') draw();
-  else if (CUR === 'ban' || CUR === 'hh') GX[CUR].reload();
-  else if (CUR === 'db') loadDashboard();
+
+  // Tabs backed by the monthly dataset need a fresh snapshot before rendering.
+  if (CUR === 'nhap' || CUR === 'xc' || CUR === 'nv') {
+    M = await run('getMonth', thang());
+    buildRows();
+  }
+
+  // Wait for each refresh to finish. A busy grid returns false so STALE remains
+  // set and the next polling cycle retries instead of silently dropping the update.
+  if (CUR === 'nhap') {
+    renderServiceRecords();
+    if (sel && sel.b[0] < R.length && !isMobileView()) { SEL = sel; paintSel(); }
+  } else if (CUR === 'xc') {
+    renderXC();
+  } else if (CUR === 'nv') {
+    renderNV();
+  } else if (CUR === 'ban') {
+    if (!(await GX.ban.reload())) return false;
+    if (isMobileView()) renderMobileOrders();
+  } else if (CUR === 'hh') {
+    if (!(await GX.hh.reload())) return false;
+    await loadCats();
+    if (isMobileView()) renderMobileInventory();
+  } else if (CUR === 'db') {
+    await loadDashboard();
+  } else if (CUR === 'crm') {
+    await loadCRM();
+  } else if (CUR === 'fn') {
+    await loadFinance();
+  } else if (CUR === 'bc') {
+    await loadBC();
+  } else if (CUR === 'ql') {
+    await loadQL();
+  }
   return true;
 }
 async function poll() {
@@ -3335,7 +3368,7 @@ async function poll() {
     const names = r.others.map(o => o.ten).filter((v, i, a) => a.indexOf(v) === i);
     $('live').textContent = names.length ? '● ' + names.join(', ') + ' đang nhập' : '● Đồng bộ trực tiếp';
   } catch (e) {}
-  PL = 0;
+  finally { PL = 0; }
 }
 setInterval(poll, 2500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });

@@ -1254,31 +1254,46 @@
     /* ===== Mobile inventory value field & service list auto paging ===== */
     .mobile-service-create { display:none; }
     @media (max-width:767px) {
-      /* Inventory value displayed as a centered textbox-style summary. */
+      /* Inventory total and add action share one compact mobile row. */
+      .mobile-inventory-create { display:none; }
       #t-hh > .bar2 {
         display:flex !important;
-        justify-content:center !important;
+        justify-content:space-between !important;
         align-items:center !important;
+        gap:8px;
         width:100%;
         margin:0 auto 12px !important;
         padding:0 !important;
       }
       #t-hh #hh-sum {
         display:flex;
+        flex:1 1 auto;
         align-items:center;
         justify-content:center;
-        width:min(100%,360px);
+        width:auto;
+        max-width:360px;
+        min-width:0;
         min-height:44px;
-        margin:0 auto;
-        padding:8px 14px;
+        margin:0;
+        padding:8px 10px;
         border:1px solid var(--border);
         border-radius:10px;
         background:#fff;
         box-shadow:var(--shadow-sm);
         text-align:center;
-        line-height:1.4;
+        line-height:1.35;
         white-space:normal;
+        overflow-wrap:anywhere;
         box-sizing:border-box;
+      }
+      #t-hh > .bar2 .mobile-inventory-create {
+        display:inline-flex !important;
+        flex:0 0 auto;
+        align-items:center;
+        justify-content:center;
+        min-height:44px;
+        padding:8px 12px;
+        white-space:nowrap;
       }
 
       /* Keep service actions pinned below the app header while scrolling the list. */
@@ -1329,12 +1344,17 @@
     .mobile-order-create { display:none; }
     @media (max-width:767px) {
       #t-ban > .bar2 {
+        position:sticky;
+        top:0;
+        z-index:25;
         display:flex;
         align-items:center;
         justify-content:space-between;
         flex-wrap:nowrap;
         gap:8px;
         min-height:56px;
+        background:var(--primary-light);
+        box-shadow:0 4px 10px rgba(15,23,42,.05);
         padding:6px 10px;
         margin-bottom:10px;
       }
@@ -1609,6 +1629,7 @@
         <div class="bar2" style="border-radius:0;margin:0">
           <b style="font-size:16px">Danh mục sản phẩm &amp; tồn kho</b>
           <span id="hh-sum" style="font-weight:600;color:var(--primary)"></span>
+          <button type="button" class="mobile-inventory-create" onclick="openMobileNewProduct()">＋ Thêm</button>
         </div>
         <div style="display:flex;flex-wrap:wrap">
           <div id="hh-side" style="width:230px;background:#f8fafc;border-right:1px solid var(--border);padding:14px;flex:none">
@@ -2749,7 +2770,7 @@ function renderMobileInventory() {
   const q=nrm($('hh-q').value||'');
   const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>(!CAT||x.r.loai===CAT)&&(!q||nrm(x.r.ten).includes(q)||nrm(x.r.sku||'').includes(q)));
   const visible=rows.slice(0,mobileListLimit('inventory',rows.length));
-  list.innerHTML=`<div class="mobile-list-toolbar"><b>Sản phẩm trong kho</b><button type="button" onclick="openMobileNewProduct()">＋ Thêm</button></div>`+(visible.length?visible.map(({r,i})=>`
+  list.innerHTML=(visible.length?visible.map(({r,i})=>`
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('product',${i})">
       <div class="mobile-product-row">
         ${r.img?'<img class="mobile-product-thumb" src="'+esc(r.img)+'" alt="">':'<span class="mobile-product-thumb mobile-product-placeholder">📦</span>'}

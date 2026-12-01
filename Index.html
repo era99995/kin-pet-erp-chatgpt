@@ -1848,7 +1848,7 @@
     <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="Điều hướng nhanh">
       <button type="button" class="mobile-nav-item" id="mn-db" onclick="tab('db')"><span class="mobile-nav-icon">📊</span><span>Trang chủ</span></button>
       <button type="button" class="mobile-nav-item" id="mn-ban" onclick="tab('ban')"><span class="mobile-nav-icon">🛍️</span><span>Bán hàng</span></button>
-      <button type="button" class="mobile-nav-item" id="mn-hh" onclick="tab('hh')"><span class="mobile-nav-icon">📦</span><span>Kho</span></button>
+      <button type="button" class="mobile-nav-item" id="mn-nhap" onclick="tab('nhap')"><span class="mobile-nav-icon">✂️</span><span>Dịch vụ</span></button>
       <button type="button" class="mobile-nav-item" id="mn-crm" onclick="tab('crm')"><span class="mobile-nav-icon">🐾</span><span>Khách hàng</span></button>
       <button type="button" class="mobile-nav-item" id="mn-more" onclick="openMobileMoreMenu()" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-more-menu"><span class="mobile-nav-icon">☰</span><span>Thêm</span></button>
     </nav>
@@ -1967,7 +1967,7 @@ function toggleSidebar(open) {
 }
 
 function renderMobileNavigation() {
-  const entries = { db: 'db', ban: 'ban', hh: 'hh', crm: 'crm' };
+  const entries = { db: 'db', ban: 'ban', nhap: 'nhap', crm: 'crm' };
   Object.keys(entries).forEach(id => {
     const el = $('mn-' + id);
     if (el) el.style.display = hasPerm(id) ? '' : 'none';

@@ -850,8 +850,12 @@
     }
 
     /* ===== Mobile Responsive v1.0 · Phase 5: Adaptive pickers & overlays ===== */
-    .mobile-product-picker-screen { display:none; position:fixed; inset:0; z-index:120; flex-direction:column; background:var(--bg-app); }
-    .mobile-product-picker-screen.open { display:flex; }
+    #mobile-product-picker-screen { display:none; position:fixed; inset:0; z-index:120; flex-direction:column; background:var(--bg-app); min-height:0; width:100%; }
+    #mobile-product-picker-screen.open { display:flex; }
+    #mobile-product-picker-screen > .mobile-detail-header { position:relative; top:auto; flex:0 0 56px; }
+    #mobile-product-picker-screen > .mobile-picker-search { flex:0 0 auto; }
+    #mobile-product-picker-screen > .mobile-picker-body { flex:1 1 auto; min-height:0; }
+    #mobile-product-picker-screen > .mobile-picker-actions { flex:0 0 auto; }
     .mobile-picker-search { padding:10px 14px; background:#fff; border-bottom:1px solid var(--border); }
     .mobile-picker-search input { width:100%; min-height:44px; font-size:16px; }
     .mobile-picker-body { flex:1; min-height:0; overflow:auto; padding:12px 14px; -webkit-overflow-scrolling:touch; }
@@ -1380,7 +1384,7 @@
   <footer id="mobile-record-actions" class="mobile-detail-actions"></footer>
 </div>
 
-<div id="mobile-product-picker-screen" aria-hidden="true">
+<div id="mobile-product-picker-screen" class="mobile-product-picker-screen" aria-hidden="true">
   <header class="mobile-detail-header">
     <button type="button" class="sec mobile-back-btn" onclick="closeMobileProductPicker()">←</button>
     <div class="mobile-detail-title">Chọn sản phẩm</div>

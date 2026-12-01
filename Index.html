@@ -2797,31 +2797,67 @@ async function saveMobileEditor() {
       if(dv==='Tỉa'&&!tia)throw new Error('Vui lòng chọn thợ tỉa.');
       if(dv!=='Tỉa'&&!ts.length)throw new Error('Vui lòng chọn ít nhất một nhân viên thực hiện.');
       const out=await run('saveRows',thang(),[{id,ngay:day,khach,dv,tia,ts,tien}]);
-      if(out[0]&&out[0].error)throw new Error(out[0].error);
+      if(!out[0]||out[0].error)throw new Error(out[0]&&out[0].error?out[0].error:'Không nhận được kết quả lưu giao dịch.');
       id=out[0].id;
-      M=await run('getMonth',thang());buildRows();renderServiceRecords();idx=R.findIndex(x=>x.id===id);
+      const rows=M.rows||(M.rows=[]),oldIndex=rows.findIndex(x=>x.id===id),old=oldIndex>=0?rows[oldIndex]:null;
+      const saved={id,tg:old?old.tg:Date.now(),nguoiNhap:old?old.nguoiNhap:(U&&U.ma)||'',ngay:day,khach,dv,tia,ts:ts.join(','),tien,chia:out[0].chia||{}};
+      if(oldIndex>=0)rows[oldIndex]=saved;else rows.push(saved);
+      buildRows();renderServiceRecords();idx=R.findIndex(x=>x.id===id);
     } else if(e.type==='order'){
       const day=mobileReadDate(),khach=$('m-khach').value.trim(),sdt=$('m-sdt').value.replace(/\D/g,'');
-      const items=(d.items||[]).filter(x=>x.sp&&(+x.sl||0)>0);
+      const items=(d.items||[]).filter(x=>x.sp&&(+x.sl||0)>0).map(x=>({sp:String(x.sp||''),sl:Number(x.sl)||0,dg:Number(x.dg)||0}));
       const tra=Number($('m-tra').value)||0,pt=$('m-pt').value,ghichu=$('m-ghichu').value.trim();
       if(!items.length)throw new Error('Vui lòng chọn ít nhất một sản phẩm và nhập số lượng.');
       if(tra<0)throw new Error('Số tiền khách trả không hợp lệ.');
+      const previous=GX.ban.D.find(x=>x.id===id);
       const out=await run('banSave',thang(),[{id,ngay:day,khach,sdt,items,tra,pt,ghichu}]);
-      id=out[0];await GX.ban.reload();renderMobileOrders();idx=GX.ban.D.findIndex(x=>x.id===id);
+      if(!out||!out[0])throw new Error('Không nhận được kết quả lưu đơn hàng.');
+      id=out[0];
+      // Mirror the server's stock delta locally so the mobile inventory list is current without a second read.
+      const stockDeltas=Object.create(null);
+      const addItems=(list,sign)=>list.forEach(x=>{
+        const key=String(x.sp||'').trim().toLowerCase(),qty=Number(x.sl)||0;
+        if(key&&qty)stockDeltas[key]=(stockDeltas[key]||0)+sign*qty;
+      });
+      if(previous)addItems(previous.items||[],-1);
+      addItems(items,1);
+      if(GX.hh&&Array.isArray(GX.hh.D)){
+        GX.hh.D.forEach(product=>{
+          const key=String(product.ten||'').trim().toLowerCase();
+          if(Object.prototype.hasOwnProperty.call(stockDeltas,key))product.ton=(Number(product.ton)||0)-stockDeltas[key];
+        });
+        GX.hh.cacheRefresh();
+      }
+      const savedOrder={id,ngay:day,khach,sdt,items,tra,pt,ghichu,nguon:previous?previous.nguon:((U&&U.ten)||'')};
+      idx=GX.ban.cacheUpsert(savedOrder,(a,b)=>(+a.ngay||0)-(+b.ngay||0));
+      renderMobileOrders();
     } else if(e.type==='product'){
       const ten=$('m-ten').value.trim(),sku=$('m-sku').value.trim(),loai=$('m-loai').value;
       const nhap=$('m-nhap').value===''?'':Number($('m-nhap').value),ban=$('m-ban').value===''?'':Number($('m-ban').value),ton=$('m-ton').value===''?'':Number($('m-ton').value);
       if(!ten)throw new Error('Vui lòng nhập tên sản phẩm.');
       if([nhap,ban,ton].some(x=>x!==''&&(!Number.isFinite(x)||x<0)))throw new Error('Giá và số lượng không được âm hoặc không hợp lệ.');
       const out=await run('hhSave',[{id,ten,sku,loai,nhap,ban,ton,img:d.img||''}]);
-      id=out[0];await GX.hh.reload();await loadCats();renderMobileInventory();idx=GX.hh.D.findIndex(x=>x.id===id);
+      if(!out||!out[0])throw new Error('Không nhận được kết quả lưu sản phẩm.');
+      id=out[0];
+      const savedProduct={id,ten,sku,loai,nhap,ban,ton,img:d.img||''};
+      idx=GX.hh.cacheUpsert(savedProduct);
+      drawCats();renderMobileInventory();
     } else if(e.type==='employee'){
       const ten=$('m-ten').value.trim(),tia=$('m-tia-employee').checked,heso=Number($('m-heso').value)||0,mau=$('m-mau').value;
       if(!ten)throw new Error('Vui lòng nhập tên nhân viên.');
-      if(/[,"<>]/.test(ten))throw new Error('Tên không hợp lệ: không dùng dấu phẩy, nháy hoặc dấu ngoặc nhọn.');
-      if(e.index!=null&&ten!==d.ten)await run('renameStaff',thang(),d.ten,ten);
+      if(/[,\"<>]/.test(ten))throw new Error('Tên không hợp lệ: không dùng dấu phẩy, nháy hoặc dấu ngoặc nhọn.');
+      const renamed=e.index!=null&&ten!==d.ten;
+      if(renamed)await run('renameStaff',thang(),d.ten,ten);
       await run('saveStaff',thang(),{ten,tia,heso,mau,ung:d.ung||0});
-      M=await run('getMonth',thang());buildRows();renderNV();idx=M.staff.findIndex(x=>x.ten===ten);
+      if(renamed){
+        // Renaming a staff member also changes historical transaction and shift references.
+        M=await run('getMonth',thang());
+      }else{
+        const savedStaff={ten,tia,heso,mau,ung:d.ung||0};
+        const staffIndex=M.staff.findIndex(x=>x.ten===ten|| (e.index!=null&&x.ten===d.ten));
+        if(staffIndex>=0)M.staff[staffIndex]=savedStaff;else M.staff.push(savedStaff);
+      }
+      renderNV();idx=M.staff.findIndex(x=>x.ten===ten);
     }
     closeMobileRecord();
     showMobileSaveSummary(e.type,id,idx);
@@ -3832,7 +3868,34 @@ function Grid(cfg) {
     if (G.ed || G.dirty.size || G.saving) return false;
     G.D = await cfg.load(); G.D.forEach(r => { r._k = ++KK; IDS[r._k] = r.id; });
     G.hist = []; G.rd = []; G.loaded = true; G.tail(); G.build(); G.head(); G.render();
+    G.cacheNeedsRender = false;
     return true;
+  };
+  // Update the in-memory dataset after a successful mobile save, without another Apps Script read.
+  G.cacheRefresh = compare => {
+    if (G.ed || G.dirty.size || G.saving) return false;
+    const rows = G.D.filter(r => !empty(r)), blanks = G.D.filter(empty);
+    if (compare) rows.sort(compare);
+    G.D = rows.concat(blanks);
+    G.tail(); G.build(); G.hist = []; G.rd = [];
+    if (typeof isMobileView !== 'function' || !isMobileView()) { G.render(); G.cacheNeedsRender = false; }
+    else G.cacheNeedsRender = true;
+    return true;
+  };
+  G.cacheUpsert = (row, compare) => {
+    let saved = G.D.find(r => r.id && r.id === row.id);
+    if (saved) {
+      const key = saved._k;
+      Object.assign(saved, row);
+      if (key !== undefined) saved._k = key;
+    } else {
+      saved = Object.assign({}, row, { _k: ++KK });
+      IDS[saved._k] = saved.id;
+      const blankIndex = G.D.findIndex(empty);
+      G.D.splice(blankIndex < 0 ? G.D.length : blankIndex, 0, saved);
+    }
+    G.cacheRefresh(compare);
+    return G.D.indexOf(saved);
   };
   G.show = async () => { try { await G.reload(); } catch (e) { s1.textContent = '⚠ ' + e.message; } };
   G.head(); return G;
@@ -3995,6 +4058,13 @@ GX.ban = Grid({
   load: async () => { if (!GX.hh.loaded) { GX.hh.D = await run('hhList'); GX.hh.loaded = true; } return run('banList', thang()); },
   save: async rows => { const r = await run('banSave', thang(), rows); GX.hh.loaded = false; return r; },
   del: async id => { const r = await run('banDel', id); GX.hh.loaded = false; return r; }
+});
+
+window.addEventListener('resize',()=>{
+  if(isMobileView())return;
+  [GX.ban,GX.hh].forEach(grid=>{
+    if(grid&&grid.cacheNeedsRender){grid.render();grid.cacheNeedsRender=false;}
+  });
 });
 
 async function loadFolder() { try { const r = await run('getImgFolder'); $('q-folder').value = r.url; $('q-fmsg').textContent = 'Thư mục hiện tại: ' + r.name; } catch (e) { $('q-fmsg').textContent = e.message; } }

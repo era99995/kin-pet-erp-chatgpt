@@ -1235,6 +1235,45 @@
       }
     }
 
+
+    /* ===== Mobile inventory value field & service list auto paging ===== */
+    .mobile-service-create { display:none; }
+    @media (max-width:767px) {
+      /* Inventory value displayed as a centered textbox-style summary. */
+      #t-hh > .bar2 {
+        display:flex !important;
+        justify-content:center !important;
+        align-items:center !important;
+        width:100%;
+        margin:0 auto 12px !important;
+        padding:0 !important;
+      }
+      #t-hh #hh-sum {
+        display:flex;
+        align-items:center;
+        justify-content:center;
+        width:min(100%,360px);
+        min-height:44px;
+        margin:0 auto;
+        padding:8px 14px;
+        border:1px solid var(--border);
+        border-radius:10px;
+        background:#fff;
+        box-shadow:var(--shadow-sm);
+        text-align:center;
+        line-height:1.4;
+        white-space:normal;
+        box-sizing:border-box;
+      }
+
+      /* Service action row: create button sits beside Add Staff. */
+      .mobile-service-create { display:inline-flex !important; min-height:44px; white-space:nowrap; }
+      #t-nhap .card-head > div:nth-child(2) { width:100%; flex-wrap:nowrap; align-items:center; gap:8px; }
+      #t-nhap .card-head > div:nth-child(2) > button { flex:0 1 auto; min-width:0; }
+      #t-nhap .card-head > div:nth-child(2) > button[onclick="addStaffQuick()"] { white-space:nowrap; }
+      .mobile-service-list-end { width:100%; height:1px; flex:0 0 1px; pointer-events:none; }
+    }
+
 </style>
 </head>
 <body>
@@ -1442,6 +1481,7 @@
             <button class="sec" onclick="undo()" title="Ctrl+Z" style="padding:5px 10px">↶ Undo</button>
             <button class="sec" onclick="redo()" title="Ctrl+Shift+Z" style="padding:5px 10px">↷ Redo</button>
             <button class="sec" onclick="addStaffQuick()">＋ Thêm nhân viên</button>
+            <button type="button" class="sec mobile-service-create" onclick="openMobileNewService()">＋ Tạo</button>
             <span id="errbox" style="display:none;align-items:center;gap:6px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:4px 10px;font-size:12.5px">
               <span id="errtxt"></span>
               <button class="danger" onclick="gotoErr()" title="Đến dòng đang lỗi" style="padding:2px 8px">🔍</button>
@@ -2103,12 +2143,28 @@ function renderCRM() {
 /* ===== Mobile incremental list loading & keyboard viewport · Phase 6 ===== */
 const MOBILE_PAGE_SIZE=20;
 let MOBILE_LIST_LIMITS={};
+let MOBILE_SERVICE_OBSERVER=null;
 function mobileListLimit(key,total){if(!MOBILE_LIST_LIMITS[key])MOBILE_LIST_LIMITS[key]=MOBILE_PAGE_SIZE;return Math.min(total,MOBILE_LIST_LIMITS[key]);}
 function mobileMoreButton(key,total){
   const shown=mobileListLimit(key,total);
   return shown<total?`<button type="button" class="mobile-load-more" onclick="mobileLoadMore('${key}')">Xem thêm ${Math.min(MOBILE_PAGE_SIZE,total-shown)} / ${total-shown}</button>`:'';
 }
-function mobileResetList(key){MOBILE_LIST_LIMITS[key]=MOBILE_PAGE_SIZE;}
+function mobileResetList(key){
+  MOBILE_LIST_LIMITS[key]=MOBILE_PAGE_SIZE;
+  if(key==='service'&&MOBILE_SERVICE_OBSERVER){MOBILE_SERVICE_OBSERVER.disconnect();MOBILE_SERVICE_OBSERVER=null;}
+}
+function observeMobileServiceTail(total,shown){
+  if(MOBILE_SERVICE_OBSERVER){MOBILE_SERVICE_OBSERVER.disconnect();MOBILE_SERVICE_OBSERVER=null;}
+  if(!isMobileView()||CUR!=='nhap'||shown>=total||!('IntersectionObserver' in window))return;
+  const sentinel=$('mobile-service-list-end'),root=document.querySelector('.content-wrap');
+  if(!sentinel||!root)return;
+  MOBILE_SERVICE_OBSERVER=new IntersectionObserver(entries=>{
+    if(entries.some(entry=>entry.isIntersecting)){
+      mobileLoadMore('service');
+    }
+  },{root,rootMargin:'0px 0px 180px 0px',threshold:0});
+  MOBILE_SERVICE_OBSERVER.observe(sentinel);
+}
 function mobileLoadMore(key){
   MOBILE_LIST_LIMITS[key]=(MOBILE_LIST_LIMITS[key]||MOBILE_PAGE_SIZE)+MOBILE_PAGE_SIZE;
   const rerender={crm:renderCRM,service:renderServiceRecords,order:renderMobileOrders,inventory:renderMobileInventory,employee:renderMobileEmployees};
@@ -2551,15 +2607,18 @@ function isMobileView() { return window.matchMedia('(max-width: 767px)').matches
 let MOBILE_DETAIL = null;
 
 function renderServiceRecords() {
-  if (!isMobileView()) { $('mobile-service-list').innerHTML = ''; renderGrid(); return; }
+  if (!isMobileView()) { $('mobile-service-list').innerHTML = ''; if(MOBILE_SERVICE_OBSERVER){MOBILE_SERVICE_OBSERVER.disconnect();MOBILE_SERVICE_OBSERVER=null;} renderGrid(); return; }
   const rows = R.map((r, i) => ({ r, i })).filter(x => !isEmpty(x.r));
   const visible=rows.slice(0,mobileListLimit('service',rows.length));
-  $('mobile-service-list').innerHTML = `<div class="mobile-list-toolbar"><b>Giao dịch tháng này</b><button type="button" onclick="openMobileNewService()">＋ Tạo</button></div>` + (visible.length ? visible.map(({r,i}) => `
+  const hasMore=visible.length<rows.length;
+  $('mobile-service-list').innerHTML = (visible.length ? visible.map(({r,i}) => `
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('service',${i})">
       <div class="mobile-card-heading"><b>${esc(r.khach || 'Khách vãng lai')}</b><strong>${money(+r.tien || 0)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${esc(r.dv || 'Chưa chọn dịch vụ')}</div>
       <div class="mobile-card-stats"><span>${r.ts.length ? esc(r.ts.join(', ')) : (r.tia ? 'Thợ tỉa: ' + esc(r.tia) : 'Chưa phân công')}</span><span class="mobile-status ${r.msg && r.msg[0] === '✓' ? 'ok' : 'pending'}">${esc(r.msg || 'Chưa lưu')}</span></div>
-    </button>`).join('') + mobileMoreButton('service',rows.length) : '<p class="hint">Chưa có giao dịch dịch vụ trong tháng này.</p>');
+    </button>`).join('') : '<p class="hint">Chưa có giao dịch dịch vụ trong tháng này.</p>') +
+    (hasMore ? '<div id="mobile-service-list-end" class="mobile-service-list-end" aria-hidden="true"></div>' : '');
+  observeMobileServiceTail(rows.length,visible.length);
 }
 function renderMobileOrders() {
   if (!GX.ban || !GX.ban.D) return;

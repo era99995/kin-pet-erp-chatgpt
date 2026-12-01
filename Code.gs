@@ -241,32 +241,66 @@ function getMonth(t, thang) {
  * Tổng hợp tiền thực thu theo NGÀY GIAO DỊCH.
  * Không dùng thời điểm nhập dữ liệu (timestamp/người nhập).
  * GiaoDich.Tien và BanHang.KhachTra là số tiền đã thu thực tế.
+ * Hỗ trợ khoảng ngày tùy chỉnh, bao gồm cả khoảng vắt qua tháng/năm.
  */
-function getRevenueTrend(t, period) {
+function getRevenueTrend(t, period, startDate, endDate) {
   auth_(t);
-  period = ['today', 'week', 'month'].indexOf(period) >= 0 ? period : 'week';
+  period = ['today', 'week', 'month', 'custom'].indexOf(period) >= 0 ? period : 'week';
+
+  const dayMs = 86400000;
   const parts = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd').split('-').map(Number);
   const todayUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-  const dayMs = 86400000;
-  let startUtc = todayUtc;
-  if (period === 'week') {
-    const weekday = new Date(todayUtc).getUTCDay();
-    startUtc -= ((weekday + 6) % 7) * dayMs;
-  } else if (period === 'month') {
-    startUtc = Date.UTC(parts[0], parts[1] - 1, 1);
+  let startUtc = todayUtc, endUtc = todayUtc;
+
+  if (period === 'custom') {
+    const parseIsoDate = value => {
+      const s = String(value || '').trim();
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+      if (!m) return null;
+      const y = Number(m[1]), month = Number(m[2]), day = Number(m[3]);
+      if (y < 1900 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+      const ts = Date.UTC(y, month - 1, day);
+      const d = new Date(ts);
+      if (d.getUTCFullYear() !== y || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) return null;
+      return ts;
+    };
+
+    startUtc = parseIsoDate(startDate);
+    endUtc = parseIsoDate(endDate);
+    if (startUtc === null || endUtc === null) throw new Error('Vui lòng chọn ngày bắt đầu và ngày kết thúc hợp lệ.');
+    if (endUtc < startUtc) throw new Error('Ngày kết thúc không được trước ngày bắt đầu.');
+    const rangeDays = Math.floor((endUtc - startUtc) / dayMs) + 1;
+    if (rangeDays > 365) throw new Error('Mỗi lần xem chỉ hỗ trợ tối đa 365 ngày. Vui lòng chọn khoảng ngắn hơn.');
+  } else {
+    if (period === 'week') {
+      const weekday = new Date(todayUtc).getUTCDay();
+      startUtc -= ((weekday + 6) % 7) * dayMs;
+    } else if (period === 'month') {
+      startUtc = Date.UTC(parts[0], parts[1] - 1, 1);
+    }
   }
+
   const daily = {}, labels = [], values = [];
-  for (let ts = startUtc; ts <= todayUtc; ts += dayMs) {
+  const startYear = new Date(startUtc).getUTCFullYear();
+  const endYear = new Date(endUtc).getUTCFullYear();
+  const showYear = period === 'custom' && startYear !== endYear;
+
+  for (let ts = startUtc; ts <= endUtc; ts += dayMs) {
     const d = new Date(ts);
-    const key = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+    const year = d.getUTCFullYear();
+    const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    const key = year + '-' + month + '-' + day;
     daily[key] = 0;
-    labels.push(String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0'));
+    labels.push(day + '/' + month + (showYear ? '/' + year : ''));
   }
+
   const makeKey = (monthValue, dayValue) => {
     const month = ym(monthValue), day = Math.round(Number(dayValue));
     if (!/^\d{4}-\d{2}$/.test(month) || day < 1 || day > 31) return '';
     return month + '-' + String(day).padStart(2, '0');
   };
+
   // GiaoDich: D=Thang, E=Ngay, J=Tien.
   vals(S.GD).forEach(r => {
     const key = makeKey(r[3], r[4]);
@@ -277,6 +311,7 @@ function getRevenueTrend(t, period) {
     const key = makeKey(r[3], r[4]);
     if (key && Object.prototype.hasOwnProperty.call(daily, key)) daily[key] += Number(r[10]) || 0;
   });
+
   Object.keys(daily).sort().forEach(key => values.push(daily[key]));
   return { period, labels, values, total: values.reduce((sum, amount) => sum + amount, 0) };
 }

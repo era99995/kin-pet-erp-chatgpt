@@ -1277,15 +1277,15 @@
       }
       #t-hh #hh-sum {
         display:flex;
-        flex:1 1 auto;
+        flex:0 1 auto;
         align-items:center;
         justify-content:center;
-        width:auto;
-        max-width:360px;
+        width:max-content;
+        max-width:calc(100% - 82px);
         min-width:0;
         min-height:44px;
         margin:0;
-        padding:8px 10px;
+        padding:8px 6px;
         border:1px solid var(--border);
         border-radius:10px;
         background:#fff;
@@ -3682,7 +3682,7 @@ GX.hh = Grid({
   blank: () => ({ id: '', ten: '', img: '', sku: '', loai: '', nhap: '', ban: '', ton: '' }),
   ext: r => { if (CAT && r.loai !== CAT) return false; const q = nrm($('hh-q').value || ''); return !q || nrm(r.ten || '').indexOf(q) >= 0 || nrm(r.sku || '').indexOf(q) >= 0; },
   load: () => run('hhList'), save: rows => run('hhSave', rows), del: id => run('hhDel', id),
-  sum: G => 'Tổng giá trị tồn kho: ' + vnd(G.D.filter(r => r.ten).reduce((a, r) => a + (+r.nhap || 0) * (+r.ton || 0), 0))
+  sum: G => (isMobileView() ? 'Tồn kho: ' : 'Tổng giá trị tồn kho: ') + vnd(G.D.filter(r => r.ten).reduce((a, r) => a + (+r.nhap || 0) * (+r.ton || 0), 0))
 });
 async function loadCats() { try { CATS = await run('dmList'); drawCats(); } catch (e) {} }
 function drawCats() {

@@ -335,11 +335,12 @@ function renameStaff(t, thang, oldN, newN) {
 }
 function delStaff(t, thang, ten) { const r = delStaff0_(t, thang, ten); bump_(auth_(t)); return r; }
 function delStaff0_(t, thang, ten) {
-  logAct_(authP_(t, 'nv'), 'Xóa nhân viên', '[T' + thang + '] ' + ten);
+  const u = authP_(t, 'nv');
   [S.NV].forEach(n => {
     const sh = db(n), d = sh.getDataRange().getValues();
     for (let i = d.length - 1; i > 0; i--) if (ym(d[i][0]) === thang && d[i][1] === ten) sh.deleteRow(i + 1);
   });
+  logAct_(u, 'Xóa nhân viên', '[T' + thang + '] ' + ten);
   return true;
 }
 
@@ -379,7 +380,7 @@ function saveRows(t, thang, list) {
 }
 function importRows(t, thang, data, replace) { const r = importRows0_(t, thang, data, replace); bump_(auth_(t)); return r; }
 function importRows0_(t, thang, data, replace) {
-  logAct_(authP_(t, 'io'), 'Nhập file', 'Nhập ' + data.rows.length + ' đơn vào tháng ' + thang + (replace ? ' (xóa đơn cũ của tháng)' : ''));
+  const u = authP_(t, 'io');
   const sh = db(S.NV), d0 = sh.getDataRange().getValues(), have = {}, flag = {};
   d0.forEach((r, n) => { if (n > 0 && ym(r[0]) === thang) { have[r[1]] = n + 1; flag[r[1]] = r[2] === true; } });
   const usedC = d0.filter((r, n) => n > 0 && ym(r[0]) === thang).map(r => r[3]);
@@ -399,15 +400,17 @@ function importRows0_(t, thang, data, replace) {
   });
   const res = saveRows(t, thang, entries), errors = [];
   res.forEach((o, i) => { if (o.error) errors.push('Dòng ' + data.rows[i].n + ': ' + o.error); });
+  logAct_(u, 'Nhập file', 'Nhập ' + data.rows.length + ' đơn vào tháng ' + thang + (replace ? ' (xóa đơn cũ của tháng)' : ''));
   return { ok: res.length - errors.length, errors: errors.slice(0, 20), thieu: res.filter(o => o.chia && !Object.keys(o.chia).length).length };
 }
 function reorder(t, thang, names) { const r = reorder0_(t, thang, names); bump_(auth_(t)); return r; }
 function reorder0_(t, thang, names) {
-  logAct_(authP_(t, 'nv'), 'Đổi vị trí nhân viên', '[T' + thang + '] ' + names.join(' → '));
+  const u = authP_(t, 'nv');
   const sh = db(S.NV), d = sh.getDataRange().getValues(), slots = [], cur = {};
   d.forEach((r, n) => { if (n > 0 && ym(r[0]) === thang) { slots.push(n + 1); cur[r[1]] = r; } });
   const order = names.filter(n => cur[n]).concat(Object.keys(cur).filter(n => names.indexOf(n) < 0));
   order.forEach((n, i) => sh.getRange(slots[i], 1, 1, 6).setValues([cur[n]]));
+  logAct_(u, 'Đổi vị trí nhân viên', '[T' + thang + '] ' + names.join(' → '));
   return true;
 }
 
@@ -455,8 +458,10 @@ function deleteEntry0_(t, id) {
   const u = authP_(t, 'nhap');
   const gd = db(S.GD), d = gd.getDataRange().getValues();
   for (let i = 1; i < d.length; i++) if (d[i][0] === id) {
-    logAct_(u, 'Xóa đơn', '[T' + ym(d[i][3]) + '] Ngày ' + d[i][4] + ' · ' + d[i][6] + ' · ' + fm_(d[i][9]) + (d[i][5] ? ' · khách: ' + d[i][5] : ''));
-    gd.deleteRow(i + 1); return true;
+    const desc = '[T' + ym(d[i][3]) + '] Ngày ' + d[i][4] + ' · ' + d[i][6] + ' · ' + fm_(d[i][9]) + (d[i][5] ? ' · khách: ' + d[i][5] : '');
+    gd.deleteRow(i + 1);
+    logAct_(u, 'Xóa đơn', desc);
+    return true;
   }
   throw new Error('Không tìm thấy đơn.');
 }
@@ -472,10 +477,14 @@ function xc_(thang) {
   const r = xcSh_().getDataRange().getValues().slice(1).find(x => ym(x[0]) === thang);
   return r ? JSON.parse(r[1] || 'null') : null;
 }
-function saveXC(t, thang, xc) { const r = saveXC0_(t, thang, xc); bump_(auth_(t)); return r; }
+function saveXC(t, thang, xc) {
+  const u = auth_(t), r = saveXC0_(t, thang, xc);
+  logAct_(u, 'Xếp ca', 'Cập nhật bảng xếp ca tháng ' + thang);
+  bump_(u);
+  return r;
+}
 function saveXC0_(t, thang, xc) {
-  const u = authP_(t, 'xc'), cc = CacheService.getScriptCache();
-  if (!cc.get('xl_' + u.sid)) { cc.put('xl_' + u.sid, '1', 120); logAct_(u, 'Xếp ca', 'Cập nhật bảng xếp ca tháng ' + thang); }
+  authP_(t, 'xc');
   const sh = xcSh_(), d = sh.getDataRange().getValues(), i = d.findIndex((r, n) => n > 0 && ym(r[0]) === thang), row = [thang, JSON.stringify(xc)];
   if (i < 0) sh.getRange(sh.getLastRow() + 1, 1, 1, 2).setValues([row]); else sh.getRange(i + 1, 1, 1, 2).setValues([row]);
   return true;
@@ -551,7 +560,7 @@ function listManagers(t) {
   return { rate: getRate_(), list: vals(S.QL).map(x => ({ ma: x[0], ten: x[1], role: x[3], active: x[4] === true, perm: permOf_(x[3], x[5]) })) };
 }
 function saveManager(t, s) {
-  logAct_(auth_(t, true), 'Tài khoản', 'Lưu tài khoản ' + s.ma + ' (' + (s.role === 'chu' ? 'chủ' : s.role === 'nhanvien' ? 'nhân viên' : 'quản lý') + (Array.isArray(s.perm) ? ', cập nhật phân quyền' : '') + (s.active === false ? ', khóa' : '') + (s.pin ? ', đổi PIN' : '') + ')');
+  const u = auth_(t, true);
   const ma = String(s.ma).trim().toLowerCase(), ten = String(s.ten).trim(), pin = String(s.pin || '').trim();
   if (!/^[a-z0-9_.]{2,20}$/.test(ma)) throw new Error('Mã gồm chữ không dấu, số, 2-20 ký tự.');
   if (!ten) throw new Error('Nhập tên.');
@@ -571,13 +580,16 @@ function saveManager(t, s) {
   }
   const raw = perm ? JSON.stringify(perm) : (i >= 0 ? d[i][5] : '');
   CacheService.getScriptCache().put('perm_' + ma, JSON.stringify(permOf_(role, raw)), 21600);
+  logAct_(u, 'Tài khoản', 'Lưu tài khoản ' + ma + ' (' + (role === 'chu' ? 'chủ' : role === 'nhanvien' ? 'nhân viên' : 'quản lý') + (Array.isArray(s.perm) ? ', cập nhật phân quyền' : '') + (s.active === false ? ', khóa' : '') + (pin ? ', đổi PIN' : '') + ')');
   return true;
 }
 function setRate(t, rate) {
-  logAct_(auth_(t, true), 'Cấu hình', 'Đổi tỷ lệ thợ tỉa thành ' + rate); rate = Number(rate);
+  const u = auth_(t, true);
+  rate = Number(rate);
   if (!(rate >= 0 && rate <= 1)) throw new Error('Tỷ lệ phải từ 0 đến 1.');
   const i = vals(S.CH).findIndex(x => x[0] === 'TyLeTia');
   db(S.CH).getRange(i + 2, 2).setValue(rate);
+  logAct_(u, 'Cấu hình', 'Đổi tỷ lệ thợ tỉa thành ' + rate);
   return true;
 }
 
@@ -599,8 +611,9 @@ function touch_(u) {
   c.put(k, '1', 60);
   try { psSh_().getRange(u.row, 6).setValue(new Date()); } catch (e) {}
 }
+const SYNC_IGNORE_ = ['Truy cập thẻ', 'Phiên', 'Xuất file', 'Công khai'];
 function logAct_(u, loai, mo) {
-  if (['Truy cập thẻ', 'Phiên', 'Xuất file', 'Công khai', 'Cấu hình', 'Tài khoản'].indexOf(loai) < 0) bump_(u);
+  if (SYNC_IGNORE_.indexOf(loai) < 0) bump_(u);
   if (!u || !u.sid) return;
   try { nkSh_().appendRow([u.sid, new Date(), loai, mo]); touch_(u); } catch (e) {}
 }
@@ -639,13 +652,8 @@ function getSessionLog(t, sid) {
 
 /* ---------- Đồng bộ gần thời gian thực ---------- */
 function bump_(u) {
+  // Flush dữ liệu trước khi logAct_ ghi nhận sự kiện đồng bộ vào NhatKyThaoTac.
   SpreadsheetApp.flush();
-  const c = CacheService.getScriptCache();
-  const n = (+c.get('vn') || 0) + 1; c.put('vn', String(n), 21600);
-  let va = {}; try { va = JSON.parse(c.get('va') || '{}'); } catch (e) {}
-  va[n] = (u && u.sid) || 'x';
-  Object.keys(va).map(Number).sort((a, b) => a - b).slice(0, -50).forEach(k => delete va[k]);
-  c.put('va', JSON.stringify(va), 21600);
 }
 function ping(t, thang, me, since) {
   const u = auth_(t), c = CacheService.getScriptCache(), sid = u.sid || String(t).slice(0, 8), now = Date.now();
@@ -656,10 +664,23 @@ function ping(t, thang, me, since) {
   c.put('reg', JSON.stringify(reg), 120);
   const ids = Object.keys(reg).filter(k => k !== sid), got = ids.length ? c.getAll(ids.map(k => 'pr_' + k)) : {}, others = [];
   ids.forEach(k => { const v = got['pr_' + k]; if (v) { try { const p = JSON.parse(v); if (p.thang === thang) others.push(p); } catch (e) {} } });
-  const n = +c.get('vn') || 0; let foreign = false;
+  // Dùng số dòng nhật ký làm phiên bản bền vững, không phụ thuộc CacheService.
+  const log = nkSh_(), n = Math.max(0, log.getLastRow() - 1);
+  let foreign = false;
   if (since !== null && since !== undefined) {
-    if (n < since) foreign = true;
-    else if (n > since) { let va = {}; try { va = JSON.parse(c.get('va') || '{}'); } catch (e) {} for (let k = since + 1; k <= n; k++) if (va[k] !== sid) foreign = true; }
+    const prev = Math.floor(Number(since));
+    if (!Number.isFinite(prev) || prev < 0 || prev > n) foreign = true;
+    else if (n > prev) {
+      const changed = n - prev;
+      if (changed > 500) foreign = true;
+      else {
+        const events = log.getRange(prev + 2, 1, changed, 3).getValues();
+        foreign = events.some(row =>
+          String(row[0] || '') !== sid &&
+          SYNC_IGNORE_.indexOf(String(row[2] || '')) < 0
+        );
+      }
+    }
   }
   return { n, foreign, others };
 }

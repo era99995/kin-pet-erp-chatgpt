@@ -4594,6 +4594,7 @@ function xcTemplateStaffChecks(storeId, selected) {
     '<label><input type="checkbox" data-xct-staff value="' + esc(p.ten) + '" ' + (selected && selected.indexOf(p.ten) >= 0 ? 'checked' : '') + '> ' + esc(p.ten) + (p.mainStoreId !== storeId ? ' · hỗ trợ' : '') + '</label>'
   ).join('') + '</div>';
 }
+
 function renderXCTemplates(panel) {
   const storeId = xcActionStore(), store = xcStoreName(storeId);
   const list = XC_DATA.templates.filter(x => x.storeId === storeId);
@@ -4601,31 +4602,31 @@ function renderXCTemplates(panel) {
   const start = thang() + '-01', end = thang() + '-' + String(last).padStart(2,'0');
   panel.innerHTML =
     '<div class="xc-suite-card"><h4>Tạo lịch mẫu · ' + esc(store) + '</h4>' +
-      '<div class="xc-suite-form">' +
-        '<label>Thứ trong tuần<select id="xc-t-day"><option value="1">Thứ Hai</option><option value="2">Thứ Ba</option><option value="3">Thứ Tư</option><option value="4">Thứ Năm</option><option value="5">Thứ Sáu</option><option value="6">Thứ Bảy</option><option value="0">Chủ Nhật</option></select></label>' +
-        '<label>Tên mẫu<input id="xc-t-name" placeholder="Ví dụ: Ca sáng"></label>' +
-        '<label>Giờ bắt đầu<input id="xc-t-start" type="time" value="08:00"></label>' +
-        '<label>Giờ kết thúc<input id="xc-t-end" type="time" value="12:00"></label>' +
-        '<label class="wide">Nhân viên mặc định' + xcTemplateStaffChecks(storeId, []) + '</label>' +
-      '</div><div class="xc-suite-actions"><button type="button" onclick="xcSaveTemplate()">Lưu lịch mẫu</button></div></div>' +
+    '<div class="xc-suite-form">' +
+    '<label>Thứ trong tuần<select id="xc-t-day"><option value="1">Thứ Hai</option><option value="2">Thứ Ba</option><option value="3">Thứ Tư</option><option value="4">Thứ Năm</option><option value="5">Thứ Sáu</option><option value="6">Thứ Bảy</option><option value="0">Chủ Nhật</option></select></label>' +
+    '<label>Tên mẫu<input id="xc-t-name" placeholder="Ví dụ: Ca sáng"></label>' +
+    '<label>Giờ bắt đầu<input id="xc-t-start" type="time" value="08:00"></label>' +
+    '<label>Giờ kết thúc<input id="xc-t-end" type="time" value="12:00"></label>' +
+    '<label class="wide">Nhân viên mặc định' + xcTemplateStaffChecks(storeId, []) + '</label>' +
+    '</div><div class="xc-suite-actions"><button type="button" onclick="xcSaveTemplate()">Lưu lịch mẫu</button></div></div>' +
     '<div class="xc-suite-card"><h4>Lịch mẫu đang dùng</h4><div class="xc-suite-list">' +
-      (list.length ? list.map(t => '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(['CN','T2','T3','T4','T5','T6','T7'][t.weekday]) + ' · ' + esc(t.start) + '–' + esc(t.end) + '</b><span class="xc-suite-muted">' + esc(t.ten) + ' · ' + esc(t.staff.join(', ') || 'Chưa gán nhân viên') + '</span></div><button type="button" class="sec" onclick="xcDeleteTemplate(\\'' + esc(t.id) + '\\')">Xóa</button></div>').join('') : '<div class="xc-suite-empty">Chưa có lịch mẫu ở cửa hàng này.</div>') +
+    (list.length ? list.map((t,i) => '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(['CN','T2','T3','T4','T5','T6','T7'][t.weekday]) + ' · ' + esc(t.start) + '–' + esc(t.end) + '</b><span class="xc-suite-muted">' + esc(t.ten) + ' · ' + esc(t.staff.join(', ') || 'Chưa gán nhân viên') + '</span></div><button type="button" class="sec" data-template-index="' + i + '" onclick="xcDeleteTemplateAt(this)">Xóa</button></div>').join('') : '<div class="xc-suite-empty">Chưa có lịch mẫu ở cửa hàng này.</div>') +
     '</div></div>' +
     '<div class="xc-suite-card"><h4>Áp dụng lịch mẫu</h4><div class="xc-suite-form">' +
-      '<label>Từ ngày<input id="xc-t-from" type="date" value="' + start + '" min="' + start + '" max="' + end + '"></label>' +
-      '<label>Đến ngày<input id="xc-t-to" type="date" value="' + end + '" min="' + start + '" max="' + end + '"></label>' +
+    '<label>Từ ngày<input id="xc-t-from" type="date" value="' + start + '" min="' + start + '" max="' + end + '"></label>' +
+    '<label>Đến ngày<input id="xc-t-to" type="date" value="' + end + '" min="' + start + '" max="' + end + '"></label>' +
     '</div><div class="xc-suite-actions"><button type="button" class="sec" onclick="xcPreviewTemplates()">Xem trước</button><button type="button" id="xc-t-apply" onclick="xcApplyTemplates()" disabled>Áp dụng lịch mẫu</button></div><div id="xc-t-preview"></div></div>';
 }
-async function xcSaveTemplate() {
+function xcSaveTemplate() {
   const storeId = xcActionStore(), staff = [...document.querySelectorAll('[data-xct-staff]:checked')].map(x => x.value);
-  try {
-    await run('saveXCTemplate', { storeId: storeId, weekday: $('xc-t-day').value, ten: $('xc-t-name').value, start: $('xc-t-start').value, end: $('xc-t-end').value, staff: staff });
-    xcStatus('Đã lưu lịch mẫu.', 'success'); await loadXCSuite();
-  } catch (e) { xcStatus(e.message, 'error'); }
+  run('saveXCTemplate', { storeId: storeId, weekday: $('xc-t-day').value, ten: $('xc-t-name').value, start: $('xc-t-start').value, end: $('xc-t-end').value, staff: staff })
+    .then(async () => { await loadXCSuite(); xcStatus('Đã lưu lịch mẫu.', 'success'); })
+    .catch(e => xcStatus(e.message, 'error'));
 }
-async function xcDeleteTemplate(id) {
-  if (!await ask('Ngừng sử dụng lịch mẫu này?')) return;
-  try { await run('deleteXCTemplate', id); await loadXCSuite(); xcStatus('Đã xóa lịch mẫu.', 'success'); }
+async function xcDeleteTemplateAt(button) {
+  const item = XC_DATA.templates[Number(button.dataset.templateIndex)];
+  if (!item || !await ask('Ngừng sử dụng lịch mẫu này?')) return;
+  try { await run('deleteXCTemplate', item.id); await loadXCSuite(); xcStatus('Đã xóa lịch mẫu.', 'success'); }
   catch (e) { xcStatus(e.message, 'error'); }
 }
 async function xcPreviewTemplates() {
@@ -4653,16 +4654,16 @@ function renderXCLeaves(panel) {
   const rows = XC_DATA.leaves.slice().sort((a,b) => b.startDate.localeCompare(a.startDate));
   panel.innerHTML =
     '<div class="xc-suite-card"><h4>Tạo đơn nghỉ phép</h4><div class="xc-suite-form">' +
-      '<label>Nhân viên<select id="xc-l-staff" ' + (isEmployee ? 'disabled' : '') + '>' + staff.map(p => '<option value="' + esc(p.ten) + '">' + esc(p.ten) + '</option>').join('') + '</select></label>' +
-      '<label>Hình thức nghỉ<select id="xc-l-type" onchange="xcToggleLeaveTimes()"><option>Cả ngày</option><option>Theo giờ</option></select></label>' +
-      '<label>Từ ngày<input id="xc-l-from" type="date" value="' + today + '"></label>' +
-      '<label>Đến ngày<input id="xc-l-to" type="date" value="' + today + '"></label>' +
-      '<label id="xc-l-start-wrap" style="display:none">Từ giờ<input id="xc-l-start" type="time"></label>' +
-      '<label id="xc-l-end-wrap" style="display:none">Đến giờ<input id="xc-l-end" type="time"></label>' +
-      '<label class="wide">Lý do<textarea id="xc-l-reason" rows="2" placeholder="Lý do xin nghỉ"></textarea></label>' +
+    '<label>Nhân viên<select id="xc-l-staff" ' + (isEmployee ? 'disabled' : '') + '>' + staff.map(p => '<option value="' + esc(p.ten) + '">' + esc(p.ten) + '</option>').join('') + '</select></label>' +
+    '<label>Hình thức nghỉ<select id="xc-l-type" onchange="xcToggleLeaveTimes()"><option>Cả ngày</option><option>Theo giờ</option></select></label>' +
+    '<label>Từ ngày<input id="xc-l-from" type="date" value="' + today + '"></label>' +
+    '<label>Đến ngày<input id="xc-l-to" type="date" value="' + today + '"></label>' +
+    '<label id="xc-l-start-wrap" style="display:none">Từ giờ<input id="xc-l-start" type="time"></label>' +
+    '<label id="xc-l-end-wrap" style="display:none">Đến giờ<input id="xc-l-end" type="time"></label>' +
+    '<label class="wide">Lý do<textarea id="xc-l-reason" rows="2" placeholder="Lý do xin nghỉ"></textarea></label>' +
     '</div><div class="xc-suite-actions"><button type="button" onclick="xcCreateLeave()">Gửi đơn nghỉ</button><span class="xc-suite-muted">Nghỉ phép không hưởng lương.</span></div></div>' +
     '<div class="xc-suite-card"><h4>Danh sách đơn nghỉ</h4><div class="xc-suite-list">' +
-      (rows.length ? rows.map(l => '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(l.staffName) + ' · ' + esc(l.startDate) + (l.endDate !== l.startDate ? ' → ' + esc(l.endDate) : '') + '</b><span class="xc-suite-muted">' + esc(l.type) + (l.startTime ? ' · ' + esc(l.startTime) + '–' + esc(l.endTime) : '') + ' · ' + esc(l.reason) + '</span><span class="xc-suite-muted">Người duyệt: ' + esc(l.approver || 'Chưa có') + '</span></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="xc-suite-tag ' + (l.status === 'Đã duyệt' ? 'good' : l.status === 'Từ chối' ? 'bad' : 'warn') + '">' + esc(l.status) + '</span>' + (!isEmployee && l.status === 'Chờ duyệt' ? '<div class="xc-suite-actions"><button type="button" onclick="xcReviewLeave(\\'' + esc(l.id) + '\\',\\'Đã duyệt\\')">Duyệt</button><button type="button" class="sec" onclick="xcReviewLeave(\\'' + esc(l.id) + '\\',\\'Từ chối\\')">Từ chối</button></div>' : '') + '</div></div>').join('') : '<div class="xc-suite-empty">Chưa có đơn nghỉ phép.</div>') +
+    (rows.length ? rows.map((l,i) => '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(l.staffName) + ' · ' + esc(l.startDate) + (l.endDate !== l.startDate ? ' → ' + esc(l.endDate) : '') + '</b><span class="xc-suite-muted">' + esc(l.type) + (l.startTime ? ' · ' + esc(l.startTime) + '–' + esc(l.endTime) : '') + ' · ' + esc(l.reason) + '</span><span class="xc-suite-muted">Người duyệt: ' + esc(l.approver || 'Chưa có') + '</span></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="xc-suite-tag ' + (l.status === 'Đã duyệt' ? 'good' : l.status === 'Từ chối' ? 'bad' : 'warn') + '">' + esc(l.status) + '</span>' + (!isEmployee && l.status === 'Chờ duyệt' ? '<div class="xc-suite-actions"><button type="button" data-leave-index="' + i + '" data-decision="Đã duyệt" onclick="xcReviewLeaveAt(this)">Duyệt</button><button type="button" class="sec" data-leave-index="' + i + '" data-decision="Từ chối" onclick="xcReviewLeaveAt(this)">Từ chối</button></div>' : '') + '</div></div>').join('') : '<div class="xc-suite-empty">Chưa có đơn nghỉ phép.</div>') +
     '</div></div>';
 }
 function xcToggleLeaveTimes() {
@@ -4675,60 +4676,66 @@ async function xcCreateLeave() {
     await loadXCSuite(); xcStatus('Đã gửi đơn nghỉ phép. Chờ chủ shop hoặc quản lý xử lý.', 'success');
   } catch (e) { xcStatus(e.message, 'error'); }
 }
-async function xcReviewLeave(id, decision) {
+async function xcReviewLeaveAt(button) {
+  const l = XC_DATA.leaves[Number(button.dataset.leaveIndex)];
+  if (!l) return;
   const note = prompt('Ghi chú duyệt (có thể để trống):', '') || '';
-  try { await run('reviewLeaveRequest', id, decision, note); await loadXCSuite(); xcStatus('Đã cập nhật trạng thái đơn nghỉ.', 'success'); }
+  try { await run('reviewLeaveRequest', l.id, button.dataset.decision, note); await loadXCSuite(); xcStatus('Đã cập nhật trạng thái đơn nghỉ.', 'success'); }
   catch (e) { xcStatus(e.message, 'error'); }
 }
 function renderXCAttendance(panel) {
   const y = Number(thang().slice(0,4)), m = Number(thang().slice(5,7)), last = new Date(y,m,0).getDate();
   const today = TODAY + '-' + String(now.getDate()).padStart(2,'0');
   const d = today.slice(0,7) === thang() ? today : thang() + '-01';
-  panel.innerHTML = '<div class="xc-suite-card"><h4>Chấm công theo ca</h4><div class="xc-suite-form"><label>Ngày làm việc<input id="xc-a-date" type="date" value="' + d + '" min="' + thang() + '-01" max="' + thang() + '-' + String(last).padStart(2,'0') + '" onchange="renderXCAttendance(document.getElementById(\\'xc-suite-panel\\'))"></label><label>Cửa hàng<select id="xc-a-store" onchange="renderXCAttendance(document.getElementById(\\'xc-suite-panel\\'))">' + XC_DATA.stores.map(s => '<option value="' + esc(s.id) + '" ' + (s.id === xcActionStore() ? 'selected' : '') + '>' + esc(s.ten) + '</option>').join('') + '</select></label></div><div id="xc-a-list" class="xc-suite-list" style="margin-top:12px"></div></div>';
+  const storeId = xcActionStore();
+  panel.innerHTML = '<div class="xc-suite-card"><h4>Chấm công theo ca</h4><div class="xc-suite-form"><label>Ngày làm việc<input id="xc-a-date" type="date" value="' + d + '" min="' + thang() + '-01" max="' + thang() + '-' + String(last).padStart(2,'0') + '" onchange="xcRefreshAttendance()"></label><label>Cửa hàng<select id="xc-a-store" onchange="xcRefreshAttendance()">' + XC_DATA.stores.map(s => '<option value="' + esc(s.id) + '" ' + (s.id === storeId ? 'selected' : '') + '>' + esc(s.ten) + '</option>').join('') + '</select></label></div><div id="xc-a-list" class="xc-suite-list" style="margin-top:12px"></div></div>';
+  renderXCAttendanceRows();
+}
+function xcRefreshAttendance() {
   renderXCAttendanceRows();
 }
 function renderXCAttendanceRows() {
   const box = $('xc-a-list'); if (!box) return;
   const date = $('xc-a-date').value, storeId = $('xc-a-store').value, day = Number(date.slice(8,10));
   const X = xc(), ca = X.ca.filter(c => c.storeId === storeId);
-  const records = XC_DATA.attendance;
-  const own = XC_DATA.staff;
+  const records = XC_DATA.attendance, own = XC_DATA.staff;
   let html = '', count = 0;
   ca.forEach(c => {
     const names = (X.gan[day] || {})[c.id] || [];
     if (!names.length) return;
     html += '<div class="xc-suite-card"><h4>' + esc(c.s) + '–' + esc(c.e) + ' · ' + esc(xcStoreName(storeId)) + '</h4><div class="xc-suite-list">';
     names.forEach(name => {
+      if (!own.some(p => p.ten === name)) return;
       const record = records.find(r => r.date === date && r.storeId === storeId && r.shiftId === c.id && r.staffName === name);
-      const allowed = own.some(p => p.ten === name);
-      if (!allowed) return;
-      count++;
       const status = !record ? 'Chưa chấm công' : record.clockOut ? 'Hoàn tất' : record.clockIn ? 'Đang làm' : 'Chưa chấm công';
+      count++;
       html += '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(name) + '</b><span class="xc-suite-muted">' +
         'Vào: ' + (record && record.clockIn ? esc(new Date(record.clockIn).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})) : '—') +
         ' · Ra: ' + (record && record.clockOut ? esc(new Date(record.clockOut).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})) : '—') +
         '</span><span class="xc-suite-tag ' + (status === 'Hoàn tất' ? 'good' : status === 'Đang làm' ? 'warn' : '') + '">' + status + '</span></div>' +
         '<div class="xc-suite-actions">' +
-        (!record || !record.clockIn ? '<button type="button" onclick="xcClock(\\'' + esc(date) + '\\',\\'' + esc(storeId) + '\\',\\'' + esc(c.id) + '\\',\\'' + esc(name) + '\\',\\'in\\')">Vào ca</button>' : '') +
-        (record && record.clockIn && !record.clockOut ? '<button type="button" onclick="xcClock(\\'' + esc(date) + '\\',\\'' + esc(storeId) + '\\',\\'' + esc(c.id) + '\\',\\'' + esc(name) + '\\',\\'out\\')">Ra ca</button>' : '') +
-        (record && U.role !== 'nhanvien' ? '<button type="button" class="sec" onclick="xcEditAttendance(\\'' + esc(record.id) + '\\')">Sửa</button>' : '') +
+        (!record || !record.clockIn ? '<button type="button" data-date="' + esc(date) + '" data-store="' + esc(storeId) + '" data-shift="' + esc(c.id) + '" data-staff="' + esc(name) + '" data-action="in" onclick="xcClockFrom(this)">Vào ca</button>' : '') +
+        (record && record.clockIn && !record.clockOut ? '<button type="button" data-date="' + esc(date) + '" data-store="' + esc(storeId) + '" data-shift="' + esc(c.id) + '" data-staff="' + esc(name) + '" data-action="out" onclick="xcClockFrom(this)">Ra ca</button>' : '') +
+        (record && U.role !== 'nhanvien' ? '<button type="button" class="sec" data-attendance-id="' + esc(record.id) + '" onclick="xcEditAttendanceFrom(this)">Sửa</button>' : '') +
         '</div></div>';
     });
     html += '</div></div>';
   });
   box.innerHTML = count ? html : '<div class="xc-suite-empty">Không có ca được phân công cho nhân viên thuộc phạm vi này trong ngày đã chọn.</div>';
 }
-async function xcClock(date, storeId, shiftId, staffName, action) {
-  try { await run('clockXCAttendance', date, storeId, shiftId, staffName, action); await loadXCSuite(); xcStatus(action === 'in' ? 'Đã ghi nhận giờ vào ca.' : 'Đã ghi nhận giờ ra ca.', 'success'); }
-  catch (e) { xcStatus(e.message, 'error'); }
+async function xcClockFrom(button) {
+  try {
+    await run('clockXCAttendance', button.dataset.date, button.dataset.store, button.dataset.shift, button.dataset.staff, button.dataset.action);
+    await loadXCSuite(); xcStatus(button.dataset.action === 'in' ? 'Đã ghi nhận giờ vào ca.' : 'Đã ghi nhận giờ ra ca.', 'success');
+  } catch (e) { xcStatus(e.message, 'error'); }
 }
-async function xcEditAttendance(id) {
-  const r = XC_DATA.attendance.find(x => x.id === id); if (!r) return;
+async function xcEditAttendanceFrom(button) {
+  const r = XC_DATA.attendance.find(x => x.id === button.dataset.attendanceId); if (!r) return;
   const fmt = ts => ts ? new Date(ts).toLocaleString('sv-SE').replace(' ','T').slice(0,16) : '';
   const ci = prompt('Giờ vào (YYYY-MM-DDTHH:mm)',fmt(r.clockIn)); if (ci === null) return;
   const co = prompt('Giờ ra (YYYY-MM-DDTHH:mm; để trống nếu chưa ra)',fmt(r.clockOut)); if (co === null) return;
   const note = prompt('Lý do điều chỉnh:',r.note || '') || '';
-  try { await run('updateXCAttendance',id,ci,co,note); await loadXCSuite(); xcStatus('Đã điều chỉnh bản ghi chấm công.', 'success'); }
+  try { await run('updateXCAttendance',r.id,ci,co,note); await loadXCSuite(); xcStatus('Đã điều chỉnh bản ghi chấm công.', 'success'); }
   catch (e) { xcStatus(e.message, 'error'); }
 }
 async function renderXCPayroll(panel) {
@@ -4753,13 +4760,36 @@ async function renderXCAdmin(panel) {
   const stores = XC_DATA.stores, profiles = XC_DATA.staff;
   panel.innerHTML =
     '<div class="xc-suite-card"><h4>Quản lý cửa hàng</h4><div class="xc-suite-form"><label>Tên cửa hàng mới<input id="xc-new-store-name" placeholder="Ví dụ: Cửa hàng 2"></label><label>Địa chỉ<input id="xc-new-store-address" placeholder="Địa chỉ (không bắt buộc)"></label></div><div class="xc-suite-actions"><button type="button" onclick="xcCreateStore()">Thêm cửa hàng</button></div><div class="xc-suite-list" style="margin-top:12px">' +
-      stores.map(s => '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(s.ten) + '</b><span class="xc-suite-muted">' + esc(s.diaChi || 'Chưa nhập địa chỉ') + '</span></div><button class="sec" type="button" onclick="xcEditStore(\\'' + esc(s.id) + '\\')">Sửa</button></div>').join('') +
+    stores.map((s,i) => '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(s.ten) + '</b><span class="xc-suite-muted">' + esc(s.diaChi || 'Chưa nhập địa chỉ') + '</span></div><button class="sec" type="button" data-store-index="' + i + '" onclick="xcEditStoreAt(this)">Sửa</button></div>').join('') +
     '</div></div>' +
     '<div class="xc-suite-card"><h4>Cửa hàng chính và cửa hàng được phép làm việc</h4><p class="xc-suite-muted">Một nhân viên có một cửa hàng chính và có thể được cấp quyền hỗ trợ ở nhiều cửa hàng khác.</p><div class="xc-suite-list">' +
-      profiles.map((p,i) => '<div class="xc-suite-row" style="align-items:flex-start"><div class="xc-suite-row-main" style="width:100%"><b>' + esc(p.ten) + '</b><label class="xc-suite-field">Cửa hàng chính<select id="xc-prof-main-' + i + '">' + stores.map(s => '<option value="' + esc(s.id) + '" ' + (s.id === p.mainStoreId ? 'selected' : '') + '>' + esc(s.ten) + '</option>').join('') + '</select></label><div class="xc-suite-checks" style="margin-top:8px">' + stores.map(s => '<label><input type="checkbox" data-xc-prof-store="' + i + '" value="' + esc(s.id) + '" ' + ((p.storeIds || []).includes(s.id) ? 'checked' : '') + '> ' + esc(s.ten) + '</label>').join('') + '</div><label class="xc-suite-field" style="margin-top:8px">Tài khoản nhân viên<select id="xc-prof-account-' + i + '"><option value="">Chưa liên kết</option>' + XC_ACCOUNTS.map(a => '<option value="' + esc(a.ma) + '" ' + (a.ma === p.accountId ? 'selected' : '') + '>' + esc(a.ten) + ' (@' + esc(a.ma) + ')</option>').join('') + '</select></label><div class="xc-suite-actions"><button type="button" onclick="xcSaveStaffProfile(' + i + ')">Lưu hồ sơ</button></div></div></div>').join('') +
+    profiles.map((p,i) => '<div class="xc-suite-row" style="align-items:flex-start"><div class="xc-suite-row-main" style="width:100%"><b>' + esc(p.ten) + '</b><label class="xc-suite-field">Cửa hàng chính<select id="xc-prof-main-' + i + '">' + stores.map(s => '<option value="' + esc(s.id) + '" ' + (s.id === p.mainStoreId ? 'selected' : '') + '>' + esc(s.ten) + '</option>').join('') + '</select></label><div class="xc-suite-checks" style="margin-top:8px">' + stores.map(s => '<label><input type="checkbox" data-xc-prof-store="' + i + '" value="' + esc(s.id) + '" ' + ((p.storeIds || []).includes(s.id) ? 'checked' : '') + '> ' + esc(s.ten) + '</label>').join('') + '</div><label class="xc-suite-field" style="margin-top:8px">Tài khoản nhân viên<select id="xc-prof-account-' + i + '"><option value="">Chưa liên kết</option>' + XC_ACCOUNTS.map(a => '<option value="' + esc(a.ma) + '" ' + (a.ma === p.accountId ? 'selected' : '') + '>' + esc(a.ten) + ' (@' + esc(a.ma) + ')</option>').join('') + '</select></label><div class="xc-suite-actions"><button type="button" data-profile-index="' + i + '" onclick="xcSaveStaffProfileFrom(this)">Lưu hồ sơ</button></div></div></div>').join('') +
     '</div></div>';
 }
 async function xcCreateStore() {
+  const ten = $('xc-new-store-name').value.trim(), diaChi = $('xc-new-store-address').value.trim();
+  try { await run('saveStore',{ten:ten,diaChi:diaChi,active:true}); await loadXCSuite(); await xcSetTab('admin'); xcStatus('Đã thêm cửa hàng. Hãy cấp nhân viên và quản lý vào cửa hàng mới.', 'success'); }
+  catch (e) { xcStatus(e.message, 'error'); }
+}
+async function xcEditStoreAt(button) {
+  const s = XC_DATA.stores[Number(button.dataset.storeIndex)]; if (!s) return;
+  const ten = prompt('Tên cửa hàng:',s.ten); if (ten === null) return;
+  const diaChi = prompt('Địa chỉ:',s.diaChi || ''); if (diaChi === null) return;
+  try { await run('saveStore',{id:s.id,ten:ten,diaChi:diaChi,active:true}); await loadXCSuite(); await xcSetTab('admin'); xcStatus('Đã cập nhật cửa hàng.', 'success'); }
+  catch (e) { xcStatus(e.message, 'error'); }
+}
+async function xcSaveStaffProfileFrom(button) {
+  const index = Number(button.dataset.profileIndex), p = XC_DATA.staff[index];
+  if (!p) return;
+  const main = $('xc-prof-main-' + index).value;
+  const ids = [...document.querySelectorAll('[data-xc-prof-store="' + index + '"]:checked')].map(x => x.value);
+  try {
+    await run('saveStaffProfile',{id:p.id,ten:p.ten,mainStoreId:main,storeIds:ids,accountId:$('xc-prof-account-' + index).value,active:true},thang());
+    await loadXCSuite(); await xcSetTab('admin'); xcStatus('Đã lưu quyền làm việc cho ' + p.ten + '.', 'success');
+  } catch (e) { xcStatus(e.message, 'error'); }
+}
+
+function xcCreateStore() {
   const ten = $('xc-new-store-name').value.trim(), diaChi = $('xc-new-store-address').value.trim();
   try { await run('saveStore',{ten:ten,diaChi:diaChi,active:true}); await loadXCSuite(); await xcSetTab('admin'); xcStatus('Đã thêm cửa hàng. Hãy cấp nhân viên và quản lý vào cửa hàng mới.', 'success'); }
   catch (e) { xcStatus(e.message, 'error'); }

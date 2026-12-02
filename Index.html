@@ -1985,7 +1985,7 @@
             <button class="sec" onclick="redo()" title="Ctrl+Shift+Z" style="padding:5px 10px">↷ Redo</button>
             <button class="sec" onclick="addStaffQuick()">＋ Thêm nhân viên</button>
             <button type="button" class="sec mobile-service-create" onclick="openMobileNewService()">＋ Tạo</button>
-            <button type="button" class="sec mobile-service-error-find" onclick="gotoErr()" title="Đến đơn đang lỗi" aria-label="Đến đơn đang lỗi">🔍</button>
+            <button type="button" class="danger mobile-service-error-find" onclick="gotoErr()" title="Đến đơn thiếu người phân công hoặc chưa nhập tiền" aria-label="Đến đơn thiếu người phân công hoặc chưa nhập tiền">🔍</button>
             <button type="button" class="sec mobile-service-sort" onclick="toggleMobileServiceSort()" title="Đảo thứ tự giao dịch" aria-label="Đảo thứ tự giao dịch" aria-pressed="false">⇵</button>
             <span id="errbox" style="display:none;align-items:center;gap:6px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:4px 10px;font-size:12.5px">
               <span id="errtxt"></span>
@@ -4746,13 +4746,25 @@ function banBlock(b) {
 
 /* ===== Báo lỗi dòng nhập dở ===== */
 function errList() { const L = []; let n = 0; R.forEach((r, i) => { if (isEmpty(r)) return; n++; const m = check(r); if (m) L.push({ i, n, m }); }); return L; }
+function mobileServiceAttentionList() {
+  const L = [];
+  R.forEach((r, i) => {
+    if (isEmpty(r)) return;
+    const missingAmount = !(+r.tien > 0);
+    const missingPerson = r.dv === 'Tỉa' ? !r.tia : (!!r.dv && !r.ts.length);
+    if (missingAmount || missingPerson) L.push({ i });
+  });
+  return L;
+}
 function showErr() {
   const b = $('errbox'); if (!b) return;
   const L = errList();
+  const mobileIssues = mobileServiceAttentionList();
   const mobileFind = document.querySelector('.mobile-service-error-find');
   if (mobileFind) {
-    mobileFind.classList.toggle('has-errors', isMobileView() && L.length > 0);
-    mobileFind.setAttribute('aria-hidden', String(!(isMobileView() && L.length > 0)));
+    const showMobileFind = isMobileView() && mobileIssues.length > 0;
+    mobileFind.classList.toggle('has-errors', showMobileFind);
+    mobileFind.setAttribute('aria-hidden', String(!showMobileFind));
   }
   if (!L.length) { b.style.display = 'none'; return; }
   const e = L[0], r = R[e.i], dd = String(r.ngay || '').padStart(2, '0') + '/' + thang().slice(5);
@@ -4760,10 +4772,12 @@ function showErr() {
   b.style.display = 'inline-flex';
 }
 function gotoErr() {
-  const L = errList(); if (!L.length) return;
-  const i = L[0].i;
   commitEdit();
-  if (isMobileView()) {
+  const mobile = isMobileView();
+  const L = mobile ? mobileServiceAttentionList() : errList();
+  if (!L.length) return;
+  const i = L[0].i;
+  if (mobile) {
     renderServiceRecords(i);
     requestAnimationFrame(() => {
       const card = $('mobile-service-card-' + i);

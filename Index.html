@@ -3517,7 +3517,6 @@ async function deleteMobileRecord() {
       buildRows();renderServiceRecords();
     }
     if(d.type==='order')renderMobileOrders();
-    if(d.type==='product')renderMobileInventory();
     if(d.type==='employee'){
       M.staff=(M.staff||[]).filter(employee=>employee.ten!==deletedEmployeeName);
       buildRows();renderNV();

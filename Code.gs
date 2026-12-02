@@ -479,23 +479,22 @@ function getRevenueTrend(t, period, startDate, endDate) {
     return month + '-' + String(day).padStart(2, '0');
   };
 
-  // Chỉ đọc các cột cần thiết cho biểu đồ, tránh tải toàn bộ dữ liệu của hai sheet.
+  // Chỉ đọc các tháng nằm trong khoảng đang xem, và chỉ những cột cần tính tiền.
+  const months = [], monthSet = new Set();
+  for (let ts = startUtc; ts <= endUtc; ts += dayMs) {
+    const d = new Date(ts), key = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+    if (!monthSet.has(key)) { monthSet.add(key); months.push(key); }
+  }
   // GiaoDich: D=Thang, E=Ngay, J=Tien.
-  const gd = db(S.GD), gdLastRow = gd.getLastRow();
-  if (gdLastRow > 1) {
-    gd.getRange(2, 4, gdLastRow - 1, 7).getValues().forEach(r => {
-      const key = makeKey(r[0], r[1]);
-      if (key && Object.prototype.hasOwnProperty.call(daily, key)) daily[key] += Number(r[6]) || 0;
-    });
-  }
+  monthRowsForMonths_(db(S.GD), months, 4, 7).forEach(r => {
+    const key = makeKey(r[0], r[1]);
+    if (key && Object.prototype.hasOwnProperty.call(daily, key)) daily[key] += Number(r[6]) || 0;
+  });
   // BanHang: D=Thang, E=Ngay, K=KhachTra.
-  const bh = banSh_(), bhLastRow = bh.getLastRow();
-  if (bhLastRow > 1) {
-    bh.getRange(2, 4, bhLastRow - 1, 8).getValues().forEach(r => {
-      const key = makeKey(r[0], r[1]);
-      if (key && Object.prototype.hasOwnProperty.call(daily, key)) daily[key] += Number(r[7]) || 0;
-    });
-  }
+  monthRowsForMonths_(banSh_(), months, 4, 8).forEach(r => {
+    const key = makeKey(r[0], r[1]);
+    if (key && Object.prototype.hasOwnProperty.call(daily, key)) daily[key] += Number(r[7]) || 0;
+  });
 
   Object.keys(daily).sort().forEach(key => values.push(daily[key]));
   return { period, labels, values, total: values.reduce((sum, amount) => sum + amount, 0) };
@@ -504,13 +503,14 @@ function getRevenueTrend(t, period, startDate, endDate) {
 // Find contiguous row groups for a month. Dense/scattered months use one
 // full-range fallback to avoid making too many small Spreadsheet service calls.
 function monthRowGroups_(sh, thang) {
+  const targets = new Set(Array.isArray(thang) ? thang : [thang]);
   const lastRow = sh.getLastRow();
   if (lastRow < 2) return [];
   const monthValues = sh.getRange(2, 4, lastRow - 1, 1).getValues();
   const groups = [];
   let start = 0, end = 0, matches = 0;
   monthValues.forEach((cell, i) => {
-    if (ym(cell[0]) !== thang) {
+    if (!targets.has(ym(cell[0]))) {
       if (start) { groups.push({ start, count: end - start + 1 }); start = end = 0; }
       return;
     }
@@ -531,6 +531,24 @@ function monthRows_(sh, thang, width) {
   groups.forEach(g => {
     const data = sh.getRange(g.start, 1, g.count, width).getValues();
     rows.push(...(g.filter ? data.filter(r => ym(r[3]) === thang) : data));
+  });
+  return rows;
+}
+function monthRowsForMonths_(sh, months, startCol, width) {
+  const targets = new Set(months || []);
+  if (!targets.size) return [];
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return [];
+  const monthIndex = 4 - startCol;
+  // Small sheets are faster with one direct read; scan month keys only on larger sheets.
+  if (lastRow - 1 <= 3000) {
+    return sh.getRange(2, startCol, lastRow - 1, width).getValues()
+      .filter(r => targets.has(ym(r[monthIndex])));
+  }
+  const groups = monthRowGroups_(sh, [...targets]), rows = [];
+  groups.forEach(g => {
+    const data = sh.getRange(g.start, startCol, g.count, width).getValues();
+    rows.push(...(g.filter ? data.filter(r => targets.has(ym(r[monthIndex]))) : data));
   });
   return rows;
 }

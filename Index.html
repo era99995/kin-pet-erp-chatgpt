@@ -1434,7 +1434,16 @@
 
     /* ===== Mobile retail order create action + service sort control ===== */
     .mobile-service-sort,
+    .mobile-service-error-find,
     .mobile-order-create { display:none; }
+    @keyframes mobileServiceErrorFlash {
+      0%,100% { border-color:#fecaca; box-shadow:0 0 0 0 rgba(220,38,38,0); }
+      15%,65% { border-color:#dc2626; box-shadow:0 0 0 3px rgba(220,38,38,.18); }
+    }
+    .mobile-record-card.mobile-service-error-flash {
+      border:2px solid #dc2626 !important;
+      animation:mobileServiceErrorFlash 1s ease-in-out 1;
+    }
     @media (max-width:767px) {
       #t-ban > .bar2 {
         position:sticky;
@@ -1466,6 +1475,19 @@
         padding:8px 12px;
         white-space:nowrap;
       }
+      .mobile-service-error-find {
+        display:none;
+        align-items:center;
+        justify-content:center;
+        width:44px;
+        min-width:44px !important;
+        height:44px;
+        min-height:44px;
+        padding:0;
+        font-size:19px;
+        line-height:1;
+      }
+      .mobile-service-error-find.has-errors { display:inline-flex !important; }
       .mobile-service-sort {
         display:inline-flex !important;
         align-items:center;
@@ -1963,6 +1985,7 @@
             <button class="sec" onclick="redo()" title="Ctrl+Shift+Z" style="padding:5px 10px">↷ Redo</button>
             <button class="sec" onclick="addStaffQuick()">＋ Thêm nhân viên</button>
             <button type="button" class="sec mobile-service-create" onclick="openMobileNewService()">＋ Tạo</button>
+            <button type="button" class="sec mobile-service-error-find" onclick="gotoErr()" title="Đến đơn đang lỗi" aria-label="Đến đơn đang lỗi">🔍</button>
             <button type="button" class="sec mobile-service-sort" onclick="toggleMobileServiceSort()" title="Đảo thứ tự giao dịch" aria-label="Đảo thứ tự giao dịch" aria-pressed="false">⇵</button>
             <span id="errbox" style="display:none;align-items:center;gap:6px;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:4px 10px;font-size:12.5px">
               <span id="errtxt"></span>
@@ -3477,14 +3500,18 @@ function toggleMobileServiceSort(){
     button.setAttribute('aria-label',button.title);
   }
 }
-function renderServiceRecords() {
+function renderServiceRecords(focusIndex) {
   if (!isMobileView()) { $('mobile-service-list').innerHTML = ''; if(MOBILE_SERVICE_OBSERVER){MOBILE_SERVICE_OBSERVER.disconnect();MOBILE_SERVICE_OBSERVER=null;} renderGrid(); return; }
   const rows = R.map((r, i) => ({ r, i })).filter(x => !isEmpty(x.r));
   const orderedRows=MOBILE_SERVICE_REVERSED?rows.slice().reverse():rows;
   const visible=orderedRows.slice(0,mobileListLimit('service',orderedRows.length));
+  if (Number.isInteger(focusIndex) && !visible.some(x => x.i === focusIndex)) {
+    const target = orderedRows.find(x => x.i === focusIndex);
+    if (target) visible.push(target);
+  }
   const hasMore=visible.length<orderedRows.length;
   $('mobile-service-list').innerHTML = (visible.length ? visible.map(({r,i},serviceNo) => `
-    <button type="button" class="mobile-record-card" onclick="openMobileRecord('service',${i})">
+    <button type="button" id="mobile-service-card-${i}" class="mobile-record-card" onclick="openMobileRecord('service',${i})">
       <div class="mobile-card-heading"><b><span class="mobile-order-number">${serviceNo+1}.</span> ${esc(r.khach || 'Khách vãng lai')}</b><strong>${r.tien === '' || r.tien == null ? 'Chưa nhập tiền' : money(+r.tien || 0)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${esc(r.dv || 'Chưa chọn dịch vụ')}</div>
       <div class="mobile-card-stats"><span>${r.ts.length ? esc(r.ts.join(', ')) : (r.tia ? 'Thợ tỉa: ' + esc(r.tia) : 'Chưa phân công')}</span><span class="mobile-status ${r.msg && r.msg[0] === '✓' ? 'ok' : 'pending'}">${r.id && (r.tien === '' || r.tien == null) ? 'Đã lưu · Chưa nhập tiền' : esc(r.msg || 'Chưa lưu')}</span></div>
@@ -4721,14 +4748,36 @@ function banBlock(b) {
 function errList() { const L = []; let n = 0; R.forEach((r, i) => { if (isEmpty(r)) return; n++; const m = check(r); if (m) L.push({ i, n, m }); }); return L; }
 function showErr() {
   const b = $('errbox'); if (!b) return;
-  const L = errList(); if (!L.length) { b.style.display = 'none'; return; }
+  const L = errList();
+  const mobileFind = document.querySelector('.mobile-service-error-find');
+  if (mobileFind) {
+    mobileFind.classList.toggle('has-errors', isMobileView() && L.length > 0);
+    mobileFind.setAttribute('aria-hidden', String(!(isMobileView() && L.length > 0)));
+  }
+  if (!L.length) { b.style.display = 'none'; return; }
   const e = L[0], r = R[e.i], dd = String(r.ngay || '').padStart(2, '0') + '/' + thang().slice(5);
   $('errtxt').textContent = 'Đơn thứ ' + e.n + ' (' + (r.dv || 'chưa chọn DV') + ') ngày ' + dd + ' còn thiếu dữ liệu' + (L.length > 1 ? ' (+' + (L.length - 1) + ' đơn)' : '');
   b.style.display = 'inline-flex';
 }
 function gotoErr() {
   const L = errList(); if (!L.length) return;
-  const i = L[0].i, c = cols().length - 1; commitEdit(); SEL = { a: [i, c], b: [i, c] }; paintSel();
+  const i = L[0].i;
+  commitEdit();
+  if (isMobileView()) {
+    renderServiceRecords(i);
+    requestAnimationFrame(() => {
+      const card = $('mobile-service-card-' + i);
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.remove('mobile-service-error-flash');
+        void card.offsetWidth;
+        card.classList.add('mobile-service-error-flash');
+        setTimeout(() => card.classList.remove('mobile-service-error-flash'), 1000);
+      }
+    });
+    return;
+  }
+  const c = cols().length - 1; SEL = { a: [i, c], b: [i, c] }; paintSel();
   const t = cell(i, c); if (t) t.scrollIntoView({ block: 'center', inline: 'nearest' }); startEdit(i, c);
 }
 

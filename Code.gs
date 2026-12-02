@@ -562,17 +562,24 @@ function saveStaff(t, thang, s) {
   logAct_(u, i < 0 ? 'Thêm nhân viên' : 'Sửa nhân viên', '[T' + thang + '] ' + ten + (row[2] ? ' · thợ tỉa' : '') + ' · lương/giờ ' + fm_(row[4]));
   return true;
 }
-function renameStaff(t, thang, oldN, newN) {
+function renameStaff(t, thang, oldN, newN, updates) {
   const u = authP_(t, 'nv'); newN = String(newN).trim();
   if (!newN || /[,"<>]/.test(newN)) throw new Error('Tên không hợp lệ (không dùng dấu phẩy, nháy, < >).');
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    const nv = db(S.NV), nvLastRow = nv.getLastRow();
-    const d = nvLastRow ? nv.getRange(1, 1, nvLastRow, 2).getValues() : [];
+    const nv = db(S.NV), nvLastRow = nv.getLastRow(), hasUpdates = !!(updates && typeof updates === 'object');
+    const d = nvLastRow ? nv.getRange(1, 1, nvLastRow, hasUpdates ? 6 : 2).getValues() : [];
     const i = d.findIndex((r, n) => n > 0 && ym(r[0]) === thang && r[1] === oldN);
     if (i < 0) throw new Error('Không tìm thấy nhân viên.');
     if (d.some((r, n) => n > 0 && ym(r[0]) === thang && r[1] !== oldN && String(r[1]).toLowerCase() === newN.toLowerCase())) throw new Error('Tháng này đã có nhân viên tên "' + newN + '".');
-    nv.getRange(i + 1, 2).setValue(newN);
+    let staffLog = '';
+    if (hasUpdates) {
+      const row = [newN, !!updates.tia, updates.mau || d[i][3], +updates.heso || 0, +updates.ung || 0];
+      nv.getRange(i + 1, 2, 1, 5).setValues([row]);
+      staffLog = '[T' + thang + '] ' + newN + (row[1] ? ' · thợ tỉa' : '') + ' · lương/giờ ' + fm_(row[3]);
+    } else {
+      nv.getRange(i + 1, 2).setValue(newN);
+    }
     const gd = db(S.GD), gdLastRow = gd.getLastRow();
     if (gdLastRow > 1) {
       // D:L contains only the month and the three staff-reference columns needed here.
@@ -599,7 +606,9 @@ function renameStaff(t, thang, oldN, newN) {
       Object.keys(x.gan || {}).forEach(dd => Object.keys(x.gan[dd]).forEach(id => x.gan[dd][id] = x.gan[dd][id].map(nm => nm === oldN ? newN : nm)));
       xs.getRange(xi + 1, 2).setValue(JSON.stringify(x));
     }
-    logAct_(u, 'Sửa nhân viên', '[T' + thang + '] Đổi tên ' + oldN + ' → ' + newN);
+    const logs = [{ loai: 'Sửa nhân viên', message: '[T' + thang + '] Đổi tên ' + oldN + ' → ' + newN }];
+    if (staffLog) logs.push({ loai: 'Sửa nhân viên', message: staffLog });
+    logEntries_(u, logs);
     return true;
   } finally { lock.releaseLock(); }
 }

@@ -684,7 +684,9 @@ function importRows0_(t, thang, data, replace) {
   names.forEach(m => {
     if (!(m in have)) {
       const col = nextColor_(usedC); usedC.push(col);
-      newStaff.push([thang, m, false, col, 25000, 0]); flag[m] = false;
+      newStaff.push([thang, m, false, col, 25000, 0]);
+      have[m] = nvLastRow + newStaff.length;
+      flag[m] = false;
     }
   });
   if (newStaff.length) {

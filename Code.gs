@@ -524,6 +524,7 @@ function saveXC(t, thang, xc) {
 }
 function saveXC0_(t, thang, xc) {
   const u = authP_(t, 'xc');
+  if (u.role === 'nhanvien') throw new Error('Nhân viên chỉ được xem lịch và chấm công cá nhân.');
   ensureXCSuite_();
   const current = xc_(thang) || defaultXc_();
   const merged = mergeScheduleForUser_(current, xc, u);
@@ -639,7 +640,8 @@ function seedStaffProfiles_() {
       (obj.ca || []).forEach(c => { idToStore[c.id] = c.storeId || defaultId; });
       Object.keys(obj.gan || {}).forEach(day => Object.keys(obj.gan[day] || {}).forEach(id => {
         (obj.gan[day][id] || []).forEach(name => {
-          name = String(name || '').trim(); if (name) { if (!observed[name]) observed[name] = new Set(); if (idToStore[id]) observed[name].add(idToStore[id]); }
+          name = String(name || '').trim();
+          if (name) { if (!observed[name]) observed[name] = new Set(); if (idToStore[id]) observed[name].add(idToStore[id]); }
         });
       }));
     } catch (e) {}
@@ -648,11 +650,15 @@ function seedStaffProfiles_() {
     const key = name.toLowerCase(), existingRow = index[key];
     if (existingRow) {
       const old = sh.getRange(existingRow, 1, 1, 7).getValues()[0];
-      const allowed = parseJsonArray_(old[3]);
-      observed[name].forEach(id => { if (allowed.indexOf(id) < 0) allowed.push(id); });
-      if (!old[2]) old[2] = allowed[0] || defaultId;
-      if (!allowed.length && defaultId) allowed.push(defaultId);
-      sh.getRange(existingRow, 3, 1, 2).setValues([[old[2], JSON.stringify(allowed)]]);
+      const currentStores = parseJsonArray_(old[3]);
+      if (!old[2]) old[2] = Array.from(observed[name])[0] || defaultId;
+      if (!currentStores.length) {
+        const initial = Array.from(observed[name]);
+        if (!initial.length && defaultId) initial.push(defaultId);
+        sh.getRange(existingRow, 3, 1, 2).setValues([[old[2], JSON.stringify(initial)]]);
+      } else if (!old[2]) {
+        sh.getRange(existingRow, 3).setValue(old[2]);
+      }
     } else {
       const allowed = Array.from(observed[name]);
       if (!allowed.length && defaultId) allowed.push(defaultId);
@@ -709,14 +715,28 @@ function intervalsOverlap_(aStart, aEnd, bStart, bEnd) {
 function filterXCScheduleForUser_(schedule, u) {
   const allowed = storeIdsForUser_(u);
   if (u.role === 'chu') return schedule;
-  const ca = (schedule.ca || []).filter(c => allowed.indexOf(c.storeId) >= 0);
-  const ids = {};
-  ca.forEach(c => { ids[c.id] = true; });
+  let ca = (schedule.ca || []).filter(c => allowed.indexOf(c.storeId) >= 0);
+  const allowedShiftIds = {};
+  ca.forEach(c => { allowedShiftIds[c.id] = true; });
+  const ownName = String(u.ten || '').toLowerCase();
   const gan = {};
   Object.keys(schedule.gan || {}).forEach(day => {
     gan[day] = {};
-    Object.keys(schedule.gan[day] || {}).forEach(id => { if (ids[id]) gan[day][id] = schedule.gan[day][id]; });
+    Object.keys(schedule.gan[day] || {}).forEach(id => {
+      if (!allowedShiftIds[id]) return;
+      if (u.role === 'nhanvien') {
+        const own = (schedule.gan[day][id] || []).filter(name => String(name).toLowerCase() === ownName);
+        if (own.length) gan[day][id] = own;
+      } else {
+        gan[day][id] = schedule.gan[day][id];
+      }
+    });
   });
+  if (u.role === 'nhanvien') {
+    const visible = {};
+    Object.keys(gan).forEach(day => Object.keys(gan[day]).forEach(id => { visible[id] = true; }));
+    ca = ca.filter(c => visible[c.id]);
+  }
   return { ca: ca, gan: gan };
 }
 function mergeScheduleForUser_(current, incoming, u) {
@@ -988,7 +1008,9 @@ function updateXCAttendance(t, id, clockInIso, clockOutIso, note) {
   return true;
 }
 function getXCPayroll(t, month, storeId) {
-  const u = authP_(t, 'xc'); ensureXCSuite_();
+  const u = authP_(t, 'xc');
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền xem bảng lương tổng hợp.');
+  ensureXCSuite_();
   const allowed = storeIdsForUser_(u);
   if (storeId) requireStoreScope_(u, storeId);
   const schedule = xc_(month) || defaultXc_(), stores = listStoresInternal_();
@@ -1015,7 +1037,9 @@ function getXCPayroll(t, month, storeId) {
   return { rows: out, totals: { staff: out.length, scheduledHours: out.reduce((a, x) => a + x.scheduledHours, 0), actualHours: out.reduce((a, x) => a + x.actualHours, 0), salary: out.reduce((a, x) => a + x.salary, 0), missing: out.reduce((a, x) => a + x.missing, 0) }, stores: stores.filter(s => allowed.indexOf(s.id) >= 0) };
 }
 function previewXCTemplates(t, month, storeId, startDate, endDate) {
-  const u = authP_(t, 'xc'); requireStoreScope_(u, storeId);
+  const u = authP_(t, 'xc');
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền áp dụng lịch mẫu.');
+  requireStoreScope_(u, storeId);
   const p = buildXCTemplatePlan_(month, storeId, startDate, endDate, u);
   return { add: p.add, keep: p.keep, conflicts: p.conflicts, shiftsAdded: p.shiftsAdded, items: p.items.slice(0, 100) };
 }
@@ -1062,7 +1086,9 @@ function scheduleConflict_(schedule, day, name, newShift, excludeId) {
   return false;
 }
 function applyXCTemplates(t, month, storeId, startDate, endDate) {
-  const u = authP_(t, 'xc'); requireStoreScope_(u, storeId);
+  const u = authP_(t, 'xc');
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền áp dụng lịch mẫu.');
+  requireStoreScope_(u, storeId);
   const p = buildXCTemplatePlan_(month, storeId, startDate, endDate, u);
   if (!p.add && !p.shiftsAdded) return { added: 0, kept: p.keep, conflicts: p.conflicts };
   saveXC0_(t, month, p.schedule);
@@ -1070,7 +1096,8 @@ function applyXCTemplates(t, month, storeId, startDate, endDate) {
   return { added: p.add, kept: p.keep, conflicts: p.conflicts };
 }
 function saveXCTemplate(t, data) {
-  const u = authP_(t, 'xc'); const storeId = String(data.storeId || ''); requireStoreScope_(u, storeId);
+  const u = authP_(t, 'xc');
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền tạo lịch mẫu.'); const storeId = String(data.storeId || ''); requireStoreScope_(u, storeId);
   const day = Number(data.weekday), start = String(data.start || ''), end = String(data.end || '');
   if (!(day >= 0 && day <= 6) || shiftMinutes_({ s: start, e: end }) <= 0) throw new Error('Chọn thứ và giờ ca hợp lệ.');
   const names = Array.isArray(data.staff) ? data.staff.map(String).filter((x, i, a) => a.indexOf(x) === i) : [];
@@ -1084,7 +1111,9 @@ function saveXCTemplate(t, data) {
   return true;
 }
 function deleteXCTemplate(t, id) {
-  const u = authP_(t, 'xc'), sh = db(S.XCT), d = sh.getDataRange().getValues(), i = d.findIndex((r, n) => n > 0 && String(r[0]) === String(id));
+  const u = authP_(t, 'xc');
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền xóa lịch mẫu.');
+  const sh = db(S.XCT), d = sh.getDataRange().getValues(), i = d.findIndex((r, n) => n > 0 && String(r[0]) === String(id));
   if (i < 0) throw new Error('Không tìm thấy lịch mẫu.');
   requireStoreScope_(u, String(d[i][1])); sh.getRange(i + 1, 8).setValue(false);
   logAct_(u, 'Lịch mẫu', 'Ngừng sử dụng mẫu ' + d[i][3]); return true;

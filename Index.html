@@ -3518,6 +3518,9 @@ function renderServiceRecords(focusIndex) {
     </button>`).join('') : '<p class="hint">Chưa có giao dịch dịch vụ trong tháng này.</p>') +
     (hasMore ? '<div id="mobile-service-list-end" class="mobile-service-list-end" aria-hidden="true"></div>' : '');
   observeMobileServiceTail(orderedRows.length,visible.length);
+  // Mobile mode renders record cards instead of the desktop grid, so refresh
+  // the missing-assignee / missing-amount shortcut after the cards are built.
+  showErr();
 }
 function renderMobileOrders() {
   if (!GX.ban || !GX.ban.D) return;

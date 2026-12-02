@@ -4011,10 +4011,7 @@ function Grid(cfg) {
     G.sel = ext ? { a: G.sel.a, b: [r, c] } : { a: [r, c], b: [r, c] };
     G.paint(); const t = cellEl(r, c); if (t) t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); gw.focus();
   };
-  const after = () => {
-    sync(); G.render(); G.queue(); gw.focus();
-    if (cfg.onChange) cfg.onChange(G);
-  };
+  const after = () => { sync(); G.render(); G.queue(); gw.focus(); };
   const setRange = v => { snap(); const q = rg(); for (let r = q.r1; r <= q.r2; r++) for (let c = q.c1; c <= q.c2; c++) setV(r, c, v); after(); };
   G.edit = (r, c, init) => {
     const k = C[c], td = cellEl(r, c); if (!td || k.ro || td.classList.contains('dis')) return;
@@ -4034,7 +4031,6 @@ function Grid(cfg) {
     setV(e.r, e.c, e.td.firstChild ? e.td.firstChild.value : '');
     if (C[e.c].t === 'day' || cfg.full) G.render(); else repaint(e.r);
     G.paint(); G.queue(); gw.focus();
-    if (cfg.onChange) cfg.onChange(G);
   }
   function cancel() { closeSg(); const e = G.ed; if (!e) return; G.ed = null; repaint(e.r); G.paint(); gw.focus(); }
   function dd(el, k, td, old, init) {
@@ -4274,12 +4270,14 @@ function isHHUncategorizedProduct(row) {
 function hhUncategorizedCount() {
   return GX.hh && Array.isArray(GX.hh.D) ? GX.hh.D.filter(isHHUncategorizedProduct).length : 0;
 }
-function scheduleHHCategoryRefresh() {
+function scheduleHHCategoryRefresh(rebuildGrid) {
   if (HH_CATEGORY_REFRESH_TIMER) clearTimeout(HH_CATEGORY_REFRESH_TIMER);
   HH_CATEGORY_REFRESH_TIMER = setTimeout(() => {
     HH_CATEGORY_REFRESH_TIMER = null;
+    const previousCategory = CAT;
     drawCats();
-    hhSearch();
+    if (rebuildGrid || previousCategory !== CAT) hhSearch();
+    else if (isMobileView()) renderMobileInventory();
   }, 0);
 }
 GX.hh = Grid({
@@ -4304,7 +4302,10 @@ GX.hh = Grid({
     const q = nrm($('hh-q').value || '');
     return !q || nrm(r.ten || '').indexOf(q) >= 0 || nrm(r.sku || '').indexOf(q) >= 0;
   },
-  onChange: () => scheduleHHCategoryRefresh(),
+  onSet: (row, key) => {
+    if (key === 'loai' || key === 'ten') scheduleHHCategoryRefresh(true);
+  },
+  onChange: () => scheduleHHCategoryRefresh(false),
   load: () => run('hhList'), save: rows => run('hhSave', rows), del: id => run('hhDel', id),
   sum: G => 'Tổng giá trị tồn kho: ' + vnd(G.D.filter(r => r.ten).reduce((a, r) => a + (+r.nhap || 0) * (+r.ton || 0), 0))
 });

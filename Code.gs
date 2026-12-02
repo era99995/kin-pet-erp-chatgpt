@@ -369,6 +369,11 @@ function renameStaff(t, thang, oldN, newN) {
       Object.keys(x.gan || {}).forEach(dd => Object.keys(x.gan[dd]).forEach(id => x.gan[dd][id] = x.gan[dd][id].map(nm => nm === oldN ? newN : nm)));
       xs.getRange(xi + 1, 2).setValue(JSON.stringify(x));
     }
+    ensureXCSuite_();
+    const hs = db(S.HS), hd = hs.getDataRange().getValues();
+    const hi = hd.findIndex((r, n) => n > 0 && String(r[1]).toLowerCase() === String(oldN).toLowerCase());
+    if (hi > 0) hs.getRange(hi + 1, 2).setValue(newN);
+    else ensureStaffProfileForActor_(newN, u);
     logAct_(u, 'Sửa nhân viên', '[T' + thang + '] Đổi tên ' + oldN + ' → ' + newN);
     return true;
   } finally { lock.releaseLock(); }
@@ -652,13 +657,14 @@ function seedStaffProfiles_() {
     if (existingRow) {
       const old = sh.getRange(existingRow, 1, 1, 7).getValues()[0];
       const currentStores = parseJsonArray_(old[3]);
-      if (!old[2]) old[2] = Array.from(observed[name])[0] || defaultId;
+      const originalMain = String(old[2] || '');
+      const mainStore = originalMain || Array.from(observed[name])[0] || defaultId;
       if (!currentStores.length) {
         const initial = Array.from(observed[name]);
         if (!initial.length && defaultId) initial.push(defaultId);
-        sh.getRange(existingRow, 3, 1, 2).setValues([[old[2], JSON.stringify(initial)]]);
-      } else if (!old[2]) {
-        sh.getRange(existingRow, 3).setValue(old[2]);
+        sh.getRange(existingRow, 3, 1, 2).setValues([[mainStore, JSON.stringify(initial)]]);
+      } else if (!originalMain && mainStore) {
+        sh.getRange(existingRow, 3).setValue(mainStore);
       }
     } else {
       const allowed = Array.from(observed[name]);

@@ -4189,7 +4189,7 @@ function Grid(cfg) {
     if (e.key === 'Tab') { e.preventDefault(); mv(0, e.shiftKey ? -1 : 1); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); setRange(''); return; }
     if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); G.edit(G.sel.a[0], G.sel.a[1]); return; }
-    if (e.key.length === 1) { e.preventDefault(); const k = C[G.sel.a[1]]; G.edit(G.sel.a[0], G.sel.a[1], k.t === 'dd' ? undefined : e.key); }
+    if (e.key.length === 1) { e.preventDefault(); G.edit(G.sel.a[0], G.sel.a[1], e.key); }
   });
   th.addEventListener('click', e => {
     if (Date.now() - (G.rs || 0) < 300) return;

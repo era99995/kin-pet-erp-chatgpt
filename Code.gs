@@ -229,7 +229,7 @@ function getDashboard(t, thang) {
 
 /* ---------- Dữ liệu một tháng ---------- */
 function getMonth(t, thang) {
-  auth_(t);
+  auth_(t); ensureXCSuite_();
   let all = vals(S.NV), st = all.filter(r => ym(r[0]) === thang);
   if (!st.length) {
     const prev = all.map(r => ym(r[0])).filter(x => x < thang).sort().pop();
@@ -701,7 +701,10 @@ function shiftMinutes_(shift) {
 function intervalsOverlap_(aStart, aEnd, bStart, bEnd) {
   const as = aStart, ae = aEnd <= aStart ? aEnd + 1440 : aEnd;
   const bs = bStart, be = bEnd <= bStart ? bEnd + 1440 : bEnd;
-  return (as < be && bs < ae) || (as < be - 1440 && bs < ae - 1440);
+  for (let shift = -1440; shift <= 1440; shift += 1440) {
+    if (as < be + shift && bs + shift < ae) return true;
+  }
+  return false;
 }
 function filterXCScheduleForUser_(schedule, u) {
   const allowed = storeIdsForUser_(u);
@@ -1013,14 +1016,15 @@ function getXCPayroll(t, month, storeId) {
 }
 function previewXCTemplates(t, month, storeId, startDate, endDate) {
   const u = authP_(t, 'xc'); requireStoreScope_(u, storeId);
-  const p = buildXCTemplatePlan_(month, storeId, startDate, endDate);
+  const p = buildXCTemplatePlan_(month, storeId, startDate, endDate, u);
   return { add: p.add, keep: p.keep, conflicts: p.conflicts, shiftsAdded: p.shiftsAdded, items: p.items.slice(0, 100) };
 }
-function buildXCTemplatePlan_(month, storeId, startDate, endDate) {
+function buildXCTemplatePlan_(month, storeId, startDate, endDate, u) {
   ensureXCSuite_();
   if (!/^\d{4}-\d{2}$/.test(month) || !dateIsValid_(startDate) || !dateIsValid_(endDate) || startDate > endDate || startDate.slice(0,7) !== month || endDate.slice(0,7) !== month) throw new Error('Khoảng áp dụng phải nằm trong tháng đang chọn.');
   const templates = db(S.XCT).getDataRange().getValues().slice(1).filter(r => r[7] !== false && String(r[1]) === storeId);
-  const schedule = JSON.parse(JSON.stringify(xc_(month) || defaultXc_()));
+  const rawSchedule = xc_(month) || defaultXc_();
+  const schedule = JSON.parse(JSON.stringify(u ? filterXCScheduleForUser_(rawSchedule, u) : rawSchedule));
   schedule.ca = schedule.ca || []; schedule.gan = schedule.gan || {};
   let add = 0, keep = 0, conflicts = 0, shiftsAdded = 0; const items = [];
   const startDay = Number(startDate.slice(8,10)), endDay = Number(endDate.slice(8,10));
@@ -1059,7 +1063,7 @@ function scheduleConflict_(schedule, day, name, newShift, excludeId) {
 }
 function applyXCTemplates(t, month, storeId, startDate, endDate) {
   const u = authP_(t, 'xc'); requireStoreScope_(u, storeId);
-  const p = buildXCTemplatePlan_(month, storeId, startDate, endDate);
+  const p = buildXCTemplatePlan_(month, storeId, startDate, endDate, u);
   if (!p.add && !p.shiftsAdded) return { added: 0, kept: p.keep, conflicts: p.conflicts };
   saveXC0_(t, month, p.schedule);
   logAct_(u, 'Áp dụng lịch mẫu', 'Thêm ' + p.add + ' phân công · giữ ' + p.keep + ' ca · bỏ qua ' + p.conflicts + ' xung đột');

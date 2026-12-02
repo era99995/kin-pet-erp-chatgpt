@@ -1,7 +1,7 @@
 /** KIN PET v3 - Backend (ERP SaaS Edition). Dữ liệu lưu trong Google Sheet gắn với script. Chạy setup() một lần. */
 const TZ = 'Asia/Ho_Chi_Minh';
 const PS = 'PhienTruyCap', NK = 'NhatKyThaoTac';
-const S = { QL: 'QuanLy', NV: 'NVThang', GD: 'GiaoDich', XC: 'XepCa', CK: 'CongKhai', CH: 'CauHinh' };
+const S = { QL: 'QuanLy', NV: 'NVThang', GD: 'GiaoDich', XC: 'XepCa', CK: 'CongKhai', CH: 'CauHinh', ST: 'CuaHang', HS: 'HoSoNhanVien', XCT: 'LichMau', NP: 'NghiPhep', CC: 'ChamCong' };
 
 const PAL = [
   ['#FFDEE7', '#FEBCCF', '#FFDFDF', '#FFBEBE', '#FFE0D7', '#FFC0AE', '#FEDDF0', '#F7BDE0'],
@@ -38,7 +38,9 @@ function setup() {
   if (db(S.CH).getLastRow() < 2) db(S.CH).appendRow(['TyLeTia', 0.7]);
   const p = PropertiesService.getScriptProperties();
   if (!p.getProperty('SALT')) p.setProperty('SALT', Utilities.getUuid());
+  CacheService.getScriptCache().remove('xcsuite_ready_v1');
   if (db(S.QL).getLastRow() < 2) db(S.QL).appendRow(['admin', 'Chủ cửa hàng', hash_('admin', '1234'), 'chu', true]);
+  ensureXCSuite_();
   Logger.log('Xong. Đăng nhập admin / 1234 rồi đổi PIN ngay.');
 }
 
@@ -66,7 +68,7 @@ function login(ma, pin) {
   const r = vals(S.QL).find(x => String(x[0]).toLowerCase() === ma && x[2] === hash_(ma, pin) && x[4] === true);
   if (!r) { c.put(k, String((+c.get(k) || 0) + 1), 600); throw new Error('Sai tài khoản hoặc mã PIN.'); }
   c.remove(k);
-  const user = { ma: r[0], ten: r[1], role: r[3], perm: permOf_(r[3], r[5]) }, token = Utilities.getUuid(), sid = Utilities.getUuid(), now = new Date();
+  const user = { ma: r[0], ten: r[1], role: r[3], perm: permOf_(r[3], r[5]), storeIds: parseJsonArray_(r[6]) }, token = Utilities.getUuid(), sid = Utilities.getUuid(), now = new Date();
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try { const ps = psSh_(); ps.appendRow([sid, r[0], r[1], r[3], now, now]); user.row = ps.getLastRow(); } finally { lock.releaseLock(); }
   user.sid = sid;
@@ -78,7 +80,12 @@ function auth_(t, owner) {
   const v = CacheService.getScriptCache().get('ss_' + t);
   if (!v) throw new Error('HET_PHIEN');
   const u = JSON.parse(v); touch_(u);
-  const pm = CacheService.getScriptCache().get('perm_' + u.ma); if (pm) { try { u.perm = JSON.parse(pm); } catch (e) {} }
+  const accountRows = vals(S.QL), account = accountRows.find(x => String(x[0]).toLowerCase() === String(u.ma).toLowerCase());
+  if (!account || account[4] !== true) throw new Error('Tài khoản đã bị khóa hoặc không còn tồn tại. Vui lòng đăng nhập lại.');
+  u.ten = String(account[1] || u.ten);
+  u.role = String(account[3] || u.role);
+  u.perm = permOf_(u.role, account[5]);
+  u.storeIds = parseJsonArray_(account[6]);
   if (owner && u.role !== 'chu') throw new Error('Chỉ chủ cửa hàng được thực hiện thao tác này.');
   return u;
 }
@@ -225,6 +232,16 @@ function getDashboard(t, thang) {
 }
 
 /* ---------- Dữ liệu một tháng ---------- */
+function visibleStaffRowsForUser_(rows, u) {
+  if (u.role === 'chu') return rows;
+  const allowed = storeIdsForUser_(u), profiles = staffProfilesInternal_();
+  const names = profiles.filter(p => p.active && (
+    u.role === 'nhanvien'
+      ? (p.accountId === u.ma || p.ten.toLowerCase() === String(u.ten || '').toLowerCase())
+      : p.storeIds.some(id => allowed.indexOf(id) >= 0)
+  )).map(p => p.ten.toLowerCase());
+  return rows.filter(r => names.indexOf(String(r[1] || '').toLowerCase()) >= 0);
+}
 function getMonth(t, thang) {
   auth_(t);
   let all = vals(S.NV), st = all.filter(r => ym(r[0]) === thang);
@@ -235,7 +252,9 @@ function getMonth(t, thang) {
       const s = db(S.NV); s.getRange(s.getLastRow() + 1, 1, st.length, 6).setValues(st);
     }
   }
-  return { staff: st.map(r => ({ ten: r[1], tia: r[2] === true, mau: r[3], heso: +r[4] || 0, ung: +r[5] || 0 })), rows: rows_(thang), xc: xc_(thang), rate: getRate_() };
+  const u = auth_(t), rawXc = xc_(thang) || defaultXc_();
+  st = visibleStaffRowsForUser_(st, u);
+  return { staff: st.map(r => ({ ten: r[1], tia: r[2] === true, mau: r[3], heso: +r[4] || 0, ung: +r[5] || 0 })), rows: rows_(thang), xc: filterXCScheduleForUser_(rawXc, u), rate: getRate_() };
 }
 /**
  * Tổng hợp tiền thực thu theo NGÀY GIAO DỊCH.
@@ -326,16 +345,22 @@ function rows_(thang) {
 function saveStaff(t, thang, s) {
   const u = authP_(t, 'nv');
   const ten = String(s.ten).trim();
-  if (!ten || /[,"<>]/.test(ten)) throw new Error('Tên không hợp lệ (không dùng dấu phẩy, nháy, < >).');
+  if (!ten || /[,\"<>]/.test(ten)) throw new Error('Tên không hợp lệ (không dùng dấu phẩy, nháy, < >).');
   const sh = db(S.NV), d = sh.getDataRange().getValues();
   const i = d.findIndex((r, n) => n > 0 && ym(r[0]) === thang && r[1] === ten);
+  const profile = findStaffProfile_(ten), allowedStores = storeIdsForUser_(u);
+  if (u.role === 'quanly' && profile && !profile.storeIds.some(id => allowedStores.indexOf(id) >= 0)) throw new Error('Bạn chỉ được quản lý nhân viên được phân công tại cửa hàng mình phụ trách.');
+  if (u.role === 'quanly' && i >= 0 && Math.abs((+d[i][4] || 0) - (+s.heso || 0)) > 0.000001) throw new Error('Chỉ chủ shop được thay đổi mức lương/giờ dùng chung toàn hệ thống.');
   const row = [thang, ten, !!s.tia, s.mau || (i >= 0 ? d[i][3] : nextColor_(d.filter((r, n) => n > 0 && ym(r[0]) === thang).map(r => r[3]))), +s.heso || 0, +s.ung || 0];
   if (i < 0) sh.getRange(sh.getLastRow() + 1, 1, 1, 6).setValues([row]); else sh.getRange(i + 1, 1, 1, 6).setValues([row]);
+  ensureStaffProfileForActor_(ten, u);
   logAct_(u, i < 0 ? 'Thêm nhân viên' : 'Sửa nhân viên', '[T' + thang + '] ' + ten + (row[2] ? ' · thợ tỉa' : '') + ' · lương/giờ ' + fm_(row[4]));
   return true;
 }
 function renameStaff(t, thang, oldN, newN) {
-  const u = authP_(t, 'nv'); newN = String(newN).trim();
+  const u = authP_(t, 'nv');
+  if (u.role !== 'chu') throw new Error('Chỉ chủ shop được đổi tên nhân viên vì thao tác này cập nhật lịch sử toàn hệ thống.');
+  newN = String(newN).trim();
   if (!newN || /[,"<>]/.test(newN)) throw new Error('Tên không hợp lệ (không dùng dấu phẩy, nháy, < >).');
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
@@ -364,6 +389,11 @@ function renameStaff(t, thang, oldN, newN) {
       Object.keys(x.gan || {}).forEach(dd => Object.keys(x.gan[dd]).forEach(id => x.gan[dd][id] = x.gan[dd][id].map(nm => nm === oldN ? newN : nm)));
       xs.getRange(xi + 1, 2).setValue(JSON.stringify(x));
     }
+    ensureXCSuite_();
+    const hs = db(S.HS), hd = hs.getDataRange().getValues();
+    const hi = hd.findIndex((r, n) => n > 0 && String(r[1]).toLowerCase() === String(oldN).toLowerCase());
+    if (hi > 0) hs.getRange(hi + 1, 2).setValue(newN);
+    else ensureStaffProfileForActor_(newN, u);
     logAct_(u, 'Sửa nhân viên', '[T' + thang + '] Đổi tên ' + oldN + ' → ' + newN);
     return true;
   } finally { lock.releaseLock(); }
@@ -371,6 +401,7 @@ function renameStaff(t, thang, oldN, newN) {
 function delStaff(t, thang, ten) { const r = delStaff0_(t, thang, ten); bump_(auth_(t)); return r; }
 function delStaff0_(t, thang, ten) {
   const u = authP_(t, 'nv');
+  if (u.role !== 'chu') throw new Error('Chỉ chủ shop được xóa nhân viên khỏi dữ liệu tháng.');
   [S.NV].forEach(n => {
     const sh = db(n), d = sh.getDataRange().getValues();
     for (let i = d.length - 1; i > 0; i--) if (ym(d[i][0]) === thang && d[i][1] === ten) sh.deleteRow(i + 1);
@@ -519,8 +550,13 @@ function saveXC(t, thang, xc) {
   return r;
 }
 function saveXC0_(t, thang, xc) {
-  authP_(t, 'xc');
-  const sh = xcSh_(), d = sh.getDataRange().getValues(), i = d.findIndex((r, n) => n > 0 && ym(r[0]) === thang), row = [thang, JSON.stringify(xc)];
+  const u = authP_(t, 'xc');
+  if (u.role === 'nhanvien') throw new Error('Nhân viên chỉ được xem lịch và chấm công cá nhân.');
+  ensureXCSuite_();
+  const current = xc_(thang) || defaultXc_();
+  const merged = mergeScheduleForUser_(current, xc, u);
+  validateXCSchedule_(merged, thang, u);
+  const sh = xcSh_(), d = sh.getDataRange().getValues(), i = d.findIndex((r, n) => n > 0 && ym(r[0]) === thang), row = [thang, JSON.stringify(merged)];
   if (i < 0) sh.getRange(sh.getLastRow() + 1, 1, 1, 2).setValues([row]); else sh.getRange(i + 1, 1, 1, 2).setValues([row]);
   return true;
 }
@@ -546,6 +582,701 @@ function getPublicXC(k) {
   const thang = Utilities.formatDate(new Date(), TZ, 'yyyy-MM');
   const staff = vals(S.NV).filter(r => ym(r[0]) === thang).map(r => ({ ten: r[1], mau: r[3] }));
   return { thang, staff, xc: xc_(thang) || { ca: [{ id: 'a1', co: 'Cửa hàng 1', s: '08:00', e: '12:00' }, { id: 'a2', co: 'Cửa hàng 1', s: '13:00', e: '18:00' }, { id: 'a3', co: 'Cửa hàng 1', s: '18:00', e: '22:00' }], gan: {} } };
+}
+
+/* ===== MỞ RỘNG XẾP CA: NHIỀU CỬA HÀNG, NGHỈ PHÉP, CHẤM CÔNG ===== */
+function parseJsonArray_(value) {
+  try { const a = JSON.parse(String(value || '[]')); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function ensureXCSheet_(name, headers) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(headers); }
+  else {
+    if (sh.getLastRow() === 0) sh.appendRow(headers);
+    if (sh.getLastColumn() < headers.length) sh.getRange(1, sh.getLastColumn() + 1, 1, headers.length - sh.getLastColumn()).setValues([headers.slice(sh.getLastColumn())]);
+  }
+  sh.setFrozenRows(1);
+  return sh;
+}
+function ensureXCSuite_() {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('xcsuite_ready_v1') === '1') return;
+  ensureXCSheet_(S.ST, ['StoreId', 'Ten', 'DiaChi', 'HoatDong', 'TaoLuc', 'CapNhatLuc']);
+  ensureXCSheet_(S.HS, ['StaffId', 'Ten', 'CuaHangChinh', 'CuaHangDuocPhep', 'HoatDong', 'MaTaiKhoan', 'CapNhatLuc']);
+  ensureXCSheet_(S.XCT, ['TemplateId', 'StoreId', 'Thu', 'Ten', 'BatDau', 'KetThuc', 'NhanVienJson', 'HoatDong', 'NguoiCapNhat', 'CapNhatLuc']);
+  ensureXCSheet_(S.NP, ['LeaveId', 'StaffName', 'StartDate', 'EndDate', 'StartTime', 'EndTime', 'Loai', 'LyDo', 'TrangThai', 'NguoiDuyet', 'DuyetLuc', 'NguoiTao', 'TaoLuc', 'StoreIdsJson']);
+  ensureXCSheet_(S.CC, ['AttendanceId', 'WorkDate', 'StoreId', 'ShiftId', 'StaffName', 'PlannedStart', 'PlannedEnd', 'ClockIn', 'ClockOut', 'TrangThai', 'GhiChu', 'NguoiTao', 'NguoiCapNhat', 'TaoLuc', 'CapNhatLuc']);
+  const ql = db(S.QL);
+  if (ql.getLastColumn() < 6) ql.getRange(1, 6).setValue('Quyen');
+  if (ql.getLastColumn() < 7) ql.getRange(1, 7).setValue('CuaHangIds');
+  const st = db(S.ST);
+  if (st.getLastRow() < 2) {
+    const id = newStoreId_();
+    st.appendRow([id, 'Cửa hàng 1', '', true, new Date(), new Date()]);
+  }
+  const stores = listStoresInternal_();
+  const byName = {};
+  stores.forEach(x => { byName[String(x.ten).toLowerCase()] = x.id; });
+  const xs = xcSh_(), xd = xs.getDataRange().getValues();
+  for (let r = 1; r < xd.length; r++) {
+    let obj;
+    try { obj = JSON.parse(xd[r][1] || '{}'); } catch (e) { continue; }
+    if (!Array.isArray(obj.ca)) continue;
+    let changed = false;
+    obj.ca.forEach(c => {
+      const name = String(c.co || 'Cửa hàng 1').trim() || 'Cửa hàng 1';
+      let sid = c.storeId || byName[name.toLowerCase()];
+      if (!sid) {
+        sid = newStoreId_();
+        st.appendRow([sid, name, '', true, new Date(), new Date()]);
+        byName[name.toLowerCase()] = sid;
+        stores.push({ id: sid, ten: name, diaChi: '', active: true });
+      }
+      if (c.storeId !== sid || c.co !== name) { c.storeId = sid; c.co = name; changed = true; }
+    });
+    if (changed) xs.getRange(r + 1, 2).setValue(JSON.stringify(obj));
+  }
+  seedStaffProfiles_();
+  cache.put('xcsuite_ready_v1', '1', 21600);
+}
+function newStoreId_() { return 'st_' + Utilities.getUuid().replace(/-/g, '').slice(0, 14); }
+function newStaffId_() { return 'nv_' + Utilities.getUuid().replace(/-/g, '').slice(0, 14); }
+function listStoresInternal_() {
+  const sh = ensureXCSheet_(S.ST, ['StoreId', 'Ten', 'DiaChi', 'HoatDong', 'TaoLuc', 'CapNhatLuc']);
+  return sh.getDataRange().getValues().slice(1).filter(r => r[0] && r[1]).map(r => ({
+    id: String(r[0]), ten: String(r[1]), diaChi: String(r[2] || ''), active: r[3] !== false
+  }));
+}
+function staffProfilesInternal_() {
+  const sh = ensureXCSheet_(S.HS, ['StaffId', 'Ten', 'CuaHangChinh', 'CuaHangDuocPhep', 'HoatDong', 'MaTaiKhoan', 'CapNhatLuc']);
+  return sh.getDataRange().getValues().slice(1).filter(r => r[0] && r[1]).map(r => ({
+    id: String(r[0]), ten: String(r[1]), mainStoreId: String(r[2] || ''),
+    storeIds: parseJsonArray_(r[3]), active: r[4] !== false, accountId: String(r[5] || '')
+  }));
+}
+function seedStaffProfiles_() {
+  const stores = listStoresInternal_(), defaultId = (stores.find(x => x.active) || stores[0] || {}).id || '';
+  const sh = ensureXCSheet_(S.HS, ['StaffId', 'Ten', 'CuaHangChinh', 'CuaHangDuocPhep', 'HoatDong', 'MaTaiKhoan', 'CapNhatLuc']);
+  const rows = sh.getDataRange().getValues(), index = {};
+  rows.slice(1).forEach((r, i) => { index[String(r[1] || '').toLowerCase()] = i + 2; });
+  const observed = {};
+  const nv = db(S.NV).getDataRange().getValues();
+  nv.slice(1).forEach(r => { const name = String(r[1] || '').trim(); if (name && !observed[name]) observed[name] = new Set(); });
+  const xs = xcSh_().getDataRange().getValues();
+  xs.slice(1).forEach(r => {
+    try {
+      const obj = JSON.parse(r[1] || '{}'), idToStore = {};
+      (obj.ca || []).forEach(c => { idToStore[c.id] = c.storeId || defaultId; });
+      Object.keys(obj.gan || {}).forEach(day => Object.keys(obj.gan[day] || {}).forEach(id => {
+        (obj.gan[day][id] || []).forEach(name => {
+          name = String(name || '').trim();
+          if (name) { if (!observed[name]) observed[name] = new Set(); if (idToStore[id]) observed[name].add(idToStore[id]); }
+        });
+      }));
+    } catch (e) {}
+  });
+  Object.keys(observed).forEach(name => {
+    const key = name.toLowerCase(), existingRow = index[key];
+    if (existingRow) {
+      const old = sh.getRange(existingRow, 1, 1, 7).getValues()[0];
+      const currentStores = parseJsonArray_(old[3]);
+      const originalMain = String(old[2] || '');
+      const mainStore = originalMain || Array.from(observed[name])[0] || defaultId;
+      if (!currentStores.length) {
+        const initial = Array.from(observed[name]);
+        if (!initial.length && defaultId) initial.push(defaultId);
+        sh.getRange(existingRow, 3, 1, 2).setValues([[mainStore, JSON.stringify(initial)]]);
+      } else if (!originalMain && mainStore) {
+        sh.getRange(existingRow, 3).setValue(mainStore);
+      }
+    } else {
+      const allowed = Array.from(observed[name]);
+      if (!allowed.length && defaultId) allowed.push(defaultId);
+      sh.appendRow([newStaffId_(), name, allowed[0] || defaultId, JSON.stringify(allowed), true, '', new Date()]);
+    }
+  });
+}
+function defaultXc_() {
+  const stores = listStoresInternal_(), s = stores.find(x => x.active) || stores[0] || { id: '', ten: 'Cửa hàng 1' };
+  return { ca: [
+    { id: 'a1', co: s.ten, storeId: s.id, s: '08:00', e: '12:00' },
+    { id: 'a2', co: s.ten, storeId: s.id, s: '13:00', e: '18:00' },
+    { id: 'a3', co: s.ten, storeId: s.id, s: '18:00', e: '22:00' }
+  ], gan: {} };
+}
+function storeIdsForUser_(u) {
+  if (u.role === 'chu') return listStoresInternal_().filter(x => x.active).map(x => x.id);
+  if (u.role === 'quanly') return (u.storeIds || []).filter(id => listStoresInternal_().some(x => x.id === id && x.active));
+  const p = staffProfilesInternal_().find(x => x.active && (x.accountId === u.ma || x.ten.toLowerCase() === String(u.ten || '').toLowerCase()));
+  return p ? p.storeIds.filter(id => listStoresInternal_().some(x => x.id === id && x.active)) : [];
+}
+function requireStoreScope_(u, storeId) {
+  const allowed = storeIdsForUser_(u);
+  if (!storeId || allowed.indexOf(storeId) < 0) throw new Error('Bạn không được phân quyền tại cửa hàng này.');
+  return true;
+}
+function ensureStaffProfileForActor_(name, actor) {
+  const existing = findStaffProfile_(name);
+  if (existing) return existing;
+  const stores = listStoresInternal_().filter(st => st.active);
+  const allowedByActor = actor && actor.role === 'quanly' ? storeIdsForUser_(actor) : [];
+  const main = allowedByActor.length ? allowedByActor[0] : (stores[0] || {}).id || '';
+  if (!main) throw new Error('Chưa có cửa hàng hoạt động để gán nhân viên.');
+  const row = ['nv_' + Utilities.getUuid().replace(/-/g, '').slice(0, 14), name, main, JSON.stringify([main]), true, '', new Date()];
+  db(S.HS).appendRow(row);
+  return { id: row[0], ten: name, mainStoreId: main, storeIds: [main], active: true, accountId: '' };
+}
+function findStaffProfile_(name) {
+  const key = String(name || '').trim().toLowerCase();
+  return staffProfilesInternal_().find(x => x.ten.toLowerCase() === key) || null;
+}
+function staffMayWorkAt_(name, storeId) {
+  const p = findStaffProfile_(name);
+  return !!(p && p.active && (p.mainStoreId === storeId || p.storeIds.indexOf(storeId) >= 0));
+}
+function parseTimeMinutes_(value) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(value || ''));
+  if (!m) return null;
+  const h = Number(m[1]), n = Number(m[2]);
+  return h >= 0 && h < 24 && n >= 0 && n < 60 ? h * 60 + n : null;
+}
+function shiftMinutes_(shift) {
+  const s = parseTimeMinutes_(shift.s), e = parseTimeMinutes_(shift.e);
+  if (s === null || e === null || s === e) return 0;
+  return e > s ? e - s : 1440 - s + e;
+}
+function intervalsOverlap_(aStart, aEnd, bStart, bEnd) {
+  const as = aStart, ae = aEnd <= aStart ? aEnd + 1440 : aEnd;
+  const bs = bStart, be = bEnd <= bStart ? bEnd + 1440 : bEnd;
+  for (let shift = -1440; shift <= 1440; shift += 1440) {
+    if (as < be + shift && bs + shift < ae) return true;
+  }
+  return false;
+}
+function filterXCScheduleForUser_(schedule, u) {
+  const allowed = storeIdsForUser_(u);
+  if (u.role === 'chu') return schedule;
+  let ca = (schedule.ca || []).filter(c => allowed.indexOf(c.storeId) >= 0);
+  const allowedShiftIds = {};
+  ca.forEach(c => { allowedShiftIds[c.id] = true; });
+  const ownProfile = u.role === 'nhanvien' ? staffProfilesInternal_().find(p => p.active && (p.accountId === u.ma || p.ten.toLowerCase() === String(u.ten || '').toLowerCase())) : null;
+  const ownName = String(ownProfile ? ownProfile.ten : u.ten || '').toLowerCase();
+  const gan = {};
+  Object.keys(schedule.gan || {}).forEach(day => {
+    gan[day] = {};
+    Object.keys(schedule.gan[day] || {}).forEach(id => {
+      if (!allowedShiftIds[id]) return;
+      if (u.role === 'nhanvien') {
+        const own = (schedule.gan[day][id] || []).filter(name => String(name).toLowerCase() === ownName);
+        if (own.length) gan[day][id] = own;
+      } else {
+        gan[day][id] = schedule.gan[day][id];
+      }
+    });
+  });
+  if (u.role === 'nhanvien') {
+    const visible = {};
+    Object.keys(gan).forEach(day => Object.keys(gan[day]).forEach(id => { visible[id] = true; }));
+    ca = ca.filter(c => visible[c.id]);
+  }
+  return { ca: ca, gan: gan };
+}
+function mergeScheduleForUser_(current, incoming, u) {
+  incoming = incoming || { ca: [], gan: {} };
+  const allowed = storeIdsForUser_(u);
+  if (u.role === 'chu') {
+    (incoming.ca || []).forEach(c => {
+      if (!c.storeId) {
+        const found = listStoresInternal_().find(s => s.ten.toLowerCase() === String(c.co || '').toLowerCase());
+        c.storeId = found ? found.id : '';
+      }
+      if (!c.storeId) throw new Error('Một ca chưa gắn với cửa hàng hợp lệ. Hãy chọn cửa hàng trước khi lưu.');
+      const s = listStoresInternal_().find(x => x.id === c.storeId);
+      if (!s || !s.active) throw new Error('Cửa hàng của ca không tồn tại hoặc đã ngừng hoạt động.');
+      c.co = s.ten;
+    });
+    return incoming;
+  }
+  if (!allowed.length) throw new Error('Tài khoản quản lý chưa được phân công cửa hàng. Chủ shop cần gán phạm vi cửa hàng trong Quản lý tài khoản.');
+  (incoming.ca || []).forEach(c => requireStoreScope_(u, c.storeId));
+  const kept = (current.ca || []).filter(c => allowed.indexOf(c.storeId) < 0);
+  const visible = (incoming.ca || []).slice();
+  const ca = kept.concat(visible), ids = {};
+  ca.forEach(c => { ids[c.id] = c.storeId; });
+  const gan = {};
+  const days = {};
+  Object.keys(current.gan || {}).concat(Object.keys(incoming.gan || {})).forEach(d => { days[d] = true; });
+  Object.keys(days).forEach(d => {
+    gan[d] = {};
+    Object.keys((current.gan || {})[d] || {}).forEach(id => { if (allowed.indexOf(ids[id]) < 0) gan[d][id] = current.gan[d][id]; });
+    Object.keys((incoming.gan || {})[d] || {}).forEach(id => { if (allowed.indexOf(ids[id]) >= 0) gan[d][id] = incoming.gan[d][id]; });
+  });
+  return { ca: ca, gan: gan };
+}
+function validateXCSchedule_(schedule, thang, u) {
+  const y = Number(thang.slice(0,4)), m = Number(thang.slice(5,7)), max = new Date(y, m, 0).getDate();
+  const stores = listStoresInternal_(), caMap = {}, byStaff = {};
+  (schedule.ca || []).forEach(c => {
+    if (!c.id || !c.storeId || !stores.some(st => st.id === c.storeId && st.active) || shiftMinutes_(c) <= 0) {
+      throw new Error('Có ca chưa hợp lệ: kiểm tra cửa hàng và giờ bắt đầu/kết thúc.');
+    }
+    caMap[c.id] = c;
+  });
+  for (let day = 1; day <= max; day++) {
+    Object.keys((schedule.gan || {})[day] || {}).forEach(id => {
+      const c = caMap[id]; if (!c) return;
+      const start = parseTimeMinutes_(c.s), end0 = parseTimeMinutes_(c.e);
+      const absStart = (day - 1) * 1440 + start;
+      const absEnd = (day - 1) * 1440 + (end0 <= start ? end0 + 1440 : end0);
+      (schedule.gan[day][id] || []).forEach(name => {
+        if (!staffMayWorkAt_(name, c.storeId)) throw new Error(name + ' chưa được cấp quyền làm việc tại ' + c.co + '.');
+        const key = String(name).toLowerCase(), existing = byStaff[key] || [];
+        const clash = existing.find(x => absStart < x.end && x.start < absEnd);
+        if (clash) {
+          throw new Error(name + ' bị trùng giờ giữa ' + clash.store + ' và ' + c.co + ' ngày ' + day + '/' + m + '.');
+        }
+        existing.push({ start: absStart, end: absEnd, store: c.co });
+        byStaff[key] = existing;
+      });
+    });
+  }
+}
+function listStores(t) {
+  auth_(t, true); ensureXCSuite_(); return listStoresInternal_();
+}
+function saveStore(t, data) {
+  const u = auth_(t, true); ensureXCSuite_();
+  const name = String(data.ten || '').trim();
+  if (!name || name.length > 80) throw new Error('Tên cửa hàng phải từ 1 đến 80 ký tự.');
+  const sh = db(S.ST), d = sh.getDataRange().getValues();
+  const id = String(data.id || newStoreId_());
+  const clash = d.slice(1).some(r => String(r[0]) !== id && String(r[1]).toLowerCase() === name.toLowerCase());
+  if (clash) throw new Error('Tên cửa hàng đã tồn tại.');
+  const i = d.findIndex((r, n) => n > 0 && String(r[0]) === id);
+  const old = i > 0 ? d[i] : null;
+  const row = [id, name, String(data.diaChi || ''), data.active !== false, old ? old[4] : new Date(), new Date()];
+  if (i < 0) sh.appendRow(row); else sh.getRange(i + 1, 1, 1, row.length).setValues([row]);
+  if (old && String(old[1]) !== name) {
+    const xs = xcSh_(), xd = xs.getDataRange().getValues();
+    for (let k = 1; k < xd.length; k++) {
+      try {
+        const obj = JSON.parse(xd[k][1] || '{}'); let changed = false;
+        (obj.ca || []).forEach(c => { if (c.storeId === id) { c.co = name; changed = true; } });
+        if (changed) xs.getRange(k + 1, 2).setValue(JSON.stringify(obj));
+      } catch (e) {}
+    }
+  }
+  logAct_(u, 'Cửa hàng', (old ? 'Cập nhật ' : 'Tạo ') + name);
+  return { id: id, ten: name, diaChi: row[2], active: row[3] };
+}
+function saveStaffProfile(t, data, thang) {
+  const u = auth_(t, true); ensureXCSuite_();
+  const name = String(data.ten || '').trim();
+  if (!name) throw new Error('Nhập tên nhân viên.');
+  const stores = listStoresInternal_(), main = String(data.mainStoreId || '');
+  if (!stores.some(s => s.id === main && s.active)) throw new Error('Chọn cửa hàng chính đang hoạt động.');
+  const allowed = Array.isArray(data.storeIds) ? data.storeIds.filter(id => stores.some(s => s.id === id && s.active)) : [];
+  if (allowed.indexOf(main) < 0) allowed.push(main);
+  const sh = db(S.HS), d = sh.getDataRange().getValues();
+  const id = String(data.id || ''), byId = d.findIndex((r, n) => n > 0 && String(r[0]) === id);
+  const byName = d.findIndex((r, n) => n > 0 && String(r[1]).toLowerCase() === name.toLowerCase() && (byId < 0 || n !== byId));
+  if (byName >= 0) throw new Error('Tên nhân viên đã được sử dụng trong hồ sơ nhân sự.');
+  const accountId = String(data.accountId || '').trim();
+  if (accountId && !vals(S.QL).some(r => String(r[0]) === accountId && r[3] === 'nhanvien')) throw new Error('Tài khoản liên kết phải có vai trò Nhân viên.');
+  if (accountId && staffProfilesInternal_().some(p => p.id !== (id || '') && p.accountId === accountId)) throw new Error('Tài khoản này đã được liên kết với hồ sơ nhân viên khác.');
+  const row = [id || newStaffId_(), name, main, JSON.stringify(allowed), data.active !== false, accountId, new Date()];
+  if (byId < 0) sh.appendRow(row); else sh.getRange(byId + 1, 1, 1, row.length).setValues([row]);
+  const month = String(thang || Utilities.formatDate(new Date(), TZ, 'yyyy-MM'));
+  const nv = db(S.NV), nd = nv.getDataRange().getValues();
+  const ni = nd.findIndex((r, n) => n > 0 && ym(r[0]) === month && String(r[1]).toLowerCase() === name.toLowerCase());
+  if (ni < 0) nv.appendRow([month, name, false, nextColor_(nd.slice(1).filter(r => ym(r[0]) === month).map(r => r[3])), 25000, 0]);
+  logAct_(u, 'Hồ sơ nhân viên', 'Cập nhật phân công cửa hàng cho ' + name);
+  return true;
+}
+function getXCSuite(t, month) {
+  const u = authP_(t, 'xc'); ensureXCSuite_();
+  if (!/^\d{4}-\d{2}$/.test(String(month || ''))) throw new Error('Tháng không hợp lệ.');
+  const allowed = storeIdsForUser_(u);
+  if (!allowed.length) throw new Error(u.role === 'quanly' ? 'Tài khoản chưa được phân công cửa hàng. Chủ shop hãy vào Quản lý tài khoản để gán cửa hàng.' : 'Chưa liên kết tài khoản này với hồ sơ nhân viên.');
+  const allStores = listStoresInternal_(), stores = allStores.filter(st => allowed.indexOf(st.id) >= 0);
+  const ownProfile = u.role === 'nhanvien' ? staffProfilesInternal_().find(p => p.active && (p.accountId === u.ma || p.ten.toLowerCase() === String(u.ten || '').toLowerCase())) : null;
+  const ownName = String(ownProfile ? ownProfile.ten : u.ten || '').toLowerCase();
+  const profiles = staffProfilesInternal_().filter(p => p.active && (
+    u.role === 'chu' ||
+    (u.role === 'nhanvien' ? p.id === (ownProfile && ownProfile.id) : p.storeIds.some(id => allowed.indexOf(id) >= 0))
+  ));
+  const tids = stores.map(st => st.id);
+  const templates = u.role === 'nhanvien' ? [] : db(S.XCT).getDataRange().getValues().slice(1).filter(r => r[0] && tids.indexOf(String(r[1])) >= 0 && r[7] !== false).map(r => ({
+    id: String(r[0]), storeId: String(r[1]), weekday: Number(r[2]), ten: String(r[3] || ''),
+    start: String(r[4] || ''), end: String(r[5] || ''), staff: parseJsonArray_(r[6])
+  }));
+  const monthStart = month + '-01';
+  const monthEnd = month + '-' + String(new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 0).getDate()).padStart(2,'0');
+  const leaves = db(S.NP).getDataRange().getValues().slice(1).filter(r => {
+    if (!r[0] || String(r[3]) < monthStart || String(r[2]) > monthEnd) return false;
+    if (u.role === 'nhanvien') return String(r[1]).toLowerCase() === ownName;
+    return parseJsonArray_(r[13]).some(id => tids.indexOf(id) >= 0) || String(r[11]) === u.ma;
+  }).map(r => ({
+    id: String(r[0]), staffName: String(r[1]), startDate: String(r[2]), endDate: String(r[3]),
+    startTime: String(r[4] || ''), endTime: String(r[5] || ''), type: String(r[6] || 'Cả ngày'),
+    reason: String(r[7] || ''), status: String(r[8] || 'Chờ duyệt'), approver: String(r[9] || ''),
+    storeIds: parseJsonArray_(r[13]), createdBy: String(r[11] || '')
+  }));
+  const attendance = db(S.CC).getDataRange().getValues().slice(1).filter(r =>
+    r[0] && String(r[1]).slice(0,7) === month && tids.indexOf(String(r[2])) >= 0 &&
+    (u.role !== 'nhanvien' || String(r[4]).toLowerCase() === ownName)
+  ).map(r => ({
+    id: String(r[0]), date: String(r[1]), storeId: String(r[2]), shiftId: String(r[3]), staffName: String(r[4]),
+    plannedStart: String(r[5] || ''), plannedEnd: String(r[6] || ''),
+    clockIn: r[7] instanceof Date ? r[7].getTime() : Number(r[7]) || 0,
+    clockOut: r[8] instanceof Date ? r[8].getTime() : Number(r[8]) || 0,
+    status: String(r[9] || ''), note: String(r[10] || '')
+  }));
+  return {
+    stores: stores, staff: profiles, templates: templates, leaves: leaves, attendance: attendance,
+    user: { role: u.role, storeIds: allowed, isOwner: u.role === 'chu', isEmployee: u.role === 'nhanvien' }
+  };
+}
+function getScheduleDate_(month, day) {
+  return month + '-' + String(day).padStart(2, '0');
+}
+function dateIsValid_(value) {
+  const s = String(value || ''), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return d.getFullYear() === Number(m[1]) && d.getMonth() + 1 === Number(m[2]) && d.getDate() === Number(m[3]);
+}
+function leaveOverlapsShift_(staff, date, start, end) {
+  const window = shiftDateWindow_(date, start, end);
+  if (!window) return false;
+  return unpaidLeaveIntervals_(staff, window.start, window.end, db(S.NP).getDataRange().getValues().slice(1)).length > 0;
+}
+function leaveBlocksWholeShift_(staff, date, start, end) {
+  const window = shiftDateWindow_(date, start, end);
+  if (!window) return false;
+  const leaveRows = db(S.NP).getDataRange().getValues().slice(1);
+  const fullDayForShiftDate = leaveRows.some(row =>
+    String(row[1]).toLowerCase() === String(staff).toLowerCase() &&
+    row[8] === 'Đã duyệt' && (!row[4] || !row[5]) &&
+    String(row[2]) <= date && String(row[3]) >= date
+  );
+  if (fullDayForShiftDate) return true;
+  const intervals = unpaidLeaveIntervals_(staff, window.start, window.end, leaveRows);
+  return intervals.length === 1 &&
+    intervals[0][0] <= window.start.getTime() &&
+    intervals[0][1] >= window.end.getTime();
+}
+function scheduleStoresForLeave_(staffName, startDate, endDate) {
+  const out = {};
+  const xs = xcSh_().getDataRange().getValues();
+  xs.slice(1).forEach(r => {
+    const month = ym(r[0]), first = month + '-01';
+    const last = month + '-' + String(new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 0).getDate()).padStart(2,'0');
+    if (last < startDate || first > endDate) return;
+    try {
+      const obj = JSON.parse(r[1] || '{}'), idMap = {};
+      (obj.ca || []).forEach(c => { idMap[c.id] = c.storeId; });
+      Object.keys(obj.gan || {}).forEach(day => {
+        const date = getScheduleDate_(month, Number(day));
+        if (date < startDate || date > endDate) return;
+        Object.keys(obj.gan[day] || {}).forEach(id => {
+          if ((obj.gan[day][id] || []).some(n => String(n).toLowerCase() === staffName.toLowerCase()) && idMap[id]) out[idMap[id]] = true;
+        });
+      });
+    } catch (e) {}
+  });
+  if (!Object.keys(out).length) {
+    const p = findStaffProfile_(staffName);
+    if (p) p.storeIds.forEach(id => { out[id] = true; });
+  }
+  return Object.keys(out);
+}
+function createLeaveRequest(t, data) {
+  const u = authP_(t, 'xc'); ensureXCSuite_();
+  const name = String(data.staffName || '').trim(), start = String(data.startDate || ''), end = String(data.endDate || '');
+  if (!name || !dateIsValid_(start) || !dateIsValid_(end) || end < start) throw new Error('Kiểm tra nhân viên và khoảng ngày nghỉ hợp lệ.');
+  const profile = findStaffProfile_(name);
+  if (!profile || !profile.active) throw new Error('Không tìm thấy hồ sơ nhân viên đang hoạt động.');
+  if (u.role === 'nhanvien' && !(profile.accountId === u.ma || profile.ten.toLowerCase() === String(u.ten || '').toLowerCase())) throw new Error('Nhân viên chỉ được gửi đơn nghỉ cho chính mình.');
+  if (u.role !== 'chu' && u.role !== 'quanly' && u.role !== 'nhanvien') throw new Error('Vai trò không được phép gửi đơn nghỉ.');
+  const type = data.type === 'Theo giờ' ? 'Theo giờ' : 'Cả ngày';
+  const st = type === 'Theo giờ' ? String(data.startTime || '') : '', en = type === 'Theo giờ' ? String(data.endTime || '') : '';
+  if (type === 'Theo giờ' && (parseTimeMinutes_(st) === null || parseTimeMinutes_(en) === null || st === en)) throw new Error('Nhập giờ bắt đầu và kết thúc hợp lệ.');
+  const ids = scheduleStoresForLeave_(name, start, end);
+  if (u.role === 'quanly' && !profile.storeIds.some(id => storeIdsForUser_(u).indexOf(id) >= 0)) {
+    throw new Error('Bạn chỉ được tạo đơn nghỉ cho nhân viên thuộc cửa hàng mình phụ trách.');
+  }
+  const id = 'lv_' + Utilities.getUuid().replace(/-/g, '').slice(0, 14), sh = db(S.NP);
+  sh.appendRow([id, name, start, end, st, en, type, String(data.reason || '').slice(0, 500), 'Chờ duyệt', '', '', u.ma, new Date(), JSON.stringify(ids)]);
+  logAct_(u, 'Nghỉ phép', 'Tạo đơn nghỉ ' + name + ' · ' + start + ' đến ' + end);
+  return { id: id, status: 'Chờ duyệt' };
+}
+function reviewLeaveRequest(t, id, decision, note) {
+  const u = authP_(t, 'xc'); ensureXCSuite_();
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền duyệt đơn nghỉ.');
+  if (['Đã duyệt', 'Từ chối'].indexOf(decision) < 0) throw new Error('Trạng thái duyệt không hợp lệ.');
+  const sh = db(S.NP), d = sh.getDataRange().getValues(), i = d.findIndex((r, n) => n > 0 && String(r[0]) === String(id));
+  if (i < 0) throw new Error('Không tìm thấy đơn nghỉ.');
+  const row = d[i], ids = parseJsonArray_(row[13]), allowed = storeIdsForUser_(u);
+  if (u.role !== 'chu' && (!ids.length || !ids.every(x => allowed.indexOf(x) >= 0))) throw new Error('Đơn ảnh hưởng đến nhiều cửa hàng hoặc ngoài phạm vi được giao; chỉ chủ shop được duyệt.');
+  if (row[8] !== 'Chờ duyệt') throw new Error('Đơn này đã được xử lý.');
+  sh.getRange(i + 1, 9, 1, 4).setValues([[decision, u.ma, new Date(), row[11]]]);
+  if (note) sh.getRange(i + 1, 8).setValue(String(row[7] || '') + ' | Ghi chú duyệt: ' + String(note).slice(0, 300));
+  logAct_(u, 'Duyệt nghỉ phép', decision + ' đơn ' + row[1] + ' · ' + row[2] + ' đến ' + row[3]);
+  return true;
+}
+function attendanceFindIndex_(rows, date, storeId, shiftId, staffName) {
+  return rows.findIndex((r, n) => n > 0 && String(r[1]) === date && String(r[2]) === storeId && String(r[3]) === shiftId && String(r[4]).toLowerCase() === staffName.toLowerCase());
+}
+function clockXCAttendance(t, date, storeId, shiftId, staffName, action) {
+  const u = authP_(t, 'xc'); ensureXCSuite_();
+  date = String(date || ''); storeId = String(storeId || ''); shiftId = String(shiftId || ''); staffName = String(staffName || '').trim();
+  if (!dateIsValid_(date) || !staffName || ['in', 'out'].indexOf(action) < 0) throw new Error('Thông tin chấm công không hợp lệ.');
+  requireStoreScope_(u, storeId);
+  if (!staffMayWorkAt_(staffName, storeId)) throw new Error('Nhân viên chưa được phân quyền tại cửa hàng này.');
+  if (u.role === 'nhanvien') {
+    const p = findStaffProfile_(staffName);
+    if (!p || !(p.accountId === u.ma || p.ten.toLowerCase() === String(u.ten || '').toLowerCase())) throw new Error('Bạn chỉ được chấm công cho chính mình.');
+  }
+  const month = date.slice(0, 7), day = Number(date.slice(8, 10)), x = xc_(month) || defaultXc_();
+  const shift = (x.ca || []).find(c => c.id === shiftId && c.storeId === storeId);
+  if (!shift || !((((x.gan || {})[day] || {})[shiftId] || []).some(n => n.toLowerCase() === staffName.toLowerCase()))) throw new Error('Nhân viên chưa được phân công vào ca này.');
+  if (leaveBlocksWholeShift_(staffName, date, shift.s, shift.e)) throw new Error('Nhân viên có đơn nghỉ phép đã được duyệt cho toàn bộ ca này.');
+  const sh = db(S.CC), rows = sh.getDataRange().getValues(), i = attendanceFindIndex_(rows, date, storeId, shiftId, staffName), now = new Date();
+  if (action === 'in') {
+    if (i >= 0 && rows[i][7]) throw new Error('Nhân viên đã chấm công vào ca này.');
+    if (i >= 0) sh.getRange(i + 1, 8, 1, 8).setValues([[now, '', 'Đang làm', rows[i][10] || '', rows[i][11] || u.ma, u.ma, rows[i][13] || now, now]]);
+    else sh.appendRow(['at_' + Utilities.getUuid().replace(/-/g, '').slice(0, 14), date, storeId, shiftId, staffName, shift.s, shift.e, now, '', 'Đang làm', '', u.ma, u.ma, now, now]);
+  } else {
+    if (i < 0 || !rows[i][7]) throw new Error('Chưa có giờ vào ca.');
+    if (rows[i][8]) throw new Error('Ca này đã được chấm công ra.');
+    sh.getRange(i + 1, 9, 1, 7).setValues([[now, 'Hoàn tất', rows[i][10] || '', rows[i][11] || u.ma, u.ma, rows[i][13] || now, now]]);
+  }
+  logAct_(u, 'Chấm công', (action === 'in' ? 'Vào ca ' : 'Ra ca ') + staffName + ' · ' + date);
+  return true;
+}
+function updateXCAttendance(t, id, clockInIso, clockOutIso, note) {
+  const u = authP_(t, 'xc'); ensureXCSuite_();
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không được chỉnh sửa dữ liệu chấm công.');
+  const sh = db(S.CC), d = sh.getDataRange().getValues(), i = d.findIndex((r, n) => n > 0 && String(r[0]) === String(id));
+  if (i < 0) throw new Error('Không tìm thấy bản ghi chấm công.');
+  const row = d[i]; requireStoreScope_(u, String(row[2]));
+  const parse = x => x ? new Date(x) : '';
+  const a = parse(clockInIso), b = parse(clockOutIso);
+  if (a && isNaN(a.getTime())) throw new Error('Giờ vào không hợp lệ.');
+  if (b && isNaN(b.getTime())) throw new Error('Giờ ra không hợp lệ.');
+  if (a && b && b.getTime() <= a.getTime()) throw new Error('Giờ ra phải sau giờ vào.');
+  sh.getRange(i + 1, 8, 1, 8).setValues([[a, b, b ? 'Hoàn tất' : a ? 'Đang làm' : 'Thiếu chấm công', String(note || '').slice(0, 500), row[11] || u.ma, u.ma, row[13] || new Date(), new Date()]]);
+  logAct_(u, 'Điều chỉnh chấm công', 'Điều chỉnh ' + row[4] + ' · ' + row[1] + ' (' + String(note || 'không ghi chú').slice(0, 100) + ')');
+  return true;
+}
+function localDateTime_(isoDate, time) {
+  if (!dateIsValid_(isoDate) || parseTimeMinutes_(time) === null) return null;
+  const d = isoDate.split('-').map(Number), t = time.split(':').map(Number);
+  return new Date(d[0], d[1] - 1, d[2], t[0], t[1], 0, 0);
+}
+function addIsoDays_(isoDate, days) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || ''));
+  if (!m) return '';
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days));
+  return String(d.getUTCFullYear()).padStart(4,'0') + '-' + String(d.getUTCMonth()+1).padStart(2,'0') + '-' + String(d.getUTCDate()).padStart(2,'0');
+}
+function unpaidLeaveIntervals_(staffName, windowStart, windowEnd, leaveRows) {
+  const start = windowStart.getTime(), end = windowEnd.getTime();
+  if (end <= start) return [];
+  const firstDay = addIsoDays_(Utilities.formatDate(windowStart, TZ, 'yyyy-MM-dd'), -1);
+  const lastDay = Utilities.formatDate(windowEnd, TZ, 'yyyy-MM-dd');
+  const intervals = [];
+  (leaveRows || []).forEach(row => {
+    if (String(row[1]).toLowerCase() !== String(staffName).toLowerCase() || row[8] !== 'Đã duyệt') return;
+    const leaveStart = String(row[2] || ''), leaveEnd = String(row[3] || '');
+    if (!dateIsValid_(leaveStart) || !dateIsValid_(leaveEnd) || leaveEnd < firstDay || leaveStart > lastDay) return;
+    for (let day = firstDay; day <= lastDay; day = addIsoDays_(day, 1)) {
+      if (day < leaveStart || day > leaveEnd) continue;
+      const fullDay = !row[4] || !row[5];
+      const a = localDateTime_(day, fullDay ? '00:00' : String(row[4]));
+      const b0 = fullDay ? new Date(a.getTime() + 86400000) : localDateTime_(day, String(row[5]));
+      if (!a || !b0) continue;
+      let b = b0.getTime();
+      if (b <= a.getTime()) b += 86400000;
+      const clippedStart = Math.max(start, a.getTime()), clippedEnd = Math.min(end, b);
+      if (clippedEnd > clippedStart) intervals.push([clippedStart, clippedEnd]);
+    }
+  });
+  intervals.sort((a,b) => a[0] - b[0]);
+  const merged = [];
+  intervals.forEach(it => {
+    const last = merged[merged.length - 1];
+    if (last && it[0] <= last[1]) last[1] = Math.max(last[1], it[1]);
+    else merged.push(it.slice());
+  });
+  return merged;
+}
+function shiftDateWindow_(date, startTime, endTime) {
+  const start = localDateTime_(date, startTime), end0 = localDateTime_(date, endTime);
+  if (!start || !end0) return null;
+  let end = end0;
+  if (end.getTime() <= start.getTime()) end = new Date(end.getTime() + 86400000);
+  return { start: start, end: end };
+}
+function payableAttendanceHours_(staffName, workDate, clockIn, clockOut, leaveRows) {
+  if (!(clockIn instanceof Date) || !(clockOut instanceof Date) || clockOut.getTime() <= clockIn.getTime()) return 0;
+  const start = clockIn.getTime(), end = clockOut.getTime(), total = end - start;
+  const unpaid = unpaidLeaveIntervals_(staffName, clockIn, clockOut, leaveRows)
+    .reduce((sum, interval) => sum + interval[1] - interval[0], 0);
+  return Math.max(0, total - unpaid) / 3600000;
+}
+function getXCPayroll(t, month, storeId) {
+  const u = authP_(t, 'xc');
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền xem bảng lương tổng hợp.');
+  ensureXCSuite_();
+  if (!/^\d{4}-\d{2}$/.test(String(month || ''))) throw new Error('Tháng không hợp lệ.');
+  const allowed = storeIdsForUser_(u);
+  if (storeId) requireStoreScope_(u, storeId);
+  const schedule = xc_(month) || defaultXc_(), stores = listStoresInternal_();
+  const ca = (schedule.ca || []).filter(c => allowed.indexOf(c.storeId) >= 0 && (!storeId || c.storeId === storeId));
+  const profiles = staffProfilesInternal_().filter(p => p.active && (u.role === 'chu' || p.storeIds.some(id => allowed.indexOf(id) >= 0)));
+  const staffRows = db(S.NV).getDataRange().getValues().slice(1).filter(r => ym(r[0]) === month);
+  const attendanceRows = db(S.CC).getDataRange().getValues().slice(1).filter(r =>
+    String(r[1]).slice(0,7) === month && allowed.indexOf(String(r[2])) >= 0 && (!storeId || String(r[2]) === storeId)
+  );
+  const leaveRows = db(S.NP).getDataRange().getValues().slice(1);
+  const daysInMonth = new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 0).getDate();
+  const out = profiles.map(p => {
+    const monthly = staffRows.find(r => String(r[1]).toLowerCase() === p.ten.toLowerCase());
+    const rate = monthly ? Number(monthly[4]) || 0 : 0;
+    let scheduled = 0, shifts = 0, clocked = 0, payable = 0, complete = 0, missing = 0;
+    ca.forEach(c => {
+      for (let d = 1; d <= daysInMonth; d++) {
+        const names = (schedule.gan[d] || {})[c.id] || [];
+        if (names.some(n => n.toLowerCase() === p.ten.toLowerCase())) { scheduled += shiftMinutes_(c) / 60; shifts++; }
+      }
+    });
+    attendanceRows.filter(r => String(r[4]).toLowerCase() === p.ten.toLowerCase()).forEach(r => {
+      if (r[7] instanceof Date && r[8] instanceof Date && r[8].getTime() > r[7].getTime()) {
+        const gross = (r[8].getTime() - r[7].getTime()) / 3600000;
+        clocked += gross;
+        payable += payableAttendanceHours_(p.ten, String(r[1]), r[7], r[8], leaveRows);
+        complete++;
+      } else if (r[7] || r[8]) missing++;
+    });
+    const actualHours = Math.round(clocked * 100) / 100;
+    const paidHours = Math.round(payable * 100) / 100;
+    return {
+      staffId: p.id, ten: p.ten, mainStoreId: p.mainStoreId, rate: rate,
+      scheduledHours: Math.round(scheduled * 100) / 100, shifts: shifts,
+      actualHours: actualHours, paidHours: paidHours,
+      delta: Math.round((actualHours - scheduled) * 100) / 100,
+      complete: complete, missing: missing, salary: Math.round(paidHours * rate)
+    };
+  }).filter(p => !storeId || p.mainStoreId === storeId || profiles.some(x => x.id === p.staffId && x.storeIds.indexOf(storeId) >= 0));
+  return {
+    rows: out,
+    totals: {
+      staff: out.length,
+      scheduledHours: out.reduce((a,x) => a + x.scheduledHours, 0),
+      actualHours: out.reduce((a,x) => a + x.actualHours, 0),
+      paidHours: out.reduce((a,x) => a + x.paidHours, 0),
+      salary: out.reduce((a,x) => a + x.salary, 0),
+      missing: out.reduce((a,x) => a + x.missing, 0)
+    },
+    stores: stores.filter(st => allowed.indexOf(st.id) >= 0)
+  };
+}
+function previewXCTemplates(t, month, storeId, startDate, endDate) {
+  const u = authP_(t, 'xc');
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền áp dụng lịch mẫu.');
+  requireStoreScope_(u, storeId);
+  const p = buildXCTemplatePlan_(month, storeId, startDate, endDate, u);
+  return { add: p.add, keep: p.keep, conflicts: p.conflicts, shiftsAdded: p.shiftsAdded, items: p.items.slice(0, 100) };
+}
+function buildXCTemplatePlan_(month, storeId, startDate, endDate, u) {
+  ensureXCSuite_();
+  if (!/^\d{4}-\d{2}$/.test(month) || !dateIsValid_(startDate) || !dateIsValid_(endDate) || startDate > endDate || startDate.slice(0,7) !== month || endDate.slice(0,7) !== month) throw new Error('Khoảng áp dụng phải nằm trong tháng đang chọn.');
+  const templates = db(S.XCT).getDataRange().getValues().slice(1).filter(r => r[7] !== false && String(r[1]) === storeId);
+  const rawSchedule = JSON.parse(JSON.stringify(xc_(month) || defaultXc_()));
+  const schedule = JSON.parse(JSON.stringify(u ? filterXCScheduleForUser_(rawSchedule, u) : rawSchedule));
+  schedule.ca = schedule.ca || []; schedule.gan = schedule.gan || {};
+  let add = 0, keep = 0, conflicts = 0, shiftsAdded = 0; const items = [];
+  const startDay = Number(startDate.slice(8,10)), endDay = Number(endDate.slice(8,10));
+  for (let day = startDay; day <= endDay; day++) {
+    const date = getScheduleDate_(month, day), weekday = new Date(Number(month.slice(0,4)), Number(month.slice(5,7)) - 1, day).getDay();
+    templates.filter(r => Number(r[2]) === weekday).forEach(r => {
+      let shift = schedule.ca.find(c => c.storeId === storeId && c.s === String(r[4]) && c.e === String(r[5]));
+      if (!shift) {
+        shift = { id: 'tm_' + Utilities.getUuid().replace(/-/g, '').slice(0, 10), co: listStoresInternal_().find(s => s.id === storeId).ten, storeId: storeId, s: String(r[4]), e: String(r[5]) };
+        schedule.ca.push(shift); shiftsAdded++;
+      }
+      schedule.gan[day] = schedule.gan[day] || {};
+      const existing = schedule.gan[day][shift.id] || [];
+      if (existing.length) { keep++; items.push({ date: date, shift: shift.s + '-' + shift.e, status: 'Giữ ca hiện có' }); return; }
+      const names = parseJsonArray_(r[6]), valid = [];
+      names.forEach(name => {
+        if (!staffMayWorkAt_(name, storeId)) { conflicts++; items.push({ date: date, shift: shift.s + '-' + shift.e, staff: name, status: 'Chưa được cấp quyền tại cửa hàng' }); return; }
+        if (leaveOverlapsShift_(name, date, shift.s, shift.e) || scheduleConflict_(rawSchedule, month, day, name, shift, shift.id) || scheduleConflict_(schedule, month, day, name, shift, shift.id)) { conflicts++; items.push({ date: date, shift: shift.s + '-' + shift.e, staff: name, status: 'Trùng ca hoặc nghỉ phép' }); return; }
+        valid.push(name);
+      });
+      if (valid.length) { schedule.gan[day][shift.id] = valid; add += valid.length; items.push({ date: date, shift: shift.s + '-' + shift.e, staff: valid.join(', '), status: 'Sẽ bổ sung' }); }
+      else items.push({ date: date, shift: shift.s + '-' + shift.e, status: 'Không có nhân viên phù hợp' });
+    });
+  }
+  return { schedule: schedule, add: add, keep: keep, conflicts: conflicts, shiftsAdded: shiftsAdded, items: items };
+}
+function scheduleConflict_(schedule, month, day, name, newShift, excludeId) {
+  const y = Number(month.slice(0,4)), m = Number(month.slice(5,7)), max = new Date(y,m,0).getDate();
+  const ns = parseTimeMinutes_(newShift.s), ne0 = parseTimeMinutes_(newShift.e);
+  const nsAbs = (day - 1) * 1440 + ns, neAbs = (day - 1) * 1440 + (ne0 <= ns ? ne0 + 1440 : ne0);
+  for (let offset = -1; offset <= 1; offset++) {
+    const otherDay = day + offset;
+    if (otherDay < 1 || otherDay > max) continue;
+    const assignments = (schedule.gan || {})[otherDay] || {};
+    for (const id in assignments) {
+      if (id === excludeId) continue;
+      const c = (schedule.ca || []).find(x => x.id === id); if (!c) continue;
+      if (!(assignments[id] || []).some(n => String(n).toLowerCase() === String(name).toLowerCase())) continue;
+      const os = parseTimeMinutes_(c.s), oe0 = parseTimeMinutes_(c.e);
+      const osAbs = (otherDay - 1) * 1440 + os, oeAbs = (otherDay - 1) * 1440 + (oe0 <= os ? oe0 + 1440 : oe0);
+      if (nsAbs < oeAbs && osAbs < neAbs) return true;
+    }
+  }
+  return false;
+}
+function applyXCTemplates(t, month, storeId, startDate, endDate) {
+  const u = authP_(t, 'xc');
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền áp dụng lịch mẫu.');
+  requireStoreScope_(u, storeId);
+  const p = buildXCTemplatePlan_(month, storeId, startDate, endDate, u);
+  if (!p.add && !p.shiftsAdded) return { added: 0, kept: p.keep, conflicts: p.conflicts };
+  saveXC0_(t, month, p.schedule);
+  logAct_(u, 'Áp dụng lịch mẫu', 'Thêm ' + p.add + ' phân công · giữ ' + p.keep + ' ca · bỏ qua ' + p.conflicts + ' xung đột');
+  return { added: p.add, kept: p.keep, conflicts: p.conflicts };
+}
+function saveXCTemplate(t, data) {
+  const u = authP_(t, 'xc'); ensureXCSuite_();
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền tạo lịch mẫu.'); const storeId = String(data.storeId || ''); requireStoreScope_(u, storeId);
+  const day = Number(data.weekday), start = String(data.start || ''), end = String(data.end || '');
+  if (!(day >= 0 && day <= 6) || shiftMinutes_({ s: start, e: end }) <= 0) throw new Error('Chọn thứ và giờ ca hợp lệ.');
+  const names = Array.isArray(data.staff) ? data.staff.map(String).filter((x, i, a) => a.indexOf(x) === i) : [];
+  names.forEach(n => { if (!staffMayWorkAt_(n, storeId)) throw new Error(n + ' chưa được cấp quyền tại cửa hàng này.'); });
+  const sh = db(S.XCT), d = sh.getDataRange().getValues(), id = String(data.id || 'tp_' + Utilities.getUuid().replace(/-/g, '').slice(0, 12));
+  const i = d.findIndex((r, n) => n > 0 && String(r[0]) === id);
+  const store = listStoresInternal_().find(s => s.id === storeId);
+  const row = [id, storeId, day, String(data.ten || store.ten + ' · Ca mẫu').slice(0, 80), start, end, JSON.stringify(names), true, u.ma, new Date()];
+  if (i < 0) sh.appendRow(row); else sh.getRange(i + 1, 1, 1, row.length).setValues([row]);
+  logAct_(u, 'Lịch mẫu', 'Lưu mẫu ' + row[3]);
+  return true;
+}
+function deleteXCTemplate(t, id) {
+  const u = authP_(t, 'xc'); ensureXCSuite_();
+  if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền xóa lịch mẫu.');
+  const sh = db(S.XCT), d = sh.getDataRange().getValues(), i = d.findIndex((r, n) => n > 0 && String(r[0]) === String(id));
+  if (i < 0) throw new Error('Không tìm thấy lịch mẫu.');
+  requireStoreScope_(u, String(d[i][1])); sh.getRange(i + 1, 8).setValue(false);
+  logAct_(u, 'Lịch mẫu', 'Ngừng sử dụng mẫu ' + d[i][3]); return true;
+}
+function updateLegacyXCScope_(u) {
+  return storeIdsForUser_(u);
 }
 
 /* ---------- Báo cáo & công khai ---------- */
@@ -592,7 +1323,8 @@ function publicPage_(p) {
 /* ---------- Chủ cửa hàng: quản lý tài khoản ---------- */
 function listManagers(t) {
   auth_(t, true);
-  return { rate: getRate_(), list: vals(S.QL).map(x => ({ ma: x[0], ten: x[1], role: x[3], active: x[4] === true, perm: permOf_(x[3], x[5]) })) };
+  ensureXCSuite_();
+  return { rate: getRate_(), stores: listStoresInternal_(), list: vals(S.QL).map(x => ({ ma: x[0], ten: x[1], role: x[3], active: x[4] === true, perm: permOf_(x[3], x[5]), storeIds: parseJsonArray_(x[6]) })) };
 }
 function saveManager(t, s) {
   const u = auth_(t, true);
@@ -603,7 +1335,9 @@ function saveManager(t, s) {
   const sh = db(S.QL), d = sh.getDataRange().getValues(), i = d.findIndex((x, n) => n > 0 && String(x[0]).toLowerCase() === ma);
   const role = ['chu', 'nhanvien'].indexOf(s.role) >= 0 ? s.role : 'quanly';
   if (sh.getLastColumn() < 6) sh.getRange(1, 6).setValue('Quyen');
+  if (sh.getLastColumn() < 7) sh.getRange(1, 7).setValue('CuaHangIds');
   const perm = Array.isArray(s.perm) ? s.perm.filter(x => ALL_TABS.indexOf(x) >= 0) : null;
+  const storeIds = Array.isArray(s.storeIds) ? s.storeIds.filter(x => listStoresInternal_().some(st => st.id === x)) : null;
   if (i < 0) {
     if (!pin) throw new Error('Tài khoản mới cần có mã PIN.');
     sh.appendRow([ma, ten, hash_(ma, pin), role, s.active !== false, JSON.stringify(perm || permOf_(role, ''))]);
@@ -612,7 +1346,10 @@ function saveManager(t, s) {
     if (pin) sh.getRange(i + 1, 3).setValue(hash_(ma, pin));
     sh.getRange(i + 1, 4, 1, 2).setValues([[role, s.active !== false]]);
     if (perm) sh.getRange(i + 1, 6).setValue(JSON.stringify(perm));
+    if (role !== 'quanly') sh.getRange(i + 1, 7).setValue('[]');
+    else if (storeIds) sh.getRange(i + 1, 7).setValue(JSON.stringify(storeIds));
   }
+  if (i < 0 && role === 'quanly' && storeIds) sh.getRange(sh.getLastRow(), 7).setValue(JSON.stringify(storeIds));
   const raw = perm ? JSON.stringify(perm) : (i >= 0 ? d[i][5] : '');
   CacheService.getScriptCache().put('perm_' + ma, JSON.stringify(permOf_(role, raw)), 21600);
   logAct_(u, 'Tài khoản', 'Lưu tài khoản ' + ma + ' (' + (role === 'chu' ? 'chủ' : role === 'nhanvien' ? 'nhân viên' : 'quản lý') + (Array.isArray(s.perm) ? ', cập nhật phân quyền' : '') + (s.active === false ? ', khóa' : '') + (pin ? ', đổi PIN' : '') + ')');

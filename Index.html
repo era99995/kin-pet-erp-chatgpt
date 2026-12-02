@@ -1618,6 +1618,94 @@
       .rev-custom-actions button { width: 100%; }
     }
 
+
+    /* ===== CRM: unified sticky toolbar, sort/filter popovers and customer list ===== */
+    #t-crm { min-height:0; }
+    .crm-toolbar {
+      position:sticky; top:0; z-index:36; display:flex; flex-direction:column;
+      gap:9px; margin:-2px 0 12px; padding:2px 0 12px;
+      background:var(--bg-card); border-bottom:1px solid var(--border);
+    }
+    .crm-toolbar-row { display:flex; align-items:center; gap:8px; min-width:0; }
+    .crm-search-row { width:100%; }
+    .crm-search-input { flex:1 1 auto; width:auto; min-width:0; height:42px; }
+    .crm-icon-btn { width:44px; min-width:44px; height:42px; min-height:42px; padding:0; font-size:20px; line-height:1; }
+    .crm-scope-row { justify-content:space-between; }
+    .crm-scope-switch {
+      display:inline-flex; align-items:center; gap:3px; min-width:0;
+      padding:3px; border:1px solid var(--border); border-radius:10px; background:#f8fafc;
+    }
+    .crm-scope-btn {
+      min-width:0; min-height:36px; padding:7px 13px; color:#475569;
+      background:transparent; border:0; border-radius:7px; font-size:13px; white-space:nowrap;
+    }
+    .crm-scope-btn:hover { background:#eef2ff; color:var(--primary); }
+    .crm-scope-btn.active { background:var(--primary); color:#fff; box-shadow:var(--shadow-sm); }
+    .crm-menu-wrap { position:relative; flex:0 0 auto; }
+    .crm-popover {
+      display:none; position:absolute; top:calc(100% + 7px); right:0; z-index:55;
+      min-width:210px; padding:5px; border:1px solid var(--border);
+      border-radius:10px; background:#fff; box-shadow:0 10px 28px rgba(15,23,42,.14);
+    }
+    .crm-popover.open { display:block; }
+    .crm-popover button {
+      display:flex; width:100%; min-height:40px; justify-content:flex-start;
+      padding:8px 10px; border:0; border-radius:7px; background:transparent;
+      color:var(--text-main); font-size:13px; text-align:left;
+    }
+    .crm-popover button:hover,.crm-popover button.active { background:var(--primary-light); color:var(--primary); }
+    .crm-popover button.active { font-weight:600; }
+    #crm-out { min-width:0; }
+    .crm-click-row { cursor:pointer; }
+    .crm-click-row:hover td { background:#f8fafc; }
+    .crm-mobile-list { display:none; }
+    .crm-customer-card {
+      display:block; width:100%; min-width:0; padding:13px; border:1px solid var(--border);
+      border-radius:12px; background:#fff; color:var(--text-main); text-align:left;
+      box-shadow:var(--shadow-sm); white-space:normal;
+    }
+    .crm-customer-card:hover { border-color:#c7d2fe; background:#fff; }
+    .crm-customer-top { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+    .crm-customer-name { min-width:0; font-weight:700; overflow-wrap:anywhere; }
+    .crm-customer-spend { flex:0 0 auto; font-weight:700; color:var(--primary); white-space:nowrap; }
+    .crm-customer-phone { margin-top:4px; color:var(--text-muted); font-size:12px; }
+    .crm-customer-metrics {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+      margin-top:10px; padding-top:9px; border-top:1px solid #f1f5f9; color:#475569; font-size:12px;
+    }
+    .crm-customer-bottom {
+      display:flex; justify-content:space-between; align-items:center; gap:10px;
+      flex-wrap:wrap; margin-top:9px; font-size:12px;
+    }
+    .crm-customer-debt { color:#dc2626; font-weight:600; }
+    .crm-customer-debt.clear { color:#059669; font-weight:500; }
+    .crm-empty { padding:24px 12px; text-align:center; color:var(--text-muted); }
+    .crm-detail-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; margin-bottom:14px; }
+    .crm-detail-stat { min-width:0; padding:11px; border:1px solid var(--border); border-radius:10px; background:#f8fafc; }
+    .crm-detail-stat small { display:block; color:var(--text-muted); font-size:11px; }
+    .crm-detail-stat b { display:block; margin-top:4px; font-size:15px; overflow-wrap:anywhere; }
+    .crm-history-list { display:flex; flex-direction:column; gap:8px; }
+    .crm-history-item { padding:11px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; }
+    .crm-history-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .crm-history-meta { color:var(--text-muted); font-size:12px; }
+    .crm-history-description { margin-top:6px; font-weight:600; overflow-wrap:anywhere; }
+    .crm-history-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:7px; color:var(--text-muted); font-size:12px; }
+    .crm-history-debt { color:#dc2626; font-weight:600; }
+    @media (max-width:767px) {
+      #t-crm { padding:12px !important; overflow:visible !important; }
+      .crm-toolbar { top:0; gap:8px; margin:0 0 10px; padding:0 0 10px; }
+      .crm-search-input { height:44px; font-size:16px !important; }
+      .crm-icon-btn { width:44px; min-width:44px; height:44px; min-height:44px; }
+      .crm-scope-switch { flex:1 1 auto; }
+      .crm-scope-btn { flex:1 1 50%; padding:7px 8px; font-size:12px; }
+      .crm-filter-wrap { margin-left:auto; }
+      .crm-popover { min-width:200px; }
+      .crm-mobile-list { display:flex; flex-direction:column; gap:9px; width:100%; }
+      #t-crm .desktop-data-table { display:none !important; }
+      .crm-detail-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .crm-history-foot { align-items:flex-start; flex-direction:column; }
+    }
+
   </style>
 </head>
 <body>
@@ -1834,14 +1922,34 @@
 
       <!-- 2. CRM (KHÁCH HÀNG) -->
       <section id="t-crm" class="card hide">
-        <div class="card-head">
-          <div>
-            <h3 class="card-title">Khách hàng phát sinh giao dịch trong tháng</h3>
-            <p class="hint" style="margin:4px 0 0">Lưu ý: Dữ liệu CRM hiện được tổng hợp tự động từ lịch sử đơn dịch vụ và đơn bán hàng có ghi tên/SĐT khách trong tháng.</p>
+        <div class="crm-toolbar">
+          <div class="crm-toolbar-row crm-search-row">
+            <input id="crm-q" class="crm-search-input" placeholder="Tìm tên khách hoặc SĐT..." oninput="mobileResetList('crm');renderCRM()">
+            <div class="crm-menu-wrap">
+              <button type="button" id="crm-sort-toggle" class="sec crm-icon-btn" title="Sắp xếp" aria-label="Sắp xếp" aria-expanded="false" onclick="toggleCRMMenu('sort',event)">⇵</button>
+              <div id="crm-sort-menu" class="crm-popover" role="menu">
+                <button type="button" data-value="spend" onclick="setCRMSort('spend')">Chi tiêu cao nhất</button>
+                <button type="button" data-value="recent" onclick="setCRMSort('recent')">Giao dịch gần nhất</button>
+                <button type="button" data-value="name" onclick="setCRMSort('name')">Tên A–Z</button>
+              </div>
+            </div>
           </div>
-          <input id="crm-q" placeholder="Tìm tên khách hoặc SĐT..." oninput="mobileResetList('crm');renderCRM()" style="width:240px">
+          <div class="crm-toolbar-row crm-scope-row">
+            <div class="crm-scope-switch" role="group" aria-label="Phạm vi khách hàng">
+              <button type="button" id="crm-scope-month" class="crm-scope-btn active" onclick="setCRMScope('month')">Tháng đang chọn</button>
+              <button type="button" id="crm-scope-all" class="crm-scope-btn" onclick="setCRMScope('all')">Tất cả khách hàng</button>
+            </div>
+            <div class="crm-menu-wrap crm-filter-wrap">
+              <button type="button" id="crm-filter-toggle" class="sec crm-icon-btn" title="Lọc khách hàng" aria-label="Lọc khách hàng" aria-expanded="false" onclick="toggleCRMMenu('filter',event)">🔍</button>
+              <div id="crm-filter-menu" class="crm-popover crm-filter-popover" role="menu">
+                <button type="button" data-value="all" onclick="setCRMFilter('all')">Tất cả khách hàng</button>
+                <button type="button" data-value="repeat" onclick="setCRMFilter('repeat')">Khách quay lại</button>
+                <button type="button" data-value="debt" onclick="setCRMFilter('debt')">Còn công nợ</button>
+              </div>
+            </div>
+          </div>
         </div>
-        <div id="crm-out" style="overflow-x:auto"></div>
+        <div id="crm-out"></div>
       </section>
 
       <!-- 3. SALES: DOANH SỐ DỊCH VỤ -->
@@ -2118,6 +2226,7 @@
 
 <script>
 let T = null, U = null, M = { staff: [], rows: [], gio: {} }, R = [], W = {}, DB_DATA = null, REV_CHART = null;
+let CRM_DATA = null, CRM_VISIBLE_LIST = [], CRM_SCOPE = 'month', CRM_SORT = 'spend', CRM_FILTER = 'all';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
@@ -2645,37 +2754,157 @@ async function renderRevenueTrend() {
   });
 }
 
+let CRM_MENU_OPEN = '';
 async function loadCRM() {
-  $('crm-out').innerHTML = '<p class="hint">Đang tổng hợp danh sách khách hàng...</p>';
+  const output = $('crm-out');
+  output.innerHTML = '<div class="crm-empty">Đang tải danh sách khách hàng...</div>';
   try {
-    await fetchDashData();
+    CRM_DATA = await run('getCRMData', thang());
+    mobileResetList('crm');
     renderCRM();
   } catch (e) {
-    $('crm-out').innerHTML = `<p class="err">${esc(e.message)}</p>`;
+    output.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
   }
 }
-
+function crmFormatDate(value) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  return m ? m[3] + '/' + m[2] + '/' + m[1] : '—';
+}
+function closeCRMMenu() {
+  ['sort','filter'].forEach(which => {
+    const menu = $('crm-' + which + '-menu');
+    const button = $('crm-' + which + '-toggle');
+    if (menu) menu.classList.remove('open');
+    if (button) button.setAttribute('aria-expanded', 'false');
+  });
+  CRM_MENU_OPEN = '';
+}
+function toggleCRMMenu(which, ev) {
+  if (ev) ev.stopPropagation();
+  const menu = $('crm-' + which + '-menu');
+  const button = $('crm-' + which + '-toggle');
+  if (!menu) return;
+  const shouldOpen = !menu.classList.contains('open');
+  closeCRMMenu();
+  if (shouldOpen) {
+    menu.classList.add('open');
+    if (button) button.setAttribute('aria-expanded', 'true');
+    CRM_MENU_OPEN = which;
+  }
+}
+function setCRMScope(scope) {
+  CRM_SCOPE = scope === 'all' ? 'all' : 'month';
+  mobileResetList('crm');
+  closeCRMMenu();
+  renderCRM();
+}
+function setCRMSort(sort) {
+  CRM_SORT = ['spend','recent','name'].includes(sort) ? sort : 'spend';
+  closeCRMMenu();
+  renderCRM();
+}
+function setCRMFilter(filter) {
+  CRM_FILTER = ['all','repeat','debt'].includes(filter) ? filter : 'all';
+  closeCRMMenu();
+  renderCRM();
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('.crm-menu-wrap')) closeCRMMenu();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && CRM_MENU_OPEN) closeCRMMenu();
+});
 function renderCRM() {
-  if (!DB_DATA) return;
+  if (!CRM_DATA) return;
+  const base = CRM_SCOPE === 'all' ? CRM_DATA.allList : CRM_DATA.monthList;
   const q = nrm($('crm-q').value || '');
-  const list = DB_DATA.crm.list.filter(c => !q || nrm(c.ten).indexOf(q) >= 0 || c.sdt.indexOf(q) >= 0);
+  const qDigits = q.replace(/\D/g, '');
+  let list = base.filter(c => {
+    if (q && nrm(c.ten).indexOf(q) < 0 && !(qDigits && String(c.sdt || '').indexOf(qDigits) >= 0)) return false;
+    if (CRM_FILTER === 'repeat' && (c.dvCount + c.banCount) < 2) return false;
+    if (CRM_FILTER === 'debt' && !(c.debt > 0)) return false;
+    return true;
+  });
+  list = list.slice();
+  if (CRM_SORT === 'recent') list.sort((a,b) => String(b.lastDate || '').localeCompare(String(a.lastDate || '')) || b.totalSpent - a.totalSpent);
+  else if (CRM_SORT === 'name') list.sort((a,b) => String(a.ten || '').localeCompare(String(b.ten || ''),'vi'));
+  else list.sort((a,b) => b.totalSpent - a.totalSpent || String(b.lastDate || '').localeCompare(String(a.lastDate || '')));
+  CRM_VISIBLE_LIST = list;
+
+  $('crm-scope-month').classList.toggle('active', CRM_SCOPE === 'month');
+  $('crm-scope-all').classList.toggle('active', CRM_SCOPE === 'all');
+  document.querySelectorAll('#crm-sort-menu [data-value]').forEach(b => b.classList.toggle('active', b.dataset.value === CRM_SORT));
+  document.querySelectorAll('#crm-filter-menu [data-value]').forEach(b => b.classList.toggle('active', b.dataset.value === CRM_FILTER));
+
   if (!list.length) {
-    $('crm-out').innerHTML = '<p class="hint">Không tìm thấy khách hàng có thông tin tên/SĐT phù hợp trong tháng này.</p>';
+    $('crm-out').innerHTML = '<div class="crm-empty">Không tìm thấy khách hàng phù hợp.</div>';
     return;
   }
-  const desktop = `<div class="desktop-data-table"><table class="t">
-    <tr><th>STT</th><th>Tên khách hàng</th><th>Số điện thoại</th><th class="r">Đơn dịch vụ</th><th class="r">Đơn bán hàng</th><th class="r">Tổng chi tiêu</th><th class="r">Còn nợ</th><th class="r">Ngày GD gần nhất</th></tr>` +
-    list.map((c, i) => `<tr><td>${i + 1}</td><td><b>${esc(c.ten)}</b></td><td>${c.sdt ? esc(fmtPhone(c.sdt)) : '<span style="color:var(--text-muted)">—</span>'}</td><td class="r">${c.dvCount}</td><td class="r">${c.banCount}</td><td class="r"><b>${money(c.totalSpent)}</b></td><td class="r">${c.debt > 0 ? `<span class="badge b-red">${money(c.debt)}</span>` : '<span class="badge b-green">0 đ</span>'}</td><td class="r">${c.lastDay ? (String(c.lastDay).padStart(2, '0') + '/' + thang().slice(5)) : '—'}</td></tr>`).join('') + `</table></div>`;
-  const visible=list.slice(0,mobileListLimit('crm',list.length));
-  const mobile = `<div class="mobile-data-cards">` + visible.map(c => {
-    const idx = DB_DATA.crm.list.indexOf(c);
-    return `<button type="button" class="mobile-record-card" onclick="openMobileRecord('crm',${idx})">
-      <div class="mobile-card-heading"><b>${esc(c.ten)}</b><strong>${money(c.totalSpent)}</strong></div>
-      <div class="mobile-card-sub">${c.sdt ? esc(fmtPhone(c.sdt)) : 'Chưa có số điện thoại'}</div>
-      <div class="mobile-card-stats"><span>${c.dvCount} dịch vụ</span><span>${c.banCount} đơn bán</span><span class="${c.debt > 0 ? 'mobile-debt' : ''}">${c.debt > 0 ? 'Nợ ' + money(c.debt) : 'Không nợ'}</span></div>
-    </button>`;
-  }).join('') + mobileMoreButton('crm',list.length) + `</div>`;
-  $('crm-out').innerHTML = desktop + mobile;
+  const table = '<div class="desktop-data-table"><table class="t"><tr><th>STT</th><th>Tên khách hàng</th><th>Số điện thoại</th><th class="r">Dịch vụ</th><th class="r">Bán hàng</th><th class="r">Tổng chi tiêu</th><th class="r">Còn nợ</th><th class="r">Giao dịch gần nhất</th></tr>' +
+    list.map((c,i) => '<tr class="crm-click-row" tabindex="0" onclick="openCRMCustomer(' + i + ')" onkeydown="if(event.key===\'Enter\')openCRMCustomer(' + i + ')"><td>' + (i+1) + '</td><td><b>' + esc(c.ten) + '</b></td><td>' + (c.sdt ? esc(fmtPhone(c.sdt)) : '—') + '</td><td class="r">' + c.dvCount + '</td><td class="r">' + c.banCount + '</td><td class="r"><b>' + money(c.totalSpent) + '</b></td><td class="r">' + (c.debt > 0 ? '<span class="badge b-red">' + money(c.debt) + '</span>' : '<span class="badge b-green">0 đ</span>') + '</td><td class="r">' + crmFormatDate(c.lastDate) + '</td></tr>').join('') + '</table></div>';
+
+  const visible = list.slice(0, mobileListLimit('crm', list.length));
+  const cards = '<div class="crm-mobile-list">' + visible.map((c,i) => {
+    return '<button type="button" class="crm-customer-card" onclick="openCRMCustomer(' + i + ')">' +
+      '<div class="crm-customer-top"><span class="crm-customer-name">' + esc(c.ten) + '</span><strong class="crm-customer-spend">' + money(c.totalSpent) + '</strong></div>' +
+      '<div class="crm-customer-phone">' + (c.sdt ? esc(fmtPhone(c.sdt)) : 'Chưa có số điện thoại') + '</div>' +
+      '<div class="crm-customer-metrics"><span>Dịch vụ: <b>' + c.dvCount + ' lượt</b></span><span>Bán hàng: <b>' + c.banCount + ' đơn</b></span></div>' +
+      '<div class="crm-customer-bottom"><span class="crm-customer-debt ' + (c.debt > 0 ? '' : 'clear') + '">' + (c.debt > 0 ? 'Còn nợ: ' + money(c.debt) : 'Không còn nợ') + '</span><span class="crm-history-meta">' + crmFormatDate(c.lastDate) + '</span></div>' +
+      '</button>';
+  }).join('') + mobileMoreButton('crm', list.length) + '</div>';
+  $('crm-out').innerHTML = table + cards;
+}
+function crmCustomerDetailHtml(customer, transactions) {
+  const stats = '<div class="crm-detail-summary">' +
+    '<div class="crm-detail-stat"><small>Tổng chi tiêu</small><b>' + money(customer.totalSpent) + '</b></div>' +
+    '<div class="crm-detail-stat"><small>Giao dịch dịch vụ</small><b>' + customer.dvCount + '</b></div>' +
+    '<div class="crm-detail-stat"><small>Đơn bán hàng</small><b>' + customer.banCount + '</b></div>' +
+    '<div class="crm-detail-stat"><small>Chi tiêu dịch vụ</small><b>' + money(customer.serviceSpent) + '</b></div>' +
+    '<div class="crm-detail-stat"><small>Chi tiêu bán hàng</small><b>' + money(customer.salesSpent) + '</b></div>' +
+    '<div class="crm-detail-stat"><small>Công nợ hiện tại</small><b style="color:' + (customer.debt > 0 ? '#dc2626' : '#059669') + '">' + money(customer.debt) + '</b></div>' +
+    '</div>';
+  const history = transactions.length ? transactions.map(x => {
+    const badge = x.type === 'dv' ? 'b-indigo' : 'b-green';
+    const detail = x.type === 'dv'
+      ? (x.staff ? 'Nhân viên: ' + esc(x.staff) : '')
+      : (x.items || []).map(it => esc(it.sp) + ' × ' + it.sl).join(' · ');
+    return '<div class="crm-history-item"><div class="crm-history-head"><span class="badge ' + badge + '">' + (x.type === 'dv' ? 'Dịch vụ' : 'Bán hàng') + '</span><span class="crm-history-meta">' + crmFormatDate(x.date) + '</span></div>' +
+      '<div class="crm-history-description">' + esc(x.description) + '</div>' +
+      (detail ? '<div class="crm-history-meta" style="margin-top:4px">' + detail + '</div>' : '') +
+      '<div class="crm-history-foot"><span>Tổng: <b>' + money(x.amount) + '</b> · Đã thu: ' + money(x.paid) + '</span>' +
+      (x.debt > 0 ? '<span class="crm-history-debt">Còn nợ: ' + money(x.debt) + '</span>' : '<span>Đã thanh toán</span>') + '</div>' +
+      (x.note ? '<div class="crm-history-meta" style="margin-top:5px">Ghi chú: ' + esc(x.note) + '</div>' : '') + '</div>';
+  }).join('') : '<div class="crm-empty">Chưa có lịch sử giao dịch.</div>';
+  return '<section class="mobile-detail-section"><h3>' + esc(customer.ten) + '</h3><div class="mobile-detail-row"><span>Số điện thoại</span><b>' + (customer.sdt ? esc(fmtPhone(customer.sdt)) : '—') + '</b></div><div class="mobile-detail-row"><span>Giao dịch gần nhất</span><b>' + crmFormatDate(customer.lastDate) + '</b></div></section>' +
+    stats + '<section class="mobile-detail-section"><h3>Lịch sử giao dịch (' + transactions.length + ')</h3><div class="crm-history-list">' + history + '</div></section>';
+}
+async function openCRMCustomer(index) {
+  const customer = CRM_VISIBLE_LIST[index];
+  if (!customer) return;
+  const mobile = isMobileView();
+  if (mobile) {
+    $('mobile-record-title').textContent = customer.ten;
+    $('mobile-record-body').innerHTML = '<p class="hint">Đang tải lịch sử giao dịch...</p>';
+    $('mobile-record-actions').innerHTML = '<button type="button" class="sec" onclick="closeMobileRecord()">Đóng</button>';
+    $('mobile-record-screen').classList.add('open');
+    $('mobile-record-screen').setAttribute('aria-hidden', 'false');
+    document.body.classList.add('mobile-screen-open');
+    MOBILE_DETAIL = { type:'crm', key:customer.key };
+  } else {
+    $('lg-title').textContent = 'Chi tiết khách hàng';
+    $('lg-body').innerHTML = '<p class="hint">Đang tải lịch sử giao dịch...</p>';
+    $('lg-modal').style.display = 'flex';
+  }
+  try {
+    const detail = await run('getCRMCustomerHistory', customer.key);
+    const html = crmCustomerDetailHtml(detail.customer, detail.transactions || []);
+    if (mobile && MOBILE_DETAIL && MOBILE_DETAIL.key === customer.key) $('mobile-record-body').innerHTML = html;
+    else if (!mobile && $('lg-modal').style.display === 'flex') $('lg-body').innerHTML = html;
+  } catch (e) {
+    const error = '<p class="err">' + esc(e.message) + '</p>';
+    if (mobile) $('mobile-record-body').innerHTML = error;
+    else $('lg-body').innerHTML = error;
+  }
 }
 
 

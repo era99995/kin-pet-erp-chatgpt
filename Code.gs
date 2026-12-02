@@ -993,7 +993,7 @@ function getXCPayroll(t, month, storeId) {
   if (storeId) requireStoreScope_(u, storeId);
   const schedule = xc_(month) || defaultXc_(), stores = listStoresInternal_();
   const ca = (schedule.ca || []).filter(c => allowed.indexOf(c.storeId) >= 0 && (!storeId || c.storeId === storeId));
-  const profiles = staffProfilesInternal_().filter(p => p.active && (u.role === 'chu' || (u.role === 'nhanvien' ? (p.accountId === u.ma || p.ten.toLowerCase() === String(u.ten || '').toLowerCase()) : p.storeIds.some(id => allowed.indexOf(id) >= 0)));
+  const profiles = staffProfilesInternal_().filter(p => p.active && (u.role === 'chu' || (u.role === 'nhanvien' ? (p.accountId === u.ma || p.ten.toLowerCase() === String(u.ten || '').toLowerCase()) : p.storeIds.some(id => allowed.indexOf(id) >= 0))));
   const staffRows = db(S.NV).getDataRange().getValues().slice(1).filter(r => ym(r[0]) === month);
   const attendanceRows = db(S.CC).getDataRange().getValues().slice(1).filter(r => String(r[1]).slice(0, 7) === month && allowed.indexOf(String(r[2])) >= 0 && (!storeId || String(r[2]) === storeId));
   const out = profiles.map(p => {

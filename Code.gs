@@ -527,19 +527,25 @@ function renameStaff(t, thang, oldN, newN) {
     if (i < 0) throw new Error('Không tìm thấy nhân viên.');
     if (d.some((r, n) => n > 0 && ym(r[0]) === thang && r[1] !== oldN && String(r[1]).toLowerCase() === newN.toLowerCase())) throw new Error('Tháng này đã có nhân viên tên "' + newN + '".');
     nv.getRange(i + 1, 2).setValue(newN);
-    const gd = db(S.GD), g = gd.getDataRange().getValues();
-    if (g.length > 1) {
-      const hi = [], l = [];
-      for (let k = 1; k < g.length; k++) {
-        let a = g[k][7], b = g[k][8], c = g[k][11];
-        if (ym(g[k][3]) === thang) {
-          if (a === oldN) a = newN;
-          b = String(b).split(',').map(x => x === oldN ? newN : x).join(',');
-          try { const o = JSON.parse(c || '{}'); if (oldN in o) { o[newN] = o[oldN]; delete o[oldN]; c = JSON.stringify(o); } } catch (e) {}
-        }
-        hi.push([a, b]); l.push([c]);
-      }
-      gd.getRange(2, 8, g.length - 1, 2).setValues(hi); gd.getRange(2, 12, g.length - 1, 1).setValues(l);
+    const gd = db(S.GD), gdLastRow = gd.getLastRow();
+    if (gdLastRow > 1) {
+      // D:L contains only the month and the three staff-reference columns needed here.
+      const data = gd.getRange(2, 4, gdLastRow - 1, 9).getValues(), hi = [], chia = [];
+      data.forEach((row, i) => {
+        if (ym(row[0]) !== thang) return;
+        let tia = row[4], staff = String(row[5] || ''), split = row[8];
+        if (tia === oldN) tia = newN;
+        staff = staff.split(',').map(x => x === oldN ? newN : x).join(',');
+        try {
+          const obj = JSON.parse(split || '{}');
+          if (oldN in obj) { obj[newN] = obj[oldN]; delete obj[oldN]; split = JSON.stringify(obj); }
+        } catch (e) {}
+        const sheetRow = i + 2;
+        hi.push({ row: sheetRow, values: [tia, staff] });
+        chia.push({ row: sheetRow, values: [split] });
+      });
+      writeRowRuns_(gd, hi, 8);
+      writeRowRuns_(gd, chia, 12);
     }
     const xs = xcSh_(), xd = xs.getDataRange().getValues(), xi = xd.findIndex((r, n) => n > 0 && ym(r[0]) === thang);
     if (xi >= 0) {

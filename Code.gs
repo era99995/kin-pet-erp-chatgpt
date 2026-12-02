@@ -1257,20 +1257,25 @@ function ban_(thang, sourceRows, itemCache) {
 function hhImport(t, rows, cong) {
   const u = authP_(t, 'hh|io'), lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    const sh = hhSh_(), d = sh.getDataRange().getValues(), bySku = {}, byName = {}, news = []; let them = 0, sua = 0;
+    const sh = hhSh_(), lastRow = sh.getLastRow();
+    // Import needs existing product fields A:G; product image H is left untouched.
+    const d = lastRow ? sh.getRange(1, 1, lastRow, 7).getValues() : [];
+    const bySku = {}, byName = {}, news = [], touched = new Set(); let them = 0, sua = 0;
     d.forEach((r, n) => { if (n > 0) { if (r[6]) bySku[String(r[6]).trim().toLowerCase()] = n; byName[String(r[1]).trim().toLowerCase()] = n; } });
     rows.forEach(e => {
       const ten = String(e.ten || '').trim(); if (!ten) return;
       const sk = String(e.sku || '').trim().toLowerCase(), n = (sk && bySku[sk]) || byName[ten.toLowerCase()];
       if (n) {
-        const r = d[n]; while (r.length < 8) r.push('');
+        const r = d[n];
         r[1] = ten; if (e.loai) r[2] = e.loai;
         if (nn_(e.nhap) !== '') r[3] = nn_(e.nhap); if (nn_(e.ban) !== '') r[4] = nn_(e.ban);
         if (nn_(e.sl) !== '') r[5] = cong ? (+r[5] || 0) + nn_(e.sl) : nn_(e.sl);
-        if (e.sku) r[6] = e.sku; sua++;
+        if (e.sku) r[6] = e.sku;
+        touched.add(n); sua++;
       } else { news.push([Utilities.getUuid(), ten, e.loai || '', nn_(e.nhap), nn_(e.ban), nn_(e.sl), e.sku || '', '']); them++; }
     });
-    if (d.length > 1) sh.getRange(2, 1, d.length - 1, 8).setValues(d.slice(1).map(r => { while (r.length < 8) r.push(''); return r.slice(0, 8); }));
+    const updates = [...touched].map(n => ({ row: n + 1, values: d[n].slice(1, 7) }));
+    writeRowRuns_(sh, updates, 2);
     if (news.length) sh.getRange(sh.getLastRow() + 1, 1, news.length, 8).setValues(news);
     const dm = dmSh_(), have = {}, nw = [];
     dm.getDataRange().getValues().slice(1).forEach(r => have[String(r[0]).toLowerCase()] = 1);

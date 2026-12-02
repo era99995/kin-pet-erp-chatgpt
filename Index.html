@@ -602,6 +602,45 @@
     .catb.on { background: var(--primary); color: #fff; font-weight: 600; }
     .catb.on small { color: #e0e7ff; }
     .catb small { color: var(--text-muted); margin-left: auto; }
+
+    /* Hybrid inventory overview and independent stock filters */
+    .hh-overview-grid {
+      display:grid;
+      grid-template-columns:repeat(4,minmax(0,1fr));
+      gap:10px;
+      padding:14px 16px 0;
+    }
+    .hh-overview-card {
+      min-width:0;
+      padding:12px 14px;
+      border:1px solid var(--border);
+      border-radius:11px;
+      background:#fff;
+      box-shadow:var(--shadow-sm);
+    }
+    .hh-overview-top { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--text-muted); font-size:12px; font-weight:500; }
+    .hh-overview-icon {
+      width:29px; height:29px; flex:0 0 29px; display:flex; align-items:center; justify-content:center;
+      border-radius:8px; background:#f1f5f9; color:#475569; font-size:15px;
+    }
+    .hh-overview-value { display:block; margin-top:6px; color:var(--text-main); font-size:21px; line-height:1.25; font-weight:700; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+    .hh-overview-note { display:block; margin-top:3px; color:var(--text-muted); font-size:11px; }
+    .hh-overview-card.low .hh-overview-icon { background:#fffbeb; color:#b45309; }
+    .hh-overview-card.out .hh-overview-icon { background:#fef2f2; color:#dc2626; }
+    .hh-overview-card.value .hh-overview-icon { background:#eef2ff; color:var(--primary); }
+    .hh-stock-filters { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:2px 0 9px; }
+    .hh-stock-filters:empty { display:none; }
+    .hh-stock-filter {
+      min-height:32px; padding:5px 10px; border:1px solid var(--border); border-radius:8px;
+      background:#fff; color:#475569; font-size:12px; font-weight:500;
+    }
+    .hh-stock-filter:hover { background:#f8fafc; border-color:#cbd5e1; }
+    .hh-stock-filter.active { background:var(--primary-light); color:var(--primary); border-color:var(--primary-border); font-weight:600; }
+    .hh-stock-filter-count { margin-left:4px; opacity:.75; font-variant-numeric:tabular-nums; }
+    .hh-create-action { display:inline-flex; }
+    @media (max-width:1100px) {
+      .hh-overview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
     #hh-side.col { width: 48px !important; }
     #hh-side.col > *:not(:first-child) { display: none; }
     #hh-side.col b { display: none; }
@@ -876,8 +915,21 @@
       #mobile-service-list, #mobile-order-list, #mobile-inventory-list, #mobile-employee-list, #mobile-xc-view { display:flex; flex-direction:column; gap:9px; }
       #t-nhap .card-head { align-items:flex-start; }
       #t-hh { padding:14px !important; overflow:visible !important; }
-      #t-hh > .bar2 { margin:-14px -14px 12px !important; }
-      #t-hh > div:nth-child(2) { display:block !important; overflow:visible !important; }
+      #t-hh > .bar2 { margin:-14px -14px 10px !important; }
+      #t-hh > div:nth-child(3) { display:block !important; overflow:visible !important; }
+      #t-hh .hh-overview-grid {
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:8px;
+        padding:0 0 12px;
+      }
+      #t-hh .hh-overview-card { padding:10px 11px; border-radius:10px; }
+      #t-hh .hh-overview-value { margin-top:5px; font-size:19px; }
+      #t-hh .hh-overview-top { font-size:11px; }
+      #t-hh .hh-overview-note { font-size:10px; }
+      #t-hh .hh-create-action { display:none !important; }
+      #t-hh .hh-stock-filters { flex-wrap:nowrap; overflow-x:auto; padding:1px 0 8px; scrollbar-width:none; }
+      #t-hh .hh-stock-filters::-webkit-scrollbar { display:none; }
+      #t-hh .hh-stock-filter { flex:0 0 auto; min-height:34px; padding:5px 8px; font-size:11px; }
       #hh-side { display:none !important; }
       #t-hh > div:nth-child(2) > div:nth-child(2) { display:block !important; padding:0 !important; }
       #hh-q { min-width:0 !important; width:100%; min-height:44px; font-size:16px; }
@@ -1338,7 +1390,7 @@
         align-items:center !important;
         gap:8px;
         width:100%;
-        margin:0 auto 12px !important;
+        margin:0 auto 10px !important;
         padding:0 !important;
       }
       #t-hh #hh-sum {
@@ -1885,12 +1937,14 @@
 
       <!-- 5. INVENTORY: SẢN PHẨM & TỒN KHO -->
       <section id="t-hh" class="card hide" style="padding:0;overflow:hidden">
-        <div class="bar2" style="border-radius:0;margin:0">
-          <b style="font-size:16px">Danh mục sản phẩm &amp; tồn kho</b>
-          <span id="hh-sum" style="font-weight:600;color:var(--primary)"></span>
+        <div class="bar2 hh-header" style="border-radius:0;margin:0">
+          <b style="font-size:16px">Quản lý sản phẩm &amp; tồn kho</b>
+          <span id="hh-sum" style="display:none"></span>
+          <button type="button" class="hh-create-action" onclick="openMobileNewProduct()">＋ Thêm sản phẩm</button>
           <button type="button" class="mobile-inventory-create" onclick="openMobileNewProduct()">＋ Thêm</button>
         </div>
-        <div style="display:flex;flex-wrap:wrap">
+        <div id="hh-overview" class="hh-overview-grid" aria-label="Tổng quan kho hàng"></div>
+        <div style="display:flex;flex-wrap:wrap;flex:1 1 auto;min-height:0">
           <div id="hh-side" style="width:230px;background:#f8fafc;border-right:1px solid var(--border);padding:14px;flex:none">
             <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:8px">
               <b style="font-size:12px;letter-spacing:0.04em;color:var(--text-muted)">DANH MỤC</b>
@@ -1908,8 +1962,9 @@
               <button class="sec" onclick="GX.hh.undo()" title="Ctrl+Z">↶ Undo</button>
               <button class="sec" onclick="GX.hh.redo()" title="Ctrl+Shift+Z">↷ Redo</button>
             </div>
-            <p class="hint">Chọn danh mục bên trái để lọc. Bấm tiêu đề cột để sắp xếp, ô "lọc..." để lọc chi tiết.</p>
+            <p class="hint">Chọn danh mục và trạng thái tồn kho để lọc kết hợp. Bấm trực tiếp vào ô trong bảng để chỉnh sửa nhanh.</p>
             <div id="mobile-inventory-filters" class="mobile-filter-chips"></div>
+            <div id="hh-stock-filters" class="hh-stock-filters" aria-label="Lọc theo trạng thái tồn kho"></div>
             </div>
             <div id="mobile-inventory-list" class="mobile-record-list"></div>
             <div id="gx-hh"></div>
@@ -3278,28 +3333,40 @@ function renderMobileOrders() {
 }
 function renderMobileInventory() {
   if (!GX.hh || !GX.hh.D) return;
-  // Set the mobile label directly after the grid renderer so it is not overwritten by its generic summary.
-  if (window.matchMedia('(max-width: 767px)').matches) {
-    const inventoryValue = GX.hh.D.filter(r => r.ten).reduce((total, r) => total + (+r.nhap || 0) * (+r.ton || 0), 0);
-    $('hh-sum').textContent = 'Tồn kho: ' + vnd(inventoryValue);
-  }
-  const cats=['',...CATS], target=$('mobile-inventory-filters'), list=$('mobile-inventory-list');
-  target.innerHTML=cats.map(n=>`<button type="button" class="mobile-filter-chip ${CAT===n?'active':''}" onclick="setMobileInventoryCategory('${esc(n)}')">${n?esc(n):'Tất cả'}</button>`).join('');
+  renderInventoryOverview();
+  drawCats();
+  renderHHStockFilters();
+  const target=$('mobile-inventory-filters'), list=$('mobile-inventory-list');
+  const uncatCount=GX.hh.D.filter(r=>String(r.ten||'').trim()&&hhHasNoCategory(r)).length;
+  const cats=[{value:'',label:'Tất cả'},...CATS.map(name=>({value:name,label:name}))];
+  if(uncatCount>0)cats.push({value:HH_UNCATEGORIZED,label:'Chưa phân loại'});
+  target.innerHTML=cats.map(item=>`<button type="button" class="mobile-filter-chip ${CAT===item.value?'active':''}" data-cat="${esc(item.value)}" onclick="setMobileInventoryCategoryFromButton(this)">${esc(item.label)}</button>`).join('');
   const q=nrm($('hh-q').value||'');
-  const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>(!CAT||x.r.loai===CAT)&&(!q||nrm(x.r.ten).includes(q)||nrm(x.r.sku||'').includes(q)));
+  const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>{
+    const hasName=!!String(x.r.ten||'').trim();
+    const categoryMatch=CAT===HH_UNCATEGORIZED ? hasName&&hhHasNoCategory(x.r) : (!CAT||x.r.loai===CAT);
+    const stockMatch=HH_STOCK_FILTER==='all'||(hasName&&hhStockState(x.r)===HH_STOCK_FILTER);
+    return hasName&&categoryMatch&&stockMatch&&(!q||nrm(x.r.ten).includes(q)||nrm(x.r.sku||'').includes(q));
+  });
   const visible=rows.slice(0,mobileListLimit('inventory',rows.length));
-  list.innerHTML=(visible.length?visible.map(({r,i})=>`
+  list.innerHTML=(visible.length?visible.map(({r,i})=>{
+    const state=hhStockState(r),stockLabel=state==='out'?'Hết hàng':state==='low'?'Sắp hết':'Còn hàng';
+    return `
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('product',${i})">
       <div class="mobile-product-row">
         ${r.img?'<img class="mobile-product-thumb" src="'+esc(r.img)+'" alt="">':'<span class="mobile-product-thumb mobile-product-placeholder">📦</span>'}
-        <span class="mobile-product-main"><b>${esc(r.ten||'Sản phẩm chưa đặt tên')}</b><small>${esc(r.sku||'Chưa có SKU')} · ${esc(r.loai||'Chưa phân loại')}</small></span>
-        <span class="mobile-stock-badge ${+r.ton<=0?'out':(+r.ton<=5?'low':'safe')}">${+r.ton<=0?'Hết':r.ton}</span>
+        <span class="mobile-product-main"><b>${esc(r.ten||'Sản phẩm chưa đặt tên')}</b><small>${esc(r.sku||'Chưa có SKU')} · ${esc(String(r.loai||'').trim()||'Chưa phân loại')}</small></span>
+        <span class="mobile-stock-badge ${state==='out'?'out':state==='low'?'low':'safe'}">${state==='out'?'Hết':r.ton}</span>
       </div>
-      <div class="mobile-card-stats"><span>Giá nhập: ${money(+r.nhap||0)}</span><span>Giá bán: ${money(+r.ban||0)}</span></div>
-    </button>`).join('')+mobileMoreButton('inventory',rows.length):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>');
+      <div class="mobile-card-stats"><span>${stockLabel}</span><span>Giá bán: ${money(+r.ban||0)}</span></div>
+    </button>`;
+  }).join('')+mobileMoreButton('inventory',rows.length):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>');
 }
 function setMobileInventoryCategory(name) {
   CAT=name; mobileResetList('inventory'); drawCats(); renderMobileInventory();
+}
+function setMobileInventoryCategoryFromButton(button) {
+  if(button&&button.dataset) setMobileInventoryCategory(button.dataset.cat||'');
 }
 function renderMobileEmployees() {
   const target=$('mobile-employee-list');
@@ -4250,7 +4317,14 @@ function Grid(cfg) {
 
 const GX = {};
 let CATS = [], CAT = '';
+const HH_UNCATEGORIZED = '__HH_UNCATEGORIZED__';
+let HH_STOCK_FILTER = 'all';
 const vnd = n => money(n).replace(' đ', ' VNĐ');
+const hhHasNoCategory = row => !String(row && row.loai != null ? row.loai : '').trim();
+const hhStockState = row => {
+  const quantity = Number(row && row.ton) || 0;
+  return quantity <= 0 ? 'out' : quantity <= 5 ? 'low' : 'ok';
+};
 GX.hh = Grid({
   id: 'gx-hh', filter: true, sumEl: 'hh-sum',
   cols: [
@@ -4265,18 +4339,114 @@ GX.hh = Grid({
     { t: 'calcm', l: 'Tổng giá trị', w: 140, ro: 1, a: 'rt', calc: r => (r.nhap === '' && r.ton === '') ? '' : (+r.nhap || 0) * (+r.ton || 0) }
   ],
   blank: () => ({ id: '', ten: '', img: '', sku: '', loai: '', nhap: '', ban: '', ton: '' }),
-  ext: r => { if (CAT && r.loai !== CAT) return false; const q = nrm($('hh-q').value || ''); return !q || nrm(r.ten || '').indexOf(q) >= 0 || nrm(r.sku || '').indexOf(q) >= 0; },
+  onSet: (row, key) => {
+    if (!['ten', 'loai', 'nhap', 'ton'].includes(key)) return;
+    renderInventoryOverview();
+    drawCats();
+    renderHHStockFilters();
+    setTimeout(() => {
+      if (CUR === 'hh' && !GX.hh.ed) {
+        GX.hh.build();
+        GX.hh.render();
+      }
+    }, 0);
+  },
+  ext: r => {
+    const hasName = !!String(r.ten || '').trim();
+    if (CAT === HH_UNCATEGORIZED) { if (!hasName || !hhHasNoCategory(r)) return false; }
+    else if (CAT && r.loai !== CAT) return false;
+    if (HH_STOCK_FILTER !== 'all' && (!hasName || hhStockState(r) !== HH_STOCK_FILTER)) return false;
+    const q = nrm($('hh-q').value || '');
+    return !q || nrm(r.ten || '').indexOf(q) >= 0 || nrm(r.sku || '').indexOf(q) >= 0;
+  },
   load: () => run('hhList'), save: rows => run('hhSave', rows), del: id => run('hhDel', id),
   sum: G => 'Tổng giá trị tồn kho: ' + vnd(G.D.filter(r => r.ten).reduce((a, r) => a + (+r.nhap || 0) * (+r.ton || 0), 0))
 });
-async function loadCats() { try { CATS = await run('dmList'); drawCats(); } catch (e) {} }
+const renderHHGridOriginal = GX.hh.render;
+GX.hh.render = function() {
+  const result = renderHHGridOriginal.apply(this, arguments);
+  renderInventoryOverview();
+  drawCats();
+  renderHHStockFilters();
+  return result;
+};
+async function loadCats() { try { CATS = await run('dmList'); drawCats(); renderHHStockFilters(); } catch (e) {} }
+function renderInventoryOverview() {
+  const target = $('hh-overview');
+  if (!target || !GX.hh || !GX.hh.D) return;
+  const rows = GX.hh.D.filter(r => String(r.ten || '').trim());
+  const total = rows.length;
+  const low = rows.filter(r => hhStockState(r) === 'low').length;
+  const out = rows.filter(r => hhStockState(r) === 'out').length;
+  const value = rows.reduce((sum, r) => sum + (Number(r.nhap) || 0) * (Number(r.ton) || 0), 0);
+  target.innerHTML = `
+    <div class="hh-overview-card">
+      <div class="hh-overview-top"><span>Tổng sản phẩm</span><span class="hh-overview-icon">▦</span></div>
+      <strong class="hh-overview-value">${total.toLocaleString('vi-VN')}</strong>
+      <small class="hh-overview-note">Mã sản phẩm đang quản lý</small>
+    </div>
+    <div class="hh-overview-card low">
+      <div class="hh-overview-top"><span>Sắp hết hàng</span><span class="hh-overview-icon">⚠</span></div>
+      <strong class="hh-overview-value">${low.toLocaleString('vi-VN')}</strong>
+      <small class="hh-overview-note">Còn từ 1 đến 5 sản phẩm</small>
+    </div>
+    <div class="hh-overview-card out">
+      <div class="hh-overview-top"><span>Hết hàng</span><span class="hh-overview-icon">⊘</span></div>
+      <strong class="hh-overview-value">${out.toLocaleString('vi-VN')}</strong>
+      <small class="hh-overview-note">Số lượng tồn bằng 0</small>
+    </div>
+    <div class="hh-overview-card value">
+      <div class="hh-overview-top"><span>Giá trị tồn kho</span><span class="hh-overview-icon">₫</span></div>
+      <strong class="hh-overview-value" style="font-size:18px">${vnd(value)}</strong>
+      <small class="hh-overview-note">Tính theo giá nhập</small>
+    </div>`;
+}
+function renderHHStockFilters() {
+  const target = $('hh-stock-filters');
+  if (!target || !GX.hh || !GX.hh.D) return;
+  const rows = GX.hh.D.filter(r => String(r.ten || '').trim());
+  const counts = {
+    all: rows.length,
+    low: rows.filter(r => hhStockState(r) === 'low').length,
+    out: rows.filter(r => hhStockState(r) === 'out').length,
+    ok: rows.filter(r => hhStockState(r) === 'ok').length
+  };
+  const options = [
+    ['all', 'Tất cả trạng thái'],
+    ['low', 'Sắp hết'],
+    ['out', 'Hết hàng'],
+    ['ok', 'Còn hàng']
+  ];
+  target.innerHTML = options.map(([key, label]) =>
+    `<button type="button" class="hh-stock-filter ${HH_STOCK_FILTER === key ? 'active' : ''}" onclick="setHHStockFilter('${key}')">${label}<span class="hh-stock-filter-count">${counts[key]}</span></button>`
+  ).join('');
+}
+function setHHStockFilter(filter) {
+  if (!['all', 'low', 'out', 'ok'].includes(filter)) return;
+  HH_STOCK_FILTER = filter;
+  hhSearch();
+}
 function drawCats() {
-  const cnt = n => GX.hh.D.filter(r => r.ten && (n === '' || r.loai === n)).length;
-  $('hh-cats').innerHTML = ['', ...CATS].map(n => `<div class="catb ${CAT === n ? 'on' : ''}" data-cat="${esc(n)}"><span>${n === '' ? 'Tất cả sản phẩm' : esc(n)}</span><small>${cnt(n)}</small>${n ? '<b class="ed" data-ren="' + esc(n) + '" title="Chỉnh sửa tên danh mục">✎</b>' : ''}${n && CAT === n ? '<b class="dx" data-delcat="' + esc(n) + '" title="Xóa danh mục" style="color:#fff">✕</b>' : ''}</div>`).join('');
+  const rows = GX.hh.D.filter(r => String(r.ten || '').trim());
+  const uncatCount = rows.filter(hhHasNoCategory).length;
+  if (CAT === HH_UNCATEGORIZED && !uncatCount) CAT = '';
+  const categories = [
+    { value: '', label: 'Tất cả sản phẩm', count: rows.length, editable: false },
+    ...CATS.map(name => ({ value: name, label: name, count: rows.filter(r => r.loai === name).length, editable: true }))
+  ];
+  if (uncatCount > 0) categories.push({ value: HH_UNCATEGORIZED, label: 'Chưa phân loại', count: uncatCount, editable: false, warning: true });
+  $('hh-cats').innerHTML = categories.map(item =>
+    `<div class="catb ${CAT === item.value ? 'on' : ''}" data-cat="${esc(item.value)}">
+      <span>${item.warning ? '⚠ ' : ''}${esc(item.label)}</span>
+      <small>${item.count}</small>
+      ${item.editable ? '<b class="ed" data-ren="' + esc(item.value) + '" title="Chỉnh sửa tên danh mục">✎</b>' : ''}
+      ${item.editable && CAT === item.value ? '<b class="dx" data-delcat="' + esc(item.value) + '" title="Xóa danh mục" style="color:#fff">✕</b>' : ''}
+    </div>`
+  ).join('');
 }
 $('hh-cats').addEventListener('click', e => {
   const d = e.target.dataset; if (d.ren !== undefined) { renameCat(d.ren); return; } if (d.delcat !== undefined) { delCat(d.delcat); return; }
-  const b = e.target.closest('[data-cat]'); if (b) { CAT = b.dataset.cat; drawCats(); hhSearch(); }
+  const b = e.target.closest('[data-cat]'); if (b) { CAT = b.dataset.cat; mobileResetList('inventory'); drawCats(); hhSearch(); }
 });
 function hhSearch() { GX.hh.sel = null; GX.hh.build(); GX.hh.render(); if (isMobileView()) { mobileResetList('inventory'); renderMobileInventory(); } }
 async function addCat() { const n = prompt('Tên danh mục mới:'); if (!n || !n.trim()) return; try { await run('dmAdd', n.trim()); await loadCats(); } catch (e) { alert(e.message); } }

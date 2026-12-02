@@ -864,6 +864,7 @@ function saveStaffProfile(t, data, thang) {
   if (byName >= 0) throw new Error('Tên nhân viên đã được sử dụng trong hồ sơ nhân sự.');
   const accountId = String(data.accountId || '').trim();
   if (accountId && !vals(S.QL).some(r => String(r[0]) === accountId && r[3] === 'nhanvien')) throw new Error('Tài khoản liên kết phải có vai trò Nhân viên.');
+  if (accountId && staffProfilesInternal_().some(p => p.id !== (id || '') && p.accountId === accountId)) throw new Error('Tài khoản này đã được liên kết với hồ sơ nhân viên khác.');
   const row = [id || newStaffId_(), name, main, JSON.stringify(allowed), data.active !== false, accountId, new Date()];
   if (byId < 0) sh.appendRow(row); else sh.getRange(byId + 1, 1, 1, row.length).setValues([row]);
   const month = String(thang || Utilities.formatDate(new Date(), TZ, 'yyyy-MM'));
@@ -997,7 +998,7 @@ function createLeaveRequest(t, data) {
   return { id: id, status: 'Chờ duyệt' };
 }
 function reviewLeaveRequest(t, id, decision, note) {
-  const u = authP_(t, 'xc');
+  const u = authP_(t, 'xc'); ensureXCSuite_();
   if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền duyệt đơn nghỉ.');
   if (['Đã duyệt', 'Từ chối'].indexOf(decision) < 0) throw new Error('Trạng thái duyệt không hợp lệ.');
   const sh = db(S.NP), d = sh.getDataRange().getValues(), i = d.findIndex((r, n) => n > 0 && String(r[0]) === String(id));
@@ -1041,7 +1042,7 @@ function clockXCAttendance(t, date, storeId, shiftId, staffName, action) {
   return true;
 }
 function updateXCAttendance(t, id, clockInIso, clockOutIso, note) {
-  const u = authP_(t, 'xc');
+  const u = authP_(t, 'xc'); ensureXCSuite_();
   if (u.role === 'nhanvien') throw new Error('Nhân viên không được chỉnh sửa dữ liệu chấm công.');
   const sh = db(S.CC), d = sh.getDataRange().getValues(), i = d.findIndex((r, n) => n > 0 && String(r[0]) === String(id));
   if (i < 0) throw new Error('Không tìm thấy bản ghi chấm công.');
@@ -1211,7 +1212,7 @@ function applyXCTemplates(t, month, storeId, startDate, endDate) {
   return { added: p.add, kept: p.keep, conflicts: p.conflicts };
 }
 function saveXCTemplate(t, data) {
-  const u = authP_(t, 'xc');
+  const u = authP_(t, 'xc'); ensureXCSuite_();
   if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền tạo lịch mẫu.'); const storeId = String(data.storeId || ''); requireStoreScope_(u, storeId);
   const day = Number(data.weekday), start = String(data.start || ''), end = String(data.end || '');
   if (!(day >= 0 && day <= 6) || shiftMinutes_({ s: start, e: end }) <= 0) throw new Error('Chọn thứ và giờ ca hợp lệ.');
@@ -1226,7 +1227,7 @@ function saveXCTemplate(t, data) {
   return true;
 }
 function deleteXCTemplate(t, id) {
-  const u = authP_(t, 'xc');
+  const u = authP_(t, 'xc'); ensureXCSuite_();
   if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền xóa lịch mẫu.');
   const sh = db(S.XCT), d = sh.getDataRange().getValues(), i = d.findIndex((r, n) => n > 0 && String(r[0]) === String(id));
   if (i < 0) throw new Error('Không tìm thấy lịch mẫu.');

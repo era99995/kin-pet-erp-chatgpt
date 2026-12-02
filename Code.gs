@@ -968,8 +968,10 @@ function upsert_(sh, list, part, pre, from) {
   if (!list || !list.length) return [];
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    const data = sh.getDataRange().getValues();
-    return upsertFromData_(sh, list, part, pre, from, data);
+    // upsertFromData_ chỉ cần cột ID và số dòng hiện có để xác định vị trí ghi.
+    const lastRow = sh.getLastRow();
+    const ids = lastRow ? sh.getRange(1, 1, lastRow, 1).getValues() : [];
+    return upsertFromData_(sh, list, part, pre, from, ids);
   } finally { lock.releaseLock(); }
 }
 function delRow_(sh, id) {

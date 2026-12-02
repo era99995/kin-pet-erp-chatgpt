@@ -521,7 +521,7 @@ function monthRowGroups_(sh, thang) {
   });
   if (start) groups.push({ start, count: end - start + 1 });
   if (!matches) return [];
-  if (matches / monthValues.length >= 0.6 || groups.length > 20) {
+  if (groups.length > 10) {
     return [{ start: 2, count: lastRow - 1, filter: true }];
   }
   return groups;
@@ -1123,7 +1123,7 @@ function delRows_(sh, ids) {
     else groups.push({ start: row, count: 1 });
   });
   const removed = [];
-  if (groups.length > 20) {
+  if (groups.length > 10) {
     const data = sh.getDataRange().getValues();
     matches.forEach(row => removed.push(data[row - 1]));
   } else {
@@ -1181,7 +1181,7 @@ function banSave(t, thang, list) {
       if (last && row === last.start + last.count) last.count++;
       else groups.push({ start: row, count: 1 });
     });
-    const readGroups = groups.length > 20 && lastRow > 1
+    const readGroups = groups.length > 10 && lastRow > 1
       ? [{ start: 2, count: lastRow - 1, filter: true }]
       : groups;
     readGroups.forEach(group => {

@@ -4647,7 +4647,10 @@ const goBot = () => { $('gw').scrollTop = $('gw').scrollHeight; };
 const ordTotal = r => (r.items || []).reduce((a, x) => a + (+x.sl || 0) * (+x.dg || 0), 0);
 
 function itemPop(row, done) {
-  const it = (row.items || []).map(x => Object.assign({}, x)), ov = document.createElement('div'), blk = x => !x.sp && (x.sl === '' || x.sl == null) && (x.dg === '' || x.dg == null), stock = () => GX.hh.D.filter(h => h.ten);
+  const it = (row.items || []).map(x => Object.assign({}, x)), ov = document.createElement('div'), blk = x => !x.sp && (x.sl === '' || x.sl == null) && (x.dg === '' || x.dg == null);
+  // Cache the loaded inventory once per picker instead of filtering it on every keystroke.
+  const stock = GX.hh.D.filter(h => h.ten), stockByName = new Map();
+  stock.forEach(h => { if (!stockByName.has(h.ten)) stockByName.set(h.ten, h); });
   ov.id = 'ip'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:95;display:flex;align-items:center;justify-content:center;padding:12px';
   ov.innerHTML = `<div style="background:#fff;border:1px solid var(--border);border-radius:12px;padding:20px;width:min(860px,96vw);max-height:92vh;overflow:auto;box-shadow:var(--shadow-md)">
     <h3 style="margin:0 0 14px;font-size:17px">Chọn sản phẩm cho đơn hàng</h3>
@@ -4655,8 +4658,8 @@ function itemPop(row, done) {
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px"><b id="ip-t" style="font-size:15px"></b><button id="ip-ok" style="padding:10px 36px">Xong</button></div></div>`;
   document.body.appendChild(ov);
   const tb = ov.querySelector('tbody'), cs = 'border:1px solid var(--border);padding:0', is = 'width:100%;border:0;padding:10px 8px;background:#fff;border-radius:0;';
-  const skuOf = n => { const h = stock().find(h => h.ten === n); return h ? (h.sku || '') : ''; };
-  const avail = i => { const used = new Set(it.filter((_, j) => j !== i).map(x => x.sp).filter(Boolean)); return stock().filter(h => !used.has(h.ten)); };
+  const skuOf = n => { const h = stockByName.get(n); return h ? (h.sku || '') : ''; };
+  const avail = i => { const used = new Set(it.filter((_, j) => j !== i).map(x => x.sp).filter(Boolean)); return stock.filter(h => !used.has(h.ten)); };
   const trH = (x, i) => `<tr data-i="${i}"><td style="${cs};text-align:center">${blk(x) ? '' : '<b data-x="1" title="Xóa" style="color:#dc2626;cursor:pointer;font-size:18px;padding:0 8px">×</b>'}</td><td style="${cs};position:relative"><input data-f="sp" autocomplete="off" placeholder="Chọn sản phẩm..." value="${esc(x.sp)}" style="${is}padding-right:24px"><span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);pointer-events:none;color:#64748b;font-size:11px">▾</span></td><td style="${cs};padding:0 8px;color:#64748b">${esc(skuOf(x.sp))}</td><td style="${cs}"><input type="number" min="0" data-f="sl" value="${esc(x.sl)}" style="${is}text-align:center"></td><td style="${cs}"><input type="number" min="0" data-f="dg" value="${esc(x.dg)}" style="${is}text-align:right"></td></tr>`;
   const blanks = () => { let n = 0; for (let i = it.length - 1; i >= 0 && blk(it[i]); i--) n++; return n; };
   const tot = () => { $('ip-t').textContent = 'Tổng tiền: ' + money(it.reduce((a, x) => a + (+x.sl || 0) * (+x.dg || 0), 0)); };
@@ -4677,7 +4680,7 @@ function itemPop(row, done) {
     sg.innerHTML = L.length ? L.map((h, k) => `<div data-v="${esc(h.ten)}" style="padding:6px 10px;cursor:pointer;border-radius:5px;${k === hi ? 'background:#e0e7ff' : ''}">${esc(h.ten)}${h.sku ? ` <small style="color:#64748b">· ${esc(h.sku)}</small>` : ''}</div>`).join('') : '<div style="padding:6px 10px;color:#888">Không có sản phẩm phù hợp</div>';
   };
   const pickS = (i, name) => {
-    busy = true; const x = it[i], h = stock().find(h => h.ten === name);
+    busy = true; const x = it[i], h = stockByName.get(name);
     x.sp = name; x.dg = h && h.ban !== '' && h.ban != null ? h.ban : '';
     if (h && (x.sl === '' || x.sl == null)) x.sl = 1;
     closeS(); rows();

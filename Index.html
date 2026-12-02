@@ -1570,59 +1570,6 @@
       .rev-custom-actions button { width: 100%; }
     }
 
-
-    /* Xếp ca nhiều cửa hàng */
-    .xc-suite { margin: 0 0 16px; }
-    .xc-suite-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px;background:var(--bg-app);border:1px solid var(--border);border-radius:12px 12px 0 0; }
-    .xc-suite-store-label { display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600; }
-    .xc-suite-store-label select { min-width:190px;max-width:100%; }
-    .xc-suite-access { color:var(--text-muted);font-size:12px; }
-    .xc-suite-tabs { display:flex;gap:6px;overflow-x:auto;padding:8px;border:1px solid var(--border);border-top:0;background:#fff; }
-    .xc-suite-tabs button { flex:0 0 auto;border:0;background:transparent;color:var(--text-muted);border-radius:8px;padding:9px 12px;font-size:13px;font-weight:600; }
-    .xc-suite-tabs button.active { background:var(--primary-light);color:var(--primary); }
-    .xc-suite-status { min-height:0;font-size:13px;color:var(--text-muted); }
-    .xc-suite-status:not(:empty) { padding:8px 2px; }
-    .xc-suite-panel { display:flex;flex-direction:column;gap:12px;padding-top:12px; }
-    .xc-suite-card { border:1px solid var(--border);border-radius:12px;padding:14px;background:#fff;min-width:0; }
-    .xc-suite-card h4 { margin:0 0 10px;font-size:14px; }
-    .xc-suite-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
-    .xc-suite-form { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
-    .xc-suite-form label,.xc-suite-field { display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--text-muted);min-width:0; }
-    .xc-suite-form input,.xc-suite-form select,.xc-suite-form textarea,.xc-suite-field input,.xc-suite-field select { width:100%;min-width:0; }
-    .xc-suite-form .wide { grid-column:1/-1; }
-    .xc-suite-actions { display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px; }
-    .xc-suite-list { display:flex;flex-direction:column;gap:8px; }
-    .xc-suite-row { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid var(--border);border-radius:10px;min-width:0; }
-    .xc-suite-row-main { min-width:0;display:flex;flex-direction:column;gap:3px; }
-    .xc-suite-muted { color:var(--text-muted);font-size:12px; }
-    .xc-suite-checks { display:flex;flex-wrap:wrap;gap:8px; }
-    .xc-suite-checks label { display:inline-flex;align-items:center;gap:5px;background:var(--bg-app);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font-size:12px; }
-    .xc-suite-table-wrap { width:100%;overflow:auto; }
-    .xc-suite-table { width:100%;border-collapse:collapse;font-size:13px; }
-    .xc-suite-table th,.xc-suite-table td { border-bottom:1px solid var(--border);padding:9px 8px;text-align:left;white-space:nowrap; }
-    .xc-suite-table th { color:var(--text-muted);font-size:11px;text-transform:uppercase;letter-spacing:.03em; }
-    .xc-suite-kpis { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px; }
-    .xc-suite-kpi { background:var(--bg-app);border:1px solid var(--border);border-radius:10px;padding:10px; }
-    .xc-suite-kpi span { display:block;color:var(--text-muted);font-size:11px; }
-    .xc-suite-kpi b { display:block;margin-top:4px;font-size:19px; }
-    .xc-suite-tag { display:inline-flex;border-radius:20px;padding:3px 8px;background:var(--bg-app);font-size:11px;font-weight:600; }
-    .xc-suite-tag.good { color:#047857;background:#d1fae5; }
-    .xc-suite-tag.warn { color:#b45309;background:#fef3c7; }
-    .xc-suite-tag.bad { color:#b91c1c;background:#fee2e2; }
-    .xc-suite-empty { padding:20px;border:1px dashed var(--border);border-radius:10px;text-align:center;color:var(--text-muted);font-size:13px; }
-    @media(max-width:767px) {
-      .xc-suite-toolbar { align-items:stretch; }
-      .xc-suite-store-label { flex-direction:column;align-items:stretch;width:100%; }
-      .xc-suite-store-label select { width:100%;min-height:44px;font-size:16px; }
-      .xc-suite-tabs { margin:0 -2px; }
-      .xc-suite-tabs button { padding:10px 11px; }
-      .xc-suite-grid,.xc-suite-form { grid-template-columns:1fr; }
-      .xc-suite-form .wide { grid-column:auto; }
-      .xc-suite-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
-      .xc-suite-row { align-items:flex-start; }
-      .xc-suite-table { min-width:620px; }
-      #xc-out { min-width:0 !important; }
-    }
   </style>
 </head>
 <body>
@@ -1926,25 +1873,7 @@
             <input id="xc-link" readonly onclick="this.select()" style="width:260px;padding:4px 8px;font-size:12px;visibility:hidden">
           </div>
         </div>
-        <div id="xc-suite" class="xc-suite">
-          <div class="xc-suite-toolbar">
-            <label class="xc-suite-store-label">Cửa hàng
-              <select id="xc-store-filter" onchange="xcStoreChanged(this.value)"></select>
-            </label>
-            <span id="xc-access-hint" class="xc-suite-access"></span>
-          </div>
-          <div id="xc-suite-tabs" class="xc-suite-tabs">
-            <button type="button" data-xctab="schedule" onclick="xcSetTab('schedule')">Lịch làm việc</button>
-            <button type="button" data-xctab="templates" onclick="xcSetTab('templates')">Lịch mẫu</button>
-            <button type="button" data-xctab="leave" onclick="xcSetTab('leave')">Nghỉ phép</button>
-            <button type="button" data-xctab="attendance" onclick="xcSetTab('attendance')">Chấm công</button>
-            <button type="button" data-xctab="payroll" onclick="xcSetTab('payroll')">Giờ &amp; lương</button>
-            <button type="button" data-xctab="admin" onclick="xcSetTab('admin')">Cửa hàng &amp; nhân sự</button>
-          </div>
-          <div id="xc-suite-status" class="xc-suite-status" aria-live="polite"></div>
-          <div id="xc-suite-panel" class="xc-suite-panel"></div>
-        </div>
-        <p class="hint" id="xc-legacy-hint">Chọn cửa hàng phía trên, bấm vào ô để phân công nhân viên. Dùng tab Lịch mẫu để áp dụng nhanh lịch theo thứ; ca đã có người sẽ được giữ nguyên.</p>
+        <p class="hint">Bấm vào ô để chọn nhân viên cho ca. Bấm tên cơ sở để đổi tên. Chỉnh giờ vào/ra ca ngay trên tiêu đề, bấm ＋ Ca để thêm ca.</p>
         <div id="xc-out" style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap">
           <div id="xc-sch" style="overflow:auto;max-height:75vh;flex:1;min-width:300px"></div>
           <div id="xc-sal" style="min-width:320px"></div>
@@ -2136,18 +2065,10 @@ let T = null, U = null, M = { staff: [], rows: [], gio: {} }, R = [], W = {}, DB
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
-const run = (f, ...a) => new Promise((ok, no) => {
-  const runner = google.script.run.withSuccessHandler(ok).withFailureHandler(e => {
-    if (String(e.message).indexOf('HET_PHIEN') >= 0) { logout(); return; }
-    no(e);
-  });
-  const method = runner[f];
-  if (typeof method !== 'function') {
-    no(new Error('Không tìm thấy hàm máy chủ "' + f + '" trong phiên bản Apps Script đang chạy. Hãy đồng bộ lại Code.gs và triển khai phiên bản mới.'));
-    return;
-  }
-  method.apply(runner, [T, ...a]);
-});
+const run = (f, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => {
+  if (String(e.message).indexOf('HET_PHIEN') >= 0) { logout(); return; }
+  no(e);
+})[f](T, ...a));
 const now = new Date(), TODAY = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
 try { W = JSON.parse(localStorage.getItem('kp_w') || '{}'); } catch (e) {}
 
@@ -2286,11 +2207,13 @@ function tab(n) {
   toggleSidebar(false);
   renderMobileNavigation();
   draw();
-  if (['nhap', 'nv'].includes(n)) {
+  // Các màn hình dùng chung snapshot theo tháng cần tải mới khi được mở lại.
+  if (['nhap', 'xc', 'nv'].includes(n)) {
     liveReload().then(ok => { if (!ok) STALE = true; }).catch(() => { STALE = true; });
   }
   run('logTab', TABN[n]).catch(() => {});
 }
+
 function renderMobileMoreMenu() {
   const list=$('mobile-more-menu-list');
   if(!list||!U)return;
@@ -2349,16 +2272,23 @@ function draw() {
     const b = $('tb-' + x);
     if (b) b.classList.toggle('on', x === CUR);
   });
+
   const handlers = {
-    db: loadDashboard, crm: loadCRM, nhap: renderServiceRecords,
+    db: loadDashboard,
+    crm: loadCRM,
+    nhap: renderServiceRecords,
     ban: async () => { await GX.ban.show(); renderMobileOrders(); },
     hh: async () => { await GX.hh.show(); await loadCats(); renderMobileInventory(); },
-    xc: loadXCSuite, nv: renderNV, fn: loadFinance, bc: loadBC,
+    xc: renderXC,
+    nv: renderNV,
+    fn: loadFinance,
+    bc: loadBC,
     io: () => { ['io-thang', 'ex-thang'].forEach(i => { $(i).value = $(i).value || thang(); syncMonthDisplay(i); }); },
     ql: loadQL
   };
   if (handlers[CUR]) handlers[CUR]();
 }
+
 /* ===== DASHBOARD, CRM & FINANCE (CHỈ SỐ THỰC TẾ) ===== */
 async function fetchDashData() {
   $('db-loading').classList.remove('hide');
@@ -2961,26 +2891,22 @@ function confirmMobileProductPicker(){
   closeMobileProductPicker();renderMobileOrderItems();
 }
 function openMobileShiftPicker(day,shiftId){
-  const X = xc(), shift = X.ca.find(c => c.id === shiftId);
-  if (!shift || U.role === 'nhanvien') return;
-  const selected = gan(day,shiftId).slice();
-  MOBILE_SHIFT_PICKER = { day: day, shiftId: shiftId, storeId: shift.storeId, selected: selected };
-  let overlay = $('mobile-shift-sheet-overlay');
-  if (!overlay) {
-    overlay = document.createElement('div'); overlay.id = 'mobile-shift-sheet-overlay'; overlay.className = 'mobile-sheet-overlay';
-    overlay.innerHTML = '<div class="mobile-bottom-sheet"><div class="mobile-sheet-grabber"></div><header class="mobile-sheet-header"><div><b>Chọn nhân viên</b><small id="mobile-shift-subtitle"></small></div><button type="button" class="sec mobile-close-btn" onclick="closeMobileShiftPicker()" aria-label="Đóng"><svg class="mobile-close-icon" viewBox="0 0 24 24" width="21" height="21" fill="none" aria-hidden="true" focusable="false"><path d="M20.7457 3.32851C20.3552 2.93798 19.722 2.93798 19.3315 3.32851L12.0371 10.6229L4.74275 3.32851C4.35223 2.93798 3.71906 2.93798 3.32854 3.32851C2.93801 3.71903 2.93801 4.3522 3.32854 4.74272L10.6229 12.0371L3.32856 19.3314C2.93803 19.722 2.93803 20.3551 3.32856 20.7457C3.71908 21.1362 4.35225 21.1362 4.74277 20.7457L12.0371 13.4513L19.3315 20.7457C19.722 21.1362 20.3552 21.1362 20.7457 20.7457C21.1362 20.3551 21.1362 19.722 20.7457 19.3315L13.4513 12.0371L20.7457 4.74272C21.1362 4.3522 21.1362 3.71903 20.7457 3.32851Z" fill="currentColor"/></svg></button></header><input id="mobile-shift-search" placeholder="Tìm nhân viên..." oninput="renderMobileShiftPicker(this.value)"><div id="mobile-shift-staff-list" class="mobile-sheet-list"></div><footer class="mobile-sheet-footer"><span id="mobile-shift-count"></span><button type="button" onclick="confirmMobileShiftPicker()">Hoàn tất</button></footer></div>';
-    overlay.onclick = e => { if (e.target === overlay) closeMobileShiftPicker(); };
-    document.body.appendChild(overlay);
+  const X=xc(),selected=gan(day,shiftId).slice();
+  MOBILE_SHIFT_PICKER={day,shiftId,selected};
+  let overlay=$('mobile-shift-sheet-overlay');
+  if(!overlay){
+    overlay=document.createElement('div');overlay.id='mobile-shift-sheet-overlay';overlay.className='mobile-sheet-overlay';
+    overlay.innerHTML='<div class="mobile-bottom-sheet"><div class="mobile-sheet-grabber"></div><header class="mobile-sheet-header"><div><b>Chọn nhân viên</b><small id="mobile-shift-subtitle"></small></div><button type="button" class="sec mobile-close-btn" onclick="closeMobileShiftPicker()" aria-label="Đóng"><svg class="mobile-close-icon" viewBox="0 0 24 24" width="21" height="21" fill="none" aria-hidden="true" focusable="false"><path d="M20.7457 3.32851C20.3552 2.93798 19.722 2.93798 19.3315 3.32851L12.0371 10.6229L4.74275 3.32851C4.35223 2.93798 3.71906 2.93798 3.32854 3.32851C2.93801 3.71903 2.93801 4.3522 3.32854 4.74272L10.6229 12.0371L3.32856 19.3314C2.93803 19.722 2.93803 20.3551 3.32856 20.7457C3.71908 21.1362 4.35225 21.1362 4.74277 20.7457L12.0371 13.4513L19.3315 20.7457C19.722 21.1362 20.3552 21.1362 20.7457 20.7457C21.1362 20.3551 21.1362 19.722 20.7457 19.3315L13.4513 12.0371L20.7457 4.74272C21.1362 4.3522 21.1362 3.71903 20.7457 3.32851Z" fill="currentColor"/></svg></button></header><input id="mobile-shift-search" placeholder="Tìm nhân viên..." oninput="renderMobileShiftPicker(this.value)"><div id="mobile-shift-staff-list" class="mobile-sheet-list"></div><footer class="mobile-sheet-footer"><span id="mobile-shift-count"></span><button type="button" onclick="confirmMobileShiftPicker()">Hoàn tất</button></footer></div>';
+    overlay.onclick=e=>{if(e.target===overlay)closeMobileShiftPicker();};document.body.appendChild(overlay);
   }
-  $('mobile-shift-subtitle').textContent = String(day).padStart(2,'0') + '/' + thang().slice(5) + ' · ' + shift.s + '–' + shift.e + ' · ' + xcStoreName(shift.storeId);
-  $('mobile-shift-search').value = '';
+  $('mobile-shift-subtitle').textContent=String(day).padStart(2,'0')+'/'+thang().slice(5)+' · '+(X.ca.find(c=>c.id===shiftId)?.s||'')+'–'+(X.ca.find(c=>c.id===shiftId)?.e||'');
+  $('mobile-shift-search').value='';
   renderMobileShiftPicker('');
-  overlay.classList.add('open'); document.body.classList.add('mobile-screen-open');
+  overlay.classList.add('open');document.body.classList.add('mobile-screen-open');
 }
-
 function renderMobileShiftPicker(query=''){
   if(!MOBILE_SHIFT_PICKER)return;
-  const q=nrm(query),allowed=xcProfilesForStore(MOBILE_SHIFT_PICKER.storeId).map(p=>p.ten),list=M.staff.filter(s=>allowed.includes(s.ten)&&(!q||nrm(s.ten).includes(q)));
+  const q=nrm(query),list=M.staff.filter(s=>!q||nrm(s.ten).includes(q));
   $('mobile-shift-staff-list').innerHTML=list.length?list.map(st=>{
     const idx=M.staff.indexOf(st);
     return `<label class="mobile-sheet-staff"><input type="checkbox" ${MOBILE_SHIFT_PICKER.selected.includes(st.ten)?'checked':''} onchange="mobileToggleShiftStaffByIndex(${idx},this.checked)"><span class="employee-color-dot" style="background:${esc(st.mau||'#cbd5e1')}"></span><span>${esc(st.ten)}</span>${st.tia?'<small>Thợ tỉa</small>':''}</label>`;
@@ -2991,14 +2917,14 @@ function mobileToggleShiftStaff(name,checked){
   const a=MOBILE_SHIFT_PICKER.selected,i=a.indexOf(name);if(checked&&i<0)a.push(name);if(!checked&&i>=0)a.splice(i,1);
   $('mobile-shift-count').textContent='Đã chọn '+a.length+' nhân viên';
 }
-function mobileToggleShiftStaffByIndex(index,checked){const person=M.staff[index];if(person&&MOBILE_SHIFT_PICKER&&xcProfilesForStore(MOBILE_SHIFT_PICKER.storeId).some(p=>p.ten===person.ten))mobileToggleShiftStaff(person.ten,checked);}
+function mobileToggleShiftStaffByIndex(index,checked){const person=M.staff[index];if(person)mobileToggleShiftStaff(person.ten,checked);}
 function closeMobileShiftPicker(){
   const o=$('mobile-shift-sheet-overlay');if(o)o.classList.remove('open');
   MOBILE_SHIFT_PICKER=null;
   syncMobileScreenLock();
 }
 function confirmMobileShiftPicker(){
-  const p=MOBILE_SHIFT_PICKER;if(!p||U.role==='nhanvien')return;
+  const p=MOBILE_SHIFT_PICKER;if(!p)return;
   const X=xc();X.gan[p.day]=X.gan[p.day]||{};
   if(p.selected.length)X.gan[p.day][p.shiftId]=p.selected.slice();else delete X.gan[p.day][p.shiftId];
   xcSave();closeMobileShiftPicker();renderMobileSchedule();renderSal();
@@ -3268,26 +3194,26 @@ function renderMobileEmployees() {
     </button>`).join('')+mobileMoreButton('employee',M.staff.length):'<p class="hint">Chưa có nhân viên trong tháng này.</p>');
 }
 function renderMobileSchedule() {
-  const target = $('mobile-xc-view'); if (!target) return;
-  const X = xc(), year = +thang().slice(0,4), month = +thang().slice(5), days = new Date(year, month, 0).getDate();
-  const ca = X.ca.filter(c => !XC_STORE_FILTER || c.storeId === XC_STORE_FILTER);
-  const current = new Date(), defaultDay = current.getFullYear() === year && current.getMonth() + 1 === month ? current.getDate() : 1;
-  const priorDate = $('mobile-xc-date') ? $('mobile-xc-date').value : '';
-  const day = Math.min(days, Math.max(1, +priorDate.slice(8,10) || defaultDay));
-  target.innerHTML = '<div class="mobile-schedule-toolbar"><label for="mobile-xc-date">Chọn ngày</label><input id="mobile-xc-date" type="date" min="' + year + '-' + String(month).padStart(2,'0') + '-01" max="' + year + '-' + String(month).padStart(2,'0') + '-' + String(days).padStart(2,'0') + '" value="' + year + '-' + String(month).padStart(2,'0') + '-' + String(day).padStart(2,'0') + '" onchange="renderMobileSchedule()"></div>' +
-    '<div class="mobile-schedule-day-title">' + String(day).padStart(2,'0') + '/' + String(month).padStart(2,'0') + '/' + year + '</div>' +
-    (ca.length ? ca.map(c => {
-      const names = gan(day, c.id);
-      return '<div class="mobile-record-card"><div class="mobile-card-heading"><b>' + esc(c.co || 'Ca làm') + '</b><strong>' + esc(c.s) + ' – ' + esc(c.e) + '</strong></div>' +
-        '<div class="mobile-card-sub">' + hrs(c) + ' giờ · ' + names.length + ' nhân viên</div>' +
-        '<div class="mobile-assigned-list">' + (names.length ? names.map(n => '<span class="chip">' + esc(n) + '</span>').join('') : '<span class="mobile-muted">Chưa phân công nhân viên</span>') + '</div>' +
-        (U.role === 'nhanvien' ? '' : '<button type="button" class="sec mobile-assign-btn" data-day="' + day + '" data-shift="' + esc(c.id) + '" onclick="openMobileShiftPickerFrom(this)">Phân công nhân viên</button>') +
-        '</div>';
-    }).join('') : '<p class="hint">Không có ca tại cửa hàng đã chọn trong ngày này.</p>');
-  $('mobile-xc-date').value = year + '-' + String(month).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+  const target=$('mobile-xc-view'); if(!target) return;
+  const X=xc(), year=+thang().slice(0,4), month=+thang().slice(5), days=new Date(year,month,0).getDate();
+  const current=new Date(), defaultDay=(current.getFullYear()===year&&current.getMonth()+1===month)?current.getDate():1;
+  const priorDate=$('mobile-xc-date') ? $('mobile-xc-date').value : '';
+  const day=Math.min(days,Math.max(1,+priorDate.slice(8,10)||defaultDay));
+  target.innerHTML=`<div class="mobile-schedule-toolbar">
+      <label for="mobile-xc-date">Chọn ngày</label><input id="mobile-xc-date" type="date" min="${year}-${String(month).padStart(2,'0')}-01" max="${year}-${String(month).padStart(2,'0')}-${String(days).padStart(2,'0')}" value="${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}" onchange="renderMobileSchedule()">
+    </div>
+    <div class="mobile-schedule-day-title">${String(day).padStart(2,'0')}/${String(month).padStart(2,'0')}/${year}</div>
+    ${X.ca.map(c=>{
+      const names=gan(day,c.id);
+      return `<div class="mobile-record-card">
+        <div class="mobile-card-heading"><b>${esc(c.co||'Ca làm')}</b><strong>${esc(c.s)} – ${esc(c.e)}</strong></div>
+        <div class="mobile-card-sub">${hrs(c)} giờ · ${names.length} nhân viên</div>
+        <div class="mobile-assigned-list">${names.length?names.map(n=>'<span class="chip">'+esc(n)+'</span>').join(''):'<span class="mobile-muted">Chưa phân công nhân viên</span>'}</div>
+        <button type="button" class="sec mobile-assign-btn" onclick="openMobileShiftPicker(${day},'${esc(c.id)}')">Phân công nhân viên</button>
+      </div>`;
+    }).join('')}`;
+  $('mobile-xc-date').value=year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
 }
-function openMobileShiftPickerFrom(button) { openMobileShiftPicker(Number(button.dataset.day), button.dataset.shift); }
-
 function mobileDetailSection(title, rows) {
   return `<section class="mobile-detail-section"><h3>${title}</h3>`+rows.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='').map(x=>`<div class="mobile-detail-row"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')+`</section>`;
 }
@@ -3378,7 +3304,7 @@ async function addStaffReq(n) { try { await run('saveStaff', thang(), { ten: n, 
 async function keepLoad() { M = await run('getMonth', thang()); draw(); }
 function renderNV() {
   $('nv-out').innerHTML = '<div class="desktop-data-table"><table class="t"><tr><th>Tên · màu</th><th>Thợ tỉa</th><th>Lương/giờ</th><th></th></tr>' + M.staff.map((s, i) =>
-    `<tr data-drop="${esc(s.ten)}"><td style="white-space:nowrap"><span class="gr" draggable="${U.role==='chu'?'true':'false'}" data-nv="${esc(s.ten)}" title="Kéo thả để hoán đổi vị trí">⠿</span><b>${esc(s.ten)}</b> <input type="color" value="${esc(s.mau)}" title="Màu nhân viên" style="width:32px;height:24px;padding:0;border:1px solid var(--border);border-radius:6px;vertical-align:middle;margin-left:6px" onchange="upd(${i},'mau',this.value)"></td><td><input type="checkbox" ${s.tia ? 'checked' : ''} onchange="upd(${i},'tia',this.checked)"></td><td><input type="number" value="${s.heso}" ${U.role==='chu'?'':'disabled title="Chỉ chủ shop được sửa mức lương dùng chung"'} onchange="upd(${i},'heso',this.value)"></td><td style="white-space:nowrap">${U.role==='chu'?`<button class="sec" onclick="renameStaff(${i})">✎ Sửa tên</button> <button class="sec" onclick="delStaff(${i})">Xóa khỏi tháng</button>`:''}</td></tr>`).join('') + '</table></div>';
+    `<tr data-drop="${esc(s.ten)}"><td style="white-space:nowrap"><span class="gr" draggable="true" data-nv="${esc(s.ten)}" title="Kéo thả để hoán đổi vị trí">⠿</span><b>${esc(s.ten)}</b> <input type="color" value="${esc(s.mau)}" title="Màu nhân viên" style="width:32px;height:24px;padding:0;border:1px solid var(--border);border-radius:6px;vertical-align:middle;margin-left:6px" onchange="upd(${i},'mau',this.value)"></td><td><input type="checkbox" ${s.tia ? 'checked' : ''} onchange="upd(${i},'tia',this.checked)"></td><td><input type="number" value="${s.heso}" onchange="upd(${i},'heso',this.value)"></td><td style="white-space:nowrap"><button class="sec" onclick="renameStaff(${i})">✎ Sửa tên</button> <button class="sec" onclick="delStaff(${i})">Xóa khỏi tháng</button></td></tr>`).join('') + '</table></div>';
   renderMobileEmployees();
 }
 async function renameStaff(i) {
@@ -3761,22 +3687,27 @@ function applyPeers() {
   });
 }
 async function liveReload() {
+  // Keep remote changes pending while this device has unsaved edits or an open editor.
   if (EDIT || DIRTY.size || SAVING || XCP || $('pop') || MOBILE_EDITOR) return false;
   const ae = document.activeElement;
   if (CUR === 'nv' && ae && $('t-nv') && $('t-nv').contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName)) return false;
   if (CUR === 'ql' && ae && $('t-ql') && $('t-ql').contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName)) return false;
+
   const sel = SEL ? { a: SEL.a.slice(), b: SEL.b.slice() } : null;
-  if (CUR === 'xc') {
-    await loadXCSuite();
-    return true;
-  }
-  if (CUR === 'nhap' || CUR === 'nv') {
+
+  // Tabs backed by the monthly dataset need a fresh snapshot before rendering.
+  if (CUR === 'nhap' || CUR === 'xc' || CUR === 'nv') {
     M = await run('getMonth', thang());
     buildRows();
   }
+
+  // Wait for each refresh to finish. A busy grid returns false so STALE remains
+  // set and the next polling cycle retries instead of silently dropping the update.
   if (CUR === 'nhap') {
     renderServiceRecords();
     if (sel && sel.b[0] < R.length && !isMobileView()) { SEL = sel; paintSel(); }
+  } else if (CUR === 'xc') {
+    renderXC();
   } else if (CUR === 'nv') {
     renderNV();
   } else if (CUR === 'ban') {
@@ -3786,11 +3717,17 @@ async function liveReload() {
     if (!(await GX.hh.reload())) return false;
     await loadCats();
     if (isMobileView()) renderMobileInventory();
-  } else if (CUR === 'db') await loadDashboard();
-  else if (CUR === 'crm') await loadCRM();
-  else if (CUR === 'fn') await loadFinance();
-  else if (CUR === 'bc') await loadBC();
-  else if (CUR === 'ql') await loadQL();
+  } else if (CUR === 'db') {
+    await loadDashboard();
+  } else if (CUR === 'crm') {
+    await loadCRM();
+  } else if (CUR === 'fn') {
+    await loadFinance();
+  } else if (CUR === 'bc') {
+    await loadBC();
+  } else if (CUR === 'ql') {
+    await loadQL();
+  }
   return true;
 }
 async function poll() {
@@ -4460,386 +4397,42 @@ async function doExport(mode) {
 }
 
 /* ===== Xếp ca làm ===== */
-const hrs = c => { const f = t => { const a = String(t).split(':').map(Number); return a[0] * 60 + (a[1] || 0); }, s = f(c.s), e = f(c.e), d = (e - s + 1440) % 1440; return s === e ? 0 : Math.round(d / 60 * 100) / 100; };
+const hrs = c => { const f = t => { const a = String(t).split(':').map(Number); return a[0] + (a[1] || 0) / 60; }, d = f(c.e) - f(c.s); return d > 0 ? Math.round(d * 100) / 100 : 0; };
 let XCT = null;
 function xc() { if (!M.xc || !M.xc.ca) M.xc = { ca: [{ id: 'a1', co: 'Cửa hàng 1', s: '08:00', e: '12:00' }, { id: 'a2', co: 'Cửa hàng 1', s: '13:00', e: '18:00' }, { id: 'a3', co: 'Cửa hàng 1', s: '18:00', e: '22:00' }], gan: {} }; return M.xc; }
-const xcSave = () => { clearTimeout(XCT); XCP = 1; XCT = setTimeout(() => run('saveXC', thang(), M.xc).catch(async e => { alert(e.message); await loadXCSuite(); }).finally(() => { XCP = 0; }), 600); };
+const xcSave = () => { clearTimeout(XCT); XCP = 1; XCT = setTimeout(() => run('saveXC', thang(), M.xc).catch(e => alert(e.message)).finally(() => { XCP = 0; }), 600); };
 const colorOf = n => (M.staff.find(s => s.ten === n) || { mau: '#e2e8f0' }).mau;
 const chips = a => a.map(nm => `<span class="chip" style="background:${esc(colorOf(nm))}">${esc(nm)}</span>`).join('');
 const gan = (d, id) => (((xc().gan[d] || {})[id]) || []).filter(nm => M.staff.some(s => s.ten === nm));
-/* ===== Xếp ca nhiều cửa hàng: giao diện và thao tác ===== */
-let XC_DATA = null, XC_TAB = 'schedule', XC_STORE_FILTER = '', XC_PREVIEW = null, XC_PAYROLL = null, XC_ACCOUNTS = [];
-function xcStatus(message, type) {
-  const el = $('xc-suite-status'); if (!el) return;
-  el.textContent = message || '';
-  el.style.color = type === 'error' ? '#b91c1c' : type === 'success' ? '#047857' : 'var(--text-muted)';
-}
-function xcCurrentStore() { return XC_STORE_FILTER || ''; }
-function xcActionStore() {
-  if (XC_STORE_FILTER) return XC_STORE_FILTER;
-  const stores = XC_DATA && XC_DATA.stores ? XC_DATA.stores : [];
-  return stores.length === 1 ? stores[0].id : '';
-}
-function xcStoreName(id) {
-  const s = (XC_DATA && XC_DATA.stores || []).find(x => x.id === id);
-  return s ? s.ten : 'Chưa xác định';
-}
-async function loadXCSuite() {
-  xcStatus('Đang tải dữ liệu xếp ca...');
-  try {
-    const month = thang();
-    const r = await run('getXCSuite', month);
-    M = await run('getMonth', month);
-    XC_DATA = r; XC_PREVIEW = null; XC_PAYROLL = null;
-    const ids = r.stores.map(s => s.id);
-    if (U.role === 'chu') {
-      if (XC_STORE_FILTER && ids.indexOf(XC_STORE_FILTER) < 0) XC_STORE_FILTER = '';
-    } else if (!XC_STORE_FILTER || ids.indexOf(XC_STORE_FILTER) < 0) {
-      XC_STORE_FILTER = ids[0] || '';
-    }
-    renderXCSuiteShell();
-    buildRows();
-    renderXC();
-    await renderXCSuiteTab();
-    xcStatus('');
-  } catch (e) {
-    XC_DATA = null;
-    $('xc-suite-panel').innerHTML = '<div class="xc-suite-empty">' + esc(e.message) + '</div>';
-    xcStatus(e.message, 'error');
-    const pick = $('xc-store-filter'); if (pick) pick.innerHTML = '';
-  }
-}
-function renderXCSuiteShell() {
-  if (!XC_DATA) return;
-  const select = $('xc-store-filter'), owner = U.role === 'chu';
-  select.innerHTML = (owner ? '<option value="">Tất cả cửa hàng</option>' : '') +
-    XC_DATA.stores.map(s => '<option value="' + esc(s.id) + '">' + esc(s.ten) + '</option>').join('');
-  select.value = XC_STORE_FILTER;
-  select.disabled = !owner && XC_DATA.stores.length <= 1;
-  $('xc-access-hint').textContent = owner ? 'Quyền xem: toàn hệ thống' : 'Quyền xem: ' + XC_DATA.stores.map(s => s.ten).join(', ');
-  const allowed = U.role === 'chu' || U.role === 'quanly';
-  document.querySelectorAll('#xc-suite-tabs [data-xctab]').forEach(b => {
-    const key = b.dataset.xctab;
-    const show = (key === 'schedule' || key === 'leave' || key === 'attendance') ||
-      (allowed && ['templates','payroll'].includes(key)) || (U.role === 'chu' && key === 'admin');
-    b.style.display = show ? '' : 'none';
-  });
-  if (U.role === 'nhanvien' && !['schedule','leave','attendance'].includes(XC_TAB)) XC_TAB = 'schedule';
-  document.querySelectorAll('#xc-suite-tabs [data-xctab]').forEach(b => b.classList.toggle('active', b.dataset.xctab === XC_TAB));
-}
-function xcStoreChanged(value) {
-  XC_STORE_FILTER = value || '';
-  XC_PREVIEW = null; XC_PAYROLL = null;
-  renderXC();
-  renderXCSuiteTab();
-}
-async function xcSetTab(key) {
-  if (!XC_DATA) return;
-  if (U.role === 'nhanvien' && !['schedule','leave','attendance'].includes(key)) return;
-  if (U.role !== 'chu' && U.role !== 'quanly' && ['templates','payroll','admin'].includes(key)) return;
-  if (U.role !== 'chu' && key === 'admin') return;
-  XC_TAB = key;
-  document.querySelectorAll('#xc-suite-tabs [data-xctab]').forEach(b => b.classList.toggle('active', b.dataset.xctab === key));
-  await renderXCSuiteTab();
-}
-async function renderXCSuiteTab() {
-  if (!XC_DATA) return;
-  const legacy = $('xc-out'), hint = $('xc-legacy-hint'), panel = $('xc-suite-panel');
-  if (XC_TAB === 'schedule' && U.role !== 'nhanvien') {
-    legacy.style.display = '';
-    hint.style.display = '';
-    panel.style.display = 'none';
-    renderXC();
-    return;
-  }
-  legacy.style.display = 'none'; hint.style.display = 'none'; panel.style.display = 'flex';
-  if (XC_TAB === 'schedule') renderXCEmployeeSchedule(panel);
-  else if (XC_TAB === 'templates') renderXCTemplates(panel);
-  else if (XC_TAB === 'leave') renderXCLeaves(panel);
-  else if (XC_TAB === 'attendance') renderXCAttendance(panel);
-  else if (XC_TAB === 'payroll') await renderXCPayroll(panel);
-  else if (XC_TAB === 'admin') await renderXCAdmin(panel);
-}
-function renderXCEmployeeSchedule(panel) {
-  const X = xc(), selected = XC_STORE_FILTER;
-  const ca = X.ca.filter(c => !selected || c.storeId === selected);
-  const y = Number(thang().slice(0,4)), m = Number(thang().slice(5,7));
-  const days = new Date(y,m,0).getDate();
-  let html = '<div class="xc-suite-card"><h4>Lịch làm việc của cửa hàng</h4><div class="xc-suite-list">';
-  let has = false;
-  for (let d=1; d<=days; d++) {
-    const rows = ca.map(c => {
-      const names = ((X.gan[d] || {})[c.id] || []);
-      return names.length ? '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(c.co) + ' · ' + esc(c.s) + '–' + esc(c.e) + '</b><span class="xc-suite-muted">' + esc(names.join(', ')) + '</span></div><span class="xc-suite-tag">' + String(hrs(c)) + ' giờ</span></div>' : '';
-    }).join('');
-    if (rows) { has = true; html += '<div><b>' + String(d).padStart(2,'0') + '/' + String(m).padStart(2,'0') + '/' + y + '</b>' + rows + '</div>'; }
-  }
-  html += has ? '</div></div>' : '<div class="xc-suite-empty">Chưa có ca được phân công trong tháng này.</div>';
-  panel.innerHTML = html;
-}
-function xcProfilesForStore(storeId) {
-  return (XC_DATA && XC_DATA.staff || []).filter(p => !storeId || p.mainStoreId === storeId || (p.storeIds || []).includes(storeId));
-}
-function xcTemplateStaffChecks(storeId, selected) {
-  const valid = xcProfilesForStore(storeId);
-  if (!valid.length) return '<p class="xc-suite-muted">Chưa có nhân viên được cấp quyền tại cửa hàng này.</p>';
-  return '<div class="xc-suite-checks">' + valid.map(p =>
-    '<label><input type="checkbox" data-xct-staff value="' + esc(p.ten) + '" ' + (selected && selected.indexOf(p.ten) >= 0 ? 'checked' : '') + '> ' + esc(p.ten) + (p.mainStoreId !== storeId ? ' · hỗ trợ' : '') + '</label>'
-  ).join('') + '</div>';
-}
-
-function renderXCTemplates(panel) {
-  const storeId = xcActionStore(), store = xcStoreName(storeId);
-  if (!storeId) { panel.innerHTML = '<div class="xc-suite-empty">Hãy chọn một cửa hàng cụ thể ở bộ lọc phía trên để tạo và áp dụng lịch mẫu.</div>'; return; }
-  const list = XC_DATA.templates.filter(x => x.storeId === storeId);
-  const y = Number(thang().slice(0,4)), m = Number(thang().slice(5,7)), last = new Date(y,m,0).getDate();
-  const start = thang() + '-01', end = thang() + '-' + String(last).padStart(2,'0');
-  panel.innerHTML =
-    '<div class="xc-suite-card"><h4>Tạo lịch mẫu · ' + esc(store) + '</h4>' +
-    '<div class="xc-suite-form">' +
-    '<label>Thứ trong tuần<select id="xc-t-day"><option value="1">Thứ Hai</option><option value="2">Thứ Ba</option><option value="3">Thứ Tư</option><option value="4">Thứ Năm</option><option value="5">Thứ Sáu</option><option value="6">Thứ Bảy</option><option value="0">Chủ Nhật</option></select></label>' +
-    '<label>Tên mẫu<input id="xc-t-name" placeholder="Ví dụ: Ca sáng"></label>' +
-    '<label>Giờ bắt đầu<input id="xc-t-start" type="time" value="08:00"></label>' +
-    '<label>Giờ kết thúc<input id="xc-t-end" type="time" value="12:00"></label>' +
-    '<label class="wide">Nhân viên mặc định' + xcTemplateStaffChecks(storeId, []) + '</label>' +
-    '</div><div class="xc-suite-actions"><button type="button" onclick="xcSaveTemplate()">Lưu lịch mẫu</button></div></div>' +
-    '<div class="xc-suite-card"><h4>Lịch mẫu đang dùng</h4><div class="xc-suite-list">' +
-    (list.length ? list.map((t,i) => '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(['CN','T2','T3','T4','T5','T6','T7'][t.weekday]) + ' · ' + esc(t.start) + '–' + esc(t.end) + '</b><span class="xc-suite-muted">' + esc(t.ten) + ' · ' + esc(t.staff.join(', ') || 'Chưa gán nhân viên') + '</span></div><button type="button" class="sec" data-template-index="' + i + '" onclick="xcDeleteTemplateAt(this)">Xóa</button></div>').join('') : '<div class="xc-suite-empty">Chưa có lịch mẫu ở cửa hàng này.</div>') +
-    '</div></div>' +
-    '<div class="xc-suite-card"><h4>Áp dụng lịch mẫu</h4><div class="xc-suite-form">' +
-    '<label>Từ ngày<input id="xc-t-from" type="date" value="' + start + '" min="' + start + '" max="' + end + '"></label>' +
-    '<label>Đến ngày<input id="xc-t-to" type="date" value="' + end + '" min="' + start + '" max="' + end + '"></label>' +
-    '</div><div class="xc-suite-actions"><button type="button" class="sec" onclick="xcPreviewTemplates()">Xem trước</button><button type="button" id="xc-t-apply" onclick="xcApplyTemplates()" disabled>Áp dụng lịch mẫu</button></div><div id="xc-t-preview"></div></div>';
-}
-function xcSaveTemplate() {
-  const storeId = xcActionStore(), staff = [...document.querySelectorAll('[data-xct-staff]:checked')].map(x => x.value);
-  run('saveXCTemplate', { storeId: storeId, weekday: $('xc-t-day').value, ten: $('xc-t-name').value, start: $('xc-t-start').value, end: $('xc-t-end').value, staff: staff })
-    .then(async () => { await loadXCSuite(); xcStatus('Đã lưu lịch mẫu.', 'success'); })
-    .catch(e => xcStatus(e.message, 'error'));
-}
-async function xcDeleteTemplateAt(button) {
-  const item = XC_DATA.templates[Number(button.dataset.templateIndex)];
-  if (!item || !await ask('Ngừng sử dụng lịch mẫu này?')) return;
-  try { await run('deleteXCTemplate', item.id); await loadXCSuite(); xcStatus('Đã xóa lịch mẫu.', 'success'); }
-  catch (e) { xcStatus(e.message, 'error'); }
-}
-async function xcPreviewTemplates() {
-  const storeId = xcActionStore(), box = $('xc-t-preview');
-  try {
-    const p = await run('previewXCTemplates', thang(), storeId, $('xc-t-from').value, $('xc-t-to').value);
-    XC_PREVIEW = p;
-    box.innerHTML = '<div class="xc-suite-kpis" style="margin-top:12px"><div class="xc-suite-kpi"><span>Phân công sẽ thêm</span><b>' + p.add + '</b></div><div class="xc-suite-kpi"><span>Ca giữ nguyên</span><b>' + p.keep + '</b></div><div class="xc-suite-kpi"><span>Bị bỏ qua</span><b>' + p.conflicts + '</b></div><div class="xc-suite-kpi"><span>Ca mới</span><b>' + p.shiftsAdded + '</b></div></div>' +
-      '<div class="xc-suite-list" style="margin-top:10px">' + p.items.map(x => '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(x.date) + ' · ' + esc(x.shift) + '</b><span class="xc-suite-muted">' + esc(x.staff || '') + '</span></div><span class="xc-suite-tag ' + (x.status === 'Sẽ bổ sung' ? 'good' : x.status === 'Giữ ca hiện có' ? '' : 'warn') + '">' + esc(x.status) + '</span></div>').join('') + '</div>';
-    $('xc-t-apply').disabled = p.add === 0 && p.shiftsAdded === 0;
-  } catch (e) { box.textContent = e.message; $('xc-t-apply').disabled = true; }
-}
-async function xcApplyTemplates() {
-  if (!XC_PREVIEW || !await ask('Xác nhận bổ sung các ca trống? Ca đã có nhân viên sẽ được giữ nguyên.')) return;
-  try {
-    const r = await run('applyXCTemplates', thang(), xcActionStore(), $('xc-t-from').value, $('xc-t-to').value);
-    await loadXCSuite();
-    xcStatus('Đã áp dụng: thêm ' + r.added + ' phân công, giữ ' + r.kept + ' ca; bỏ qua ' + r.conflicts + ' trường hợp.', 'success');
-  } catch (e) { xcStatus(e.message, 'error'); }
-}
-function renderXCLeaves(panel) {
-  const isEmployee = U.role === 'nhanvien';
-  const staff = XC_DATA.staff;
-  const today = TODAY + '-' + String(now.getDate()).padStart(2,'0');
-  const defaultDate = today.slice(0,7) === thang() ? today : thang() + '-01';
-  const rows = XC_DATA.leaves.slice().sort((a,b) => b.startDate.localeCompare(a.startDate));
-  panel.innerHTML =
-    '<div class="xc-suite-card"><h4>Tạo đơn nghỉ phép</h4><div class="xc-suite-form">' +
-    '<label>Nhân viên<select id="xc-l-staff" ' + (isEmployee ? 'disabled' : '') + '>' + staff.map(p => '<option value="' + esc(p.ten) + '">' + esc(p.ten) + '</option>').join('') + '</select></label>' +
-    '<label>Hình thức nghỉ<select id="xc-l-type" onchange="xcToggleLeaveTimes()"><option>Cả ngày</option><option>Theo giờ</option></select></label>' +
-    '<label>Từ ngày<input id="xc-l-from" type="date" value="' + defaultDate + '"></label>' +
-    '<label>Đến ngày<input id="xc-l-to" type="date" value="' + defaultDate + '"></label>' +
-    '<label id="xc-l-start-wrap" style="display:none">Từ giờ<input id="xc-l-start" type="time"></label>' +
-    '<label id="xc-l-end-wrap" style="display:none">Đến giờ<input id="xc-l-end" type="time"></label>' +
-    '<label class="wide">Lý do<textarea id="xc-l-reason" rows="2" placeholder="Lý do xin nghỉ"></textarea></label>' +
-    '</div><div class="xc-suite-actions"><button type="button" onclick="xcCreateLeave()">Gửi đơn nghỉ</button><span class="xc-suite-muted">Nghỉ phép không hưởng lương.</span></div></div>' +
-    '<div class="xc-suite-card"><h4>Danh sách đơn nghỉ</h4><div class="xc-suite-list">' +
-    (rows.length ? rows.map((l,i) => '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(l.staffName) + ' · ' + esc(l.startDate) + (l.endDate !== l.startDate ? ' → ' + esc(l.endDate) : '') + '</b><span class="xc-suite-muted">' + esc(l.type) + (l.startTime ? ' · ' + esc(l.startTime) + '–' + esc(l.endTime) : '') + ' · ' + esc(l.reason) + '</span><span class="xc-suite-muted">Người duyệt: ' + esc(l.approver || 'Chưa có') + '</span></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px"><span class="xc-suite-tag ' + (l.status === 'Đã duyệt' ? 'good' : l.status === 'Từ chối' ? 'bad' : 'warn') + '">' + esc(l.status) + '</span>' + (!isEmployee && l.status === 'Chờ duyệt' ? ((U.role === 'chu' || (U.role === 'quanly' && l.storeIds.length && l.storeIds.every(id => XC_DATA.user.storeIds.includes(id))) ) ? '<div class="xc-suite-actions"><button type="button" data-leave-index="' + i + '" data-decision="Đã duyệt" onclick="xcReviewLeaveAt(this)">Duyệt</button><button type="button" class="sec" data-leave-index="' + i + '" data-decision="Từ chối" onclick="xcReviewLeaveAt(this)">Từ chối</button></div>' : '<span class="xc-suite-muted">Chờ chủ shop duyệt do liên quan nhiều cửa hàng</span>') : '') + '</div></div>').join('') : '<div class="xc-suite-empty">Chưa có đơn nghỉ phép.</div>') +
-    '</div></div>';
-}
-function xcToggleLeaveTimes() {
-  const show = $('xc-l-type').value === 'Theo giờ';
-  $('xc-l-start-wrap').style.display = show ? '' : 'none'; $('xc-l-end-wrap').style.display = show ? '' : 'none';
-}
-async function xcCreateLeave() {
-  try {
-    await run('createLeaveRequest', { staffName: $('xc-l-staff').value, startDate: $('xc-l-from').value, endDate: $('xc-l-to').value, type: $('xc-l-type').value, startTime: $('xc-l-start').value, endTime: $('xc-l-end').value, reason: $('xc-l-reason').value });
-    await loadXCSuite(); xcStatus('Đã gửi đơn nghỉ phép. Chờ chủ shop hoặc quản lý xử lý.', 'success');
-  } catch (e) { xcStatus(e.message, 'error'); }
-}
-async function xcReviewLeaveAt(button) {
-  const l = XC_DATA.leaves[Number(button.dataset.leaveIndex)];
-  if (!l) return;
-  const note = prompt('Ghi chú duyệt (có thể để trống):', '') || '';
-  try { await run('reviewLeaveRequest', l.id, button.dataset.decision, note); await loadXCSuite(); xcStatus('Đã cập nhật trạng thái đơn nghỉ.', 'success'); }
-  catch (e) { xcStatus(e.message, 'error'); }
-}
-function renderXCAttendance(panel) {
-  const y = Number(thang().slice(0,4)), m = Number(thang().slice(5,7)), last = new Date(y,m,0).getDate();
-  const today = TODAY + '-' + String(now.getDate()).padStart(2,'0');
-  const d = today.slice(0,7) === thang() ? today : thang() + '-01';
-  const storeId = xcActionStore();
-  panel.innerHTML = '<div class="xc-suite-card"><h4>Chấm công theo ca</h4><div class="xc-suite-form"><label>Ngày làm việc<input id="xc-a-date" type="date" value="' + d + '" min="' + thang() + '-01" max="' + thang() + '-' + String(last).padStart(2,'0') + '" onchange="xcRefreshAttendance()"></label><label>Cửa hàng<select id="xc-a-store" onchange="xcRefreshAttendance()">' + XC_DATA.stores.map(s => '<option value="' + esc(s.id) + '" ' + (s.id === storeId ? 'selected' : '') + '>' + esc(s.ten) + '</option>').join('') + '</select></label></div><div id="xc-a-list" class="xc-suite-list" style="margin-top:12px"></div></div>';
-  renderXCAttendanceRows();
-}
-function xcRefreshAttendance() {
-  renderXCAttendanceRows();
-}
-function renderXCAttendanceRows() {
-  const box = $('xc-a-list'); if (!box) return;
-  const date = $('xc-a-date').value, storeId = $('xc-a-store').value, day = Number(date.slice(8,10));
-  const X = xc(), ca = X.ca.filter(c => c.storeId === storeId);
-  const records = XC_DATA.attendance, own = XC_DATA.staff;
-  let html = '', count = 0;
-  ca.forEach(c => {
-    const names = (X.gan[day] || {})[c.id] || [];
-    if (!names.length) return;
-    html += '<div class="xc-suite-card"><h4>' + esc(c.s) + '–' + esc(c.e) + ' · ' + esc(xcStoreName(storeId)) + '</h4><div class="xc-suite-list">';
-    names.forEach(name => {
-      if (!own.some(p => p.ten === name)) return;
-      const record = records.find(r => r.date === date && r.storeId === storeId && r.shiftId === c.id && r.staffName === name);
-      const status = !record ? 'Chưa chấm công' : record.clockIn && record.clockOut ? 'Hoàn tất' : record.clockIn ? 'Đang làm' : record.clockOut ? 'Thiếu chấm công' : 'Chưa chấm công';
-      count++;
-      html += '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(name) + '</b><span class="xc-suite-muted">' +
-        'Vào: ' + (record && record.clockIn ? esc(new Date(record.clockIn).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})) : '—') +
-        ' · Ra: ' + (record && record.clockOut ? esc(new Date(record.clockOut).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})) : '—') +
-        '</span><span class="xc-suite-tag ' + (status === 'Hoàn tất' ? 'good' : status === 'Đang làm' ? 'warn' : '') + '">' + status + '</span></div>' +
-        '<div class="xc-suite-actions">' +
-        (!record || !record.clockIn ? '<button type="button" data-date="' + esc(date) + '" data-store="' + esc(storeId) + '" data-shift="' + esc(c.id) + '" data-staff="' + esc(name) + '" data-action="in" onclick="xcClockFrom(this)">Vào ca</button>' : '') +
-        (record && record.clockIn && !record.clockOut ? '<button type="button" data-date="' + esc(date) + '" data-store="' + esc(storeId) + '" data-shift="' + esc(c.id) + '" data-staff="' + esc(name) + '" data-action="out" onclick="xcClockFrom(this)">Ra ca</button>' : '') +
-        (record && U.role !== 'nhanvien' ? '<button type="button" class="sec" data-attendance-id="' + esc(record.id) + '" onclick="xcEditAttendanceFrom(this)">Sửa</button>' : '') +
-        '</div></div>';
-    });
-    html += '</div></div>';
-  });
-  box.innerHTML = count ? html : '<div class="xc-suite-empty">Không có ca được phân công cho nhân viên thuộc phạm vi này trong ngày đã chọn.</div>';
-}
-async function xcClockFrom(button) {
-  try {
-    await run('clockXCAttendance', button.dataset.date, button.dataset.store, button.dataset.shift, button.dataset.staff, button.dataset.action);
-    await loadXCSuite(); xcStatus(button.dataset.action === 'in' ? 'Đã ghi nhận giờ vào ca.' : 'Đã ghi nhận giờ ra ca.', 'success');
-  } catch (e) { xcStatus(e.message, 'error'); }
-}
-async function xcEditAttendanceFrom(button) {
-  const r = XC_DATA.attendance.find(x => x.id === button.dataset.attendanceId); if (!r) return;
-  const fmt = ts => ts ? new Date(ts).toLocaleString('sv-SE').replace(' ','T').slice(0,16) : '';
-  const ci = prompt('Giờ vào (YYYY-MM-DDTHH:mm)',fmt(r.clockIn)); if (ci === null) return;
-  const co = prompt('Giờ ra (YYYY-MM-DDTHH:mm; để trống nếu chưa ra)',fmt(r.clockOut)); if (co === null) return;
-  const note = prompt('Lý do điều chỉnh:',r.note || '') || '';
-  try { await run('updateXCAttendance',r.id,ci,co,note); await loadXCSuite(); xcStatus('Đã điều chỉnh bản ghi chấm công.', 'success'); }
-  catch (e) { xcStatus(e.message, 'error'); }
-}
-async function renderXCPayroll(panel) {
-  panel.innerHTML = '<div class="xc-suite-card">Đang tính giờ và lương thực tế...</div>';
-  try {
-    XC_PAYROLL = await run('getXCPayroll', thang(), xcCurrentStore());
-    const r = XC_PAYROLL, t = r.totals;
-    panel.innerHTML =
-      '<div class="xc-suite-kpis">' +
-      '<div class="xc-suite-kpi"><span>Nhân viên</span><b>' + t.staff + '</b></div>' +
-      '<div class="xc-suite-kpi"><span>Giờ theo lịch</span><b>' + t.scheduledHours + '</b></div>' +
-      '<div class="xc-suite-kpi"><span>Giờ chấm công</span><b>' + t.actualHours + '</b></div>' +
-      '<div class="xc-suite-kpi"><span>Giờ tính lương</span><b>' + t.paidHours + '</b></div>' +
-      '</div><div class="xc-suite-card"><h4>Đối chiếu giờ làm và lương · Tháng ' + esc(thang()) + '</h4>' +
-      '<p class="xc-suite-muted">Lương theo công = giờ chấm công hợp lệ sau khi trừ thời gian nghỉ phép đã duyệt × mức lương/giờ. Nghỉ phép không hưởng lương. Bản ghi thiếu giờ vào hoặc giờ ra chưa được tính.</p>' +
-      '<div class="xc-suite-kpi" style="margin:10px 0"><span>Tổng lương theo công</span><b>' + money(t.salary) + '</b></div>' +
-      '<div class="xc-suite-table-wrap"><table class="xc-suite-table"><thead><tr><th>Nhân viên</th><th>Giờ theo lịch</th><th>Giờ chấm công</th><th>Giờ tính lương</th><th>Chênh lệch</th><th>Lương/giờ</th><th>Lương theo công</th><th>Ca thiếu dữ liệu</th></tr></thead><tbody>' +
-      r.rows.map(x => '<tr><td><b>' + esc(x.ten) + '</b><br><span class="xc-suite-muted">' + esc(!xcCurrentStore() ? 'Cửa hàng chính: ' + xcStoreName(x.mainStoreId) : x.mainStoreId === xcCurrentStore() ? 'Cửa hàng chính' : 'Nhân viên hỗ trợ') + '</span></td><td>' + x.scheduledHours + '</td><td>' + x.actualHours + '</td><td>' + x.paidHours + '</td><td>' + x.delta + '</td><td>' + money(x.rate) + '</td><td><b>' + money(x.salary) + '</b></td><td>' + (x.missing ? '<span class="xc-suite-tag warn">' + x.missing + '</span>' : '0') + '</td></tr>').join('') +
-      '</tbody></table></div></div>';
-  } catch (e) { panel.innerHTML = '<div class="xc-suite-empty">' + esc(e.message) + '</div>'; }
-}
-async function renderXCAdmin(panel) {
-  if (U.role !== 'chu') { panel.innerHTML = '<div class="xc-suite-empty">Chỉ chủ cửa hàng được quản lý cửa hàng và hồ sơ nhân sự.</div>'; return; }
-  try { const a = await run('listManagers'); XC_ACCOUNTS = a.list.filter(x => x.role === 'nhanvien'); } catch (e) { XC_ACCOUNTS = []; }
-  const stores = XC_DATA.stores, profiles = XC_DATA.staff;
-  panel.innerHTML =
-    '<div class="xc-suite-card"><h4>Quản lý cửa hàng</h4><div class="xc-suite-form"><label>Tên cửa hàng mới<input id="xc-new-store-name" placeholder="Ví dụ: Cửa hàng 2"></label><label>Địa chỉ<input id="xc-new-store-address" placeholder="Địa chỉ (không bắt buộc)"></label></div><div class="xc-suite-actions"><button type="button" onclick="xcCreateStore()">Thêm cửa hàng</button></div><div class="xc-suite-list" style="margin-top:12px">' +
-    stores.map((s,i) => '<div class="xc-suite-row"><div class="xc-suite-row-main"><b>' + esc(s.ten) + '</b><span class="xc-suite-muted">' + esc(s.diaChi || 'Chưa nhập địa chỉ') + '</span></div><button class="sec" type="button" data-store-index="' + i + '" onclick="xcEditStoreAt(this)">Sửa</button></div>').join('') +
-    '</div></div>' +
-    '<div class="xc-suite-card"><h4>Cửa hàng chính và cửa hàng được phép làm việc</h4><p class="xc-suite-muted">Một nhân viên có một cửa hàng chính và có thể được cấp quyền hỗ trợ ở nhiều cửa hàng khác.</p><div class="xc-suite-list">' +
-    profiles.map((p,i) => '<div class="xc-suite-row" style="align-items:flex-start"><div class="xc-suite-row-main" style="width:100%"><b>' + esc(p.ten) + '</b><label class="xc-suite-field">Cửa hàng chính<select id="xc-prof-main-' + i + '">' + stores.map(s => '<option value="' + esc(s.id) + '" ' + (s.id === p.mainStoreId ? 'selected' : '') + '>' + esc(s.ten) + '</option>').join('') + '</select></label><div class="xc-suite-checks" style="margin-top:8px">' + stores.map(s => '<label><input type="checkbox" data-xc-prof-store="' + i + '" value="' + esc(s.id) + '" ' + ((p.storeIds || []).includes(s.id) ? 'checked' : '') + '> ' + esc(s.ten) + '</label>').join('') + '</div><label class="xc-suite-field" style="margin-top:8px">Tài khoản nhân viên<select id="xc-prof-account-' + i + '"><option value="">Chưa liên kết</option>' + XC_ACCOUNTS.map(a => '<option value="' + esc(a.ma) + '" ' + (a.ma === p.accountId ? 'selected' : '') + '>' + esc(a.ten) + ' (@' + esc(a.ma) + ')</option>').join('') + '</select></label><div class="xc-suite-actions"><button type="button" data-profile-index="' + i + '" onclick="xcSaveStaffProfileFrom(this)">Lưu hồ sơ</button></div></div></div>').join('') +
-    '</div></div>';
-}
-async function xcCreateStore() {
-  const ten = $('xc-new-store-name').value.trim(), diaChi = $('xc-new-store-address').value.trim();
-  try { await run('saveStore',{ten:ten,diaChi:diaChi,active:true}); await loadXCSuite(); await xcSetTab('admin'); xcStatus('Đã thêm cửa hàng. Hãy cấp nhân viên và quản lý vào cửa hàng mới.', 'success'); }
-  catch (e) { xcStatus(e.message, 'error'); }
-}
-async function xcEditStoreAt(button) {
-  const s = XC_DATA.stores[Number(button.dataset.storeIndex)]; if (!s) return;
-  const ten = prompt('Tên cửa hàng:',s.ten); if (ten === null) return;
-  const diaChi = prompt('Địa chỉ:',s.diaChi || ''); if (diaChi === null) return;
-  try { await run('saveStore',{id:s.id,ten:ten,diaChi:diaChi,active:true}); await loadXCSuite(); await xcSetTab('admin'); xcStatus('Đã cập nhật cửa hàng.', 'success'); }
-  catch (e) { xcStatus(e.message, 'error'); }
-}
-async function xcSaveStaffProfileFrom(button) {
-  const index = Number(button.dataset.profileIndex), p = XC_DATA.staff[index];
-  if (!p) return;
-  const main = $('xc-prof-main-' + index).value;
-  const ids = [...document.querySelectorAll('[data-xc-prof-store="' + index + '"]:checked')].map(x => x.value);
-  try {
-    await run('saveStaffProfile',{id:p.id,ten:p.ten,mainStoreId:main,storeIds:ids,accountId:$('xc-prof-account-' + index).value,active:true},thang());
-    await loadXCSuite(); await xcSetTab('admin'); xcStatus('Đã lưu quyền làm việc cho ' + p.ten + '.', 'success');
-  } catch (e) { xcStatus(e.message, 'error'); }
-}
-
 function renderXC() {
-  const X = xc(), y = +thang().slice(0, 4), m = +thang().slice(5), n = new Date(y, m, 0).getDate(), WD = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
-  const ca = X.ca.filter(c => !XC_STORE_FILTER || c.storeId === XC_STORE_FILTER);
+  const X = xc(), y = +thang().slice(0, 4), m = +thang().slice(5), n = new Date(y, m, 0).getDate(), WD = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'], g = [];
   $('xc-title').textContent = 'Xếp ca làm Tháng ' + m + ' Năm ' + y; loadXCPub();
-  const groups = [];
-  ca.forEach(c => {
-    const store = c.storeId || '';
-    if (groups.length && groups[groups.length - 1].storeId === store) groups[groups.length - 1].count++;
-    else groups.push({ storeId: store, count: 1, id: c.id, name: c.co });
-  });
-  const canEditStore = U.role === 'chu';
-  const addDisabled = U.role === 'nhanvien' || !xcActionStore();
-  let h = '<table class="xc"><tr><th rowspan="2">Thứ</th><th rowspan="2">Ngày</th>' +
-    groups.map(x => '<th colspan="' + x.count + '" class="cs" ' + (canEditStore ? 'data-shift="' + esc(x.id) + '" onclick="editCoFrom(this)" title="Chuyển ca sang cửa hàng khác"' : '') + '>' + esc(x.name || '(cơ sở)') + (canEditStore ? ' ✎' : '') + '</th>').join('') +
-    '<th rowspan="2"><button type="button" ' + (addDisabled ? 'disabled title="Chọn một cửa hàng trước"' : '') + ' onclick="addCa()">＋ Ca</button></th></tr><tr>' +
-    ca.map(c => '<th><input type="time" value="' + esc(c.s) + '" data-shift="' + esc(c.id) + '" data-field="s" onchange="caTFrom(this)"><br><input type="time" value="' + esc(c.e) + '" data-shift="' + esc(c.id) + '" data-field="e" onchange="caTFrom(this)"><br><small id="h-' + esc(c.id) + '">(' + hrs(c) + 'h)</small> <b class="dx" data-shift="' + esc(c.id) + '" onclick="delCaFrom(this)">✕</b></th>').join('') + '</tr>';
+  X.ca.forEach(c => { if (g.length && g[g.length - 1].co === c.co) g[g.length - 1].n++; else g.push({ co: c.co, n: 1, id: c.id }); });
+  let h = '<table class="xc"><tr><th rowspan="2">Thứ</th><th rowspan="2">Ngày</th>' + g.map(x => `<th colspan="${x.n}" class="cs" onclick="editCo('${x.id}')">${esc(x.co || '(cơ sở)')} ✎</th>`).join('') + '<th rowspan="2"><button onclick="addCa()">＋ Ca</button></th></tr><tr>' +
+    X.ca.map(c => `<th><input type="time" value="${c.s}" onchange="caT('${c.id}','s',this.value)"><br><input type="time" value="${c.e}" onchange="caT('${c.id}','e',this.value)"><br><small id="h-${c.id}">(${hrs(c)}h)</small> <b class="dx" onclick="delCa('${c.id}')">✕</b></th>`).join('') + '</tr>';
   for (let d = 1; d <= n; d++) {
     const w = new Date(y, m - 1, d).getDay(), cl = w === 6 ? 'sat' : w === 0 ? 'sun' : '';
-    h += '<tr><td class="' + cl + '">' + WD[w] + '</td><td class="' + cl + '">' + String(d).padStart(2, '0') + '</td>' +
-      ca.map(c => '<td class="xcell" data-day="' + d + '" data-shift="' + esc(c.id) + '" onclick="pickCell(this)">' + chips(gan(d, c.id)) + '</td>').join('') + '<td></td></tr>';
+    h += `<tr><td class="${cl}">${WD[w]}</td><td class="${cl}">${String(d).padStart(2, '0')}</td>` + X.ca.map(c => `<td class="xcell" onclick="pick(${d},'${c.id}',this)">${chips(gan(d, c.id))}</td>`).join('') + '<td></td></tr>';
   }
-  $('xc-sch').innerHTML = h + '</table>';
-  renderSal(); renderMobileSchedule();
+  $('xc-sch').innerHTML = h + '</table>'; renderSal(); renderMobileSchedule();
 }
 function renderSal() {
-  const X = xc(), n = new Date(+thang().slice(0, 4), +thang().slice(5), 0).getDate();
-  const ca = X.ca.filter(c => !XC_STORE_FILTER || c.storeId === XC_STORE_FILTER);
-  const eligible = xcProfilesForStore(XC_STORE_FILTER), names = eligible.map(p => p.ten);
-  let total = 0;
-  const rows = M.staff.filter(st => names.includes(st.ten)).map((st, i) => {
-    let hours = 0, shifts = 0;
-    ca.forEach(c => { for (let d = 1; d <= n; d++) if (gan(d, c.id).includes(st.ten)) { hours += hrs(c); shifts++; } });
-    const pay = hours * (+st.heso || 0); total += pay;
-    const index = M.staff.indexOf(st);
-    return '<tr><td>' + (i + 1) + '</td><td>' + chips([st.ten]) + '</td><td><input type="number" value="' + (+st.heso || 0) + '" style="width:80px" data-staff-index="' + index + '" onchange="updateWageFrom(this)"></td><td class="r">' + Math.round(hours * 100) / 100 + '</td><td class="r">' + shifts + '</td><td class="r">' + money(pay) + '</td><td><b class="dx" data-staff-index="' + index + '" onclick="deleteStaffFromSchedule(this)">✕</b></td></tr>';
+  const X = xc(), n = new Date(+thang().slice(0, 4), +thang().slice(5), 0).getDate(); let tot = 0;
+  const rows = M.staff.map((s, i) => {
+    let gio = 0, ca = 0; X.ca.forEach(c => { for (let d = 1; d <= n; d++) if (gan(d, c.id).indexOf(s.ten) >= 0) { gio += hrs(c); ca++; } });
+    const l = gio * (+s.heso || 0); tot += l;
+    return `<tr><td>${i + 1}</td><td>${chips([s.ten])}</td><td><input type="number" value="${s.heso}" style="width:80px" onchange="upd(${i},'heso',this.value).then(renderSal)"></td><td class="r">${Math.round(gio * 100) / 100}</td><td class="r">${ca}</td><td class="r">${money(l)}</td><td><b class="dx" onclick="delStaff(${i})">✕</b></td></tr>`;
   }).join('');
-  $('xc-sal').innerHTML = '<table class="t"><tr><th>STT</th><th>Tên</th><th>Lương/giờ</th><th class="r">Giờ</th><th class="r">Ca</th><th class="r">Lương theo lịch</th><th></th></tr>' + rows +
-    '<tr><td colspan="5"><b>Tổng lương dự kiến theo lịch</b></td><td class="r"><b>' + money(total) + '</b></td><td></td></tr></table>' +
-    (U.role === 'nhanvien' ? '' : '<p style="margin-top:10px"><button class="sec" onclick="addStaffQuick()">＋ Thêm nhân viên</button></p>');
+  $('xc-sal').innerHTML = '<table class="t"><tr><th>STT</th><th>Tên</th><th>Lương/giờ</th><th class="r">Giờ</th><th class="r">Ca</th><th class="r">Tạm tính</th><th></th></tr>' + rows + `<tr><td colspan="5"><b>Tổng lương dự kiến</b></td><td class="r"><b>${money(tot)}</b></td><td></td></tr></table><p style="margin-top:10px"><button class="sec" onclick="addStaffQuick()">＋ Thêm nhân viên</button></p>`;
 }
 const closePop = () => { const p = $('pop'); if (p) p.remove(); };
 document.addEventListener('mousedown', e => { if (!e.target.closest('#pop,.xcell')) closePop(); });
-function pickCell(td) { pick(Number(td.dataset.day), td.dataset.shift, td); }
 function pick(d, id, td) {
-  if (U.role === 'nhanvien') return;
-  const shift = xc().ca.find(c => c.id === id); if (!shift) return;
-  closePop();
-  const allowed = xcProfilesForStore(shift.storeId), cur = gan(d, id), p = document.createElement('div');
-  p.id = 'pop'; p.className = 'pop';
-  p.innerHTML = allowed.map(st => '<label style="background:' + esc(st.mau || '#e2e8f0') + '"><input type="checkbox" value="' + esc(st.ten) + '" ' + (cur.includes(st.ten) ? 'checked' : '') + '> ' + esc(st.ten) + (st.mainStoreId !== shift.storeId ? ' · hỗ trợ' : '') + '</label>').join('') || 'Chưa có nhân viên được cấp quyền tại cửa hàng này';
+  closePop(); const X = xc(), cur = gan(d, id), p = document.createElement('div'); p.id = 'pop'; p.className = 'pop';
+  p.innerHTML = M.staff.map(s => `<label style="background:${esc(s.mau)}"><input type="checkbox" value="${esc(s.ten)}" ${cur.indexOf(s.ten) >= 0 ? 'checked' : ''}> ${esc(s.ten)}</label>`).join('') || 'Chưa có nhân viên';
   p.onchange = () => {
     const v = [...p.querySelectorAll('input:checked')].map(i => i.value);
-    const X = xc(); X.gan[d] = X.gan[d] || {};
+    X.gan[d] = X.gan[d] || {};
     if (v.length) X.gan[d][id] = v; else delete X.gan[d][id];
     td.innerHTML = chips(v); xcSave(); renderSal();
   };
@@ -4848,53 +4441,17 @@ function pick(d, id, td) {
   p.style.top = Math.max(0, Math.min(r.bottom, innerHeight - 260)) + 'px';
   document.body.appendChild(p);
 }
-function editCoFrom(button) { editCo(button.dataset.shift); }
 function editCo(id) {
-  if (U.role !== 'chu') return;
-  const c = xc().ca.find(x => x.id === id); if (!c) return;
-  const options = (XC_DATA.stores || []).filter(st => st.active);
-  const list = options.map((st,i) => (i + 1) + '. ' + st.ten).join(' / ');
-  const choice = prompt('Chuyển các ca cùng nhóm sang cửa hàng (nhập số): ' + list, String(Math.max(1, options.findIndex(st => st.id === c.storeId) + 1)));
-  if (choice === null) return;
-  const dest = options[Number(choice) - 1]; if (!dest) { alert('Lựa chọn cửa hàng không hợp lệ.'); return; }
-  const X = xc(), oldStoreId = c.storeId;
-  X.ca.forEach(item => { if (item.storeId === oldStoreId && item.co === c.co) { item.storeId = dest.id; item.co = dest.ten; } });
+  const X = xc(), c = X.ca.find(x => x.id === id), nn = prompt('Tên cơ sở', c.co); if (nn == null) return;
+  const old = c.co; let a = X.ca.indexOf(c), b = a;
+  while (a > 0 && X.ca[a - 1].co === old) a--;
+  while (b < X.ca.length - 1 && X.ca[b + 1].co === old) b++;
+  for (let k = a; k <= b; k++) X.ca[k].co = nn.trim();
   xcSave(); renderXC();
 }
-function addCa() {
-  if (U.role === 'nhanvien') return;
-  const storeId = xcActionStore();
-  if (!storeId) { alert('Hãy chọn một cửa hàng cụ thể ở bộ lọc phía trên trước khi thêm ca.'); return; }
-  const store = XC_DATA.stores.find(st => st.id === storeId); if (!store) return;
-  const X = xc();
-  X.ca.push({ id: 'a' + Date.now(), co: store.ten, storeId: store.id, s: '08:00', e: '12:00' });
-  xcSave(); renderXC();
-}
-function delCaFrom(button) { delCa(button.dataset.shift); }
-async function delCa(id) {
-  if (U.role === 'nhanvien' || !await ask('Xóa ca này và các phân công trong ca?')) return;
-  const X = xc(); X.ca = X.ca.filter(c => c.id !== id);
-  Object.keys(X.gan).forEach(d => delete X.gan[d][id]);
-  xcSave(); renderXC();
-}
-function caTFrom(input) { caT(input.dataset.shift, input.dataset.field, input.value); }
-function caT(id, field, value) {
-  if (U.role === 'nhanvien') return;
-  const c = xc().ca.find(x => x.id === id); if (!c) return;
-  c[field] = value; const el = $('h-' + id); if (el) el.textContent = '(' + hrs(c) + 'h)';
-  xcSave(); renderSal();
-}
-async function updateWageFrom(input) {
-  const i = Number(input.dataset.staffIndex);
-  try { await upd(i, 'heso', input.value); renderSal(); }
-  catch (e) { alert(e.message); }
-}
-async function deleteStaffFromSchedule(button) {
-  if (U.role !== 'chu' && U.role !== 'quanly') return;
-  await delStaff(Number(button.dataset.staffIndex));
-  renderSal();
-}
-
+function addCa() { const X = xc(), l = X.ca[X.ca.length - 1]; X.ca.push({ id: 'a' + Date.now(), co: l ? l.co : '', s: '08:00', e: '12:00' }); xcSave(); renderXC(); }
+async function delCa(id) { if (!await ask('Xóa ca này và các phân công trong ca?')) return; const X = xc(); X.ca = X.ca.filter(c => c.id !== id); Object.keys(X.gan).forEach(d => delete X.gan[d][id]); xcSave(); renderXC(); }
+function caT(id, f, v) { const c = xc().ca.find(c => c.id === id); c[f] = v; const e = $('h-' + id); if (e) e.textContent = '(' + hrs(c) + 'h)'; xcSave(); renderSal(); }
 async function loadXCPub() {
   try {
     const r = await run('getXCPublic');
@@ -4931,29 +4488,21 @@ const TABS = [
   ['io', 'Nhập/Xuất dữ liệu'],
   ['bc', 'Báo cáo']
 ], ROLEN = { chu: 'Chủ cửa hàng', quanly: 'Quản lý', nhanvien: 'Nhân viên' };
-let MG = [], MGSTORES = [];
+let MG = [];
 
 async function loadQL() {
   loadSess(); loadFolder();
-  try { const r = await run('listManagers'); $('q-rate').value = r.rate; MG = r.list; MGSTORES = r.stores || []; drawMg(); }
+  try { const r = await run('listManagers'); $('q-rate').value = r.rate; MG = r.list; drawMg(); }
   catch (e) { $('q-err').textContent = e.message; }
 }
 
 function drawMg() {
-  const head = '<table class="t"><tr><th>ID</th><th>Tên</th><th>Vai trò</th><th>Phân quyền</th><th>Trạng thái</th></tr>';
-  const rows = MG.map((s, i) => {
-    const main = '<tr><td style="cursor:pointer;color:var(--primary);font-weight:600" onclick="fillQi(' + i + ')">' + esc(s.ma) + '</td><td>' + esc(s.ten) + '</td><td>' + esc(ROLEN[s.role] || s.role) + '</td><td>' +
-      (s.role === 'chu' ? '<span class="badge b-indigo">Toàn quyền</span>' : '<button class="sec" onclick="permOpen(' + i + ')" style="padding:4px 10px">Phân quyền</button>') +
-      '</td><td><span class="badge ' + (s.active ? 'b-green' : 'b-red') + '">' + (s.active ? 'Hoạt động' : 'Khóa') + '</span></td></tr>';
-    if (s.role === 'chu') return main;
-    const perms = TABS.map(t => '<label style="display:inline-flex;align-items:center;gap:4px;margin:8px 16px 0 0;cursor:pointer"><input type="checkbox" data-t="' + t[0] + '" ' + ((s.perm || []).includes(t[0]) ? 'checked' : '') + '> ' + t[1] + '</label>').join('');
-    const stores = s.role === 'quanly' ? '<div style="margin-top:12px"><b>Quản lý được phép truy cập các cửa hàng:</b><br>' +
-      MGSTORES.map(st => '<label style="display:inline-flex;align-items:center;gap:4px;margin:8px 16px 0 0;cursor:pointer"><input type="checkbox" data-store="' + esc(st.id) + '" ' + ((s.storeIds || []).includes(st.id) ? 'checked' : '') + '> ' + esc(st.ten) + '</label>').join('') +
-      '</div>' : '<p class="hint">Tài khoản nhân viên được giới hạn theo cửa hàng được phân công trong hồ sơ nhân sự.</p>';
-    return main + '<tr id="pm-' + i + '" style="display:none"><td colspan="5" style="background:#f8fafc;padding:12px 16px"><b>Cho phép ' + esc(s.ten) + ' truy cập các phân hệ:</b><br>' + perms + stores + '<br><button onclick="permSave(' + i + ')" style="margin-top:10px">Lưu phân quyền</button></td></tr>';
-  }).join('');
-  $('q-list').innerHTML = head + rows + '</table><small class="hint">Bấm vào cột ID để điền thông tin tài khoản vào biểu mẫu. Với quản lý, phần Phân quyền cũng dùng để gán cửa hàng được phụ trách.</small>';
+  $('q-list').innerHTML = `<table class="t"><tr><th>ID</th><th>Tên</th><th>Vai trò</th><th>Phân quyền</th><th>Trạng thái</th></tr>` + MG.map((s, i) =>
+    `<tr><td style="cursor:pointer;color:var(--primary);font-weight:600" onclick="fillQi(${i})">${esc(s.ma)}</td><td>${esc(s.ten)}</td><td>${ROLEN[s.role] || s.role}</td><td>${s.role === 'chu' ? '<span class="badge b-indigo">Toàn quyền</span>' : `<button class="sec" onclick="permOpen(${i})" style="padding:4px 10px">Phân quyền</button>`}</td><td><span class="badge ${s.active ? 'b-green' : 'b-red'}">${s.active ? 'Hoạt động' : 'Khóa'}</span></td></tr>` +
+    (s.role === 'chu' ? '' : `<tr id="pm-${i}" style="display:none"><td colspan="5" style="background:#f8fafc;padding:12px 16px"><b>Cho phép ${esc(s.ten)} truy cập các phân hệ:</b><br>${TABS.map(t => `<label style="display:inline-flex;align-items:center;gap:4px;margin:8px 16px 0 0;cursor:pointer"><input type="checkbox" data-t="${t[0]}" ${(s.perm || []).includes(t[0]) ? 'checked' : ''}> ${t[1]}</label>`).join('')}<br><button onclick="permSave(${i})" style="margin-top:10px">Lưu phân quyền</button></td></tr>`)
+  ).join('') + '</table><small class="hint">Bấm vào cột ID để điền thông tin tài khoản vào biểu mẫu bên dưới.</small>';
 }
+
 function fillQi(i) {
   const s = MG[i];
   $('q-ma').value = s.ma; $('q-ten').value = s.ten; $('q-pin').value = '';
@@ -4961,13 +4510,9 @@ function fillQi(i) {
 }
 function permOpen(i) { const r = $('pm-' + i); if (r) r.style.display = r.style.display === 'none' ? '' : 'none'; }
 async function permSave(i) {
-  const row = $('pm-' + i);
-  const perm = [...row.querySelectorAll('input[data-t]:checked')].map(c => c.dataset.t);
-  const storeIds = MG[i].role === 'quanly' ? [...row.querySelectorAll('input[data-store]:checked')].map(c => c.dataset.store) : [];
-  try {
-    await run('saveManager', { ma: MG[i].ma, ten: MG[i].ten, role: MG[i].role, active: MG[i].active, perm: perm, storeIds: storeIds });
-    await loadQL();
-  } catch (e) { $('q-err').textContent = e.message; }
+  const r = $('pm-' + i), perm = [...r.querySelectorAll('input:checked')].map(c => c.dataset.t);
+  try { await run('saveManager', { ma: MG[i].ma, ten: MG[i].ten, role: MG[i].role, active: MG[i].active, perm }); loadQL(); }
+  catch (e) { $('q-err').textContent = e.message; }
 }
 async function saveMgr() {
   $('q-err').textContent = '';

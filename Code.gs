@@ -501,9 +501,9 @@ function getRevenueTrend(t, period, startDate, endDate) {
   return { period, labels, values, total: values.reduce((sum, amount) => sum + amount, 0) };
 }
 
-// Read only rows from the requested month; fall back to one full read when
-// matches are dense or scattered, avoiding many small Spreadsheet calls.
-function monthRows_(sh, thang, width) {
+// Find contiguous row groups for a month. Dense/scattered months use one
+// full-range fallback to avoid making too many small Spreadsheet service calls.
+function monthRowGroups_(sh, thang) {
   const lastRow = sh.getLastRow();
   if (lastRow < 2) return [];
   const monthValues = sh.getRange(2, 4, lastRow - 1, 1).getValues();
@@ -522,10 +522,16 @@ function monthRows_(sh, thang, width) {
   if (start) groups.push({ start, count: end - start + 1 });
   if (!matches) return [];
   if (matches / monthValues.length >= 0.6 || groups.length > 20) {
-    return sh.getRange(2, 1, lastRow - 1, width).getValues().filter(r => ym(r[3]) === thang);
+    return [{ start: 2, count: lastRow - 1, filter: true }];
   }
-  const rows = [];
-  groups.forEach(g => rows.push(...sh.getRange(g.start, 1, g.count, width).getValues()));
+  return groups;
+}
+function monthRows_(sh, thang, width) {
+  const groups = monthRowGroups_(sh, thang), rows = [];
+  groups.forEach(g => {
+    const data = sh.getRange(g.start, 1, g.count, width).getValues();
+    rows.push(...(g.filter ? data.filter(r => ym(r[3]) === thang) : data));
+  });
   return rows;
 }
 function deleteMonthRows_(sh, thang) {
@@ -582,10 +588,9 @@ function renameStaff(t, thang, oldN, newN, updates) {
     } else {
       nv.getRange(i + 1, 2).setValue(newN);
     }
-    const gd = db(S.GD), gdLastRow = gd.getLastRow();
-    if (gdLastRow > 1) {
-      // D:L contains only the month and the three staff-reference columns needed here.
-      const data = gd.getRange(2, 4, gdLastRow - 1, 9).getValues(), hi = [], chia = [];
+    const gd = db(S.GD), hi = [], chia = [];
+    monthRowGroups_(gd, thang).forEach(group => {
+      const data = gd.getRange(group.start, 4, group.count, 9).getValues();
       data.forEach((row, i) => {
         if (ym(row[0]) !== thang) return;
         let tia = row[4], staff = String(row[5] || ''), split = row[8];
@@ -595,13 +600,13 @@ function renameStaff(t, thang, oldN, newN, updates) {
           const obj = JSON.parse(split || '{}');
           if (oldN in obj) { obj[newN] = obj[oldN]; delete obj[oldN]; split = JSON.stringify(obj); }
         } catch (e) {}
-        const sheetRow = i + 2;
+        const sheetRow = group.start + i;
         hi.push({ row: sheetRow, values: [tia, staff] });
         chia.push({ row: sheetRow, values: [split] });
       });
-      writeRowRuns_(gd, hi, 8);
-      writeRowRuns_(gd, chia, 12);
-    }
+    });
+    writeRowRuns_(gd, hi, 8);
+    writeRowRuns_(gd, chia, 12);
     const xs = xcSh_(), xd = xs.getDataRange().getValues(), xi = xd.findIndex((r, n) => n > 0 && ym(r[0]) === thang);
     if (xi >= 0) {
       const x = JSON.parse(xd[xi][1] || '{}');

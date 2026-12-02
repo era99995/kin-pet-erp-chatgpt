@@ -1280,6 +1280,9 @@
     }
 
 
+    /* Hide the inventory grid save-status line (saving/saved/error text). */
+    #t-hh #gx-hh > .hint { display:none !important; }
+
     /* ===== Mobile cleanup: Sales service & Inventory headers ===== */
     @media (max-width:767px) {
       /* Doanh số dịch vụ: remove undo/redo, title and desktop guidance text. */
@@ -2044,7 +2047,6 @@
               <button class="sec" onclick="GX.hh.undo()" title="Ctrl+Z">↶ Undo</button>
               <button class="sec" onclick="GX.hh.redo()" title="Ctrl+Shift+Z">↷ Redo</button>
             </div>
-            <p class="hint">Chọn danh mục bên trái để lọc. Bấm tiêu đề cột để sắp xếp, ô "lọc..." để lọc chi tiết.</p>
             <div id="mobile-inventory-filters" class="mobile-filter-chips"></div>
             </div>
             <div id="mobile-inventory-list" class="mobile-record-list"></div>

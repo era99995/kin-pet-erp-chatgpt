@@ -806,6 +806,8 @@
     .mobile-detail-header { height:56px; flex:0 0 56px; display:flex; align-items:center; gap:10px; padding:0 12px; background:#fff; border-bottom:1px solid var(--border); }
     .mobile-detail-title { flex:1; min-width:0; font-size:16px; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .mobile-back-btn,.mobile-close-btn { width:44px; height:44px; padding:0; }
+    .mobile-back-icon { display:block; width:20px; height:20px; flex:0 0 20px; }
+    .mobile-back-btn,.mobile-scanner-back-btn { display:inline-flex; align-items:center; justify-content:center; }
     .mobile-detail-body { flex:1; min-height:0; overflow:auto; padding:14px 14px 24px; -webkit-overflow-scrolling:touch; }
     .mobile-detail-actions { flex:0 0 auto; display:flex; gap:10px; padding:10px 14px calc(10px + env(safe-area-inset-bottom)); background:#fff; border-top:1px solid var(--border); }
     .mobile-detail-actions button { flex:1; min-height:48px; }
@@ -2017,7 +2019,7 @@
 <!-- POPUPS & MODALS -->
 <div id="mobile-record-screen" aria-hidden="true">
   <header class="mobile-detail-header">
-    <button class="sec mobile-back-btn" onclick="closeMobileRecord()" aria-label="Quay lại">←</button>
+    <button type="button" class="sec mobile-back-btn" onclick="closeMobileRecord()" aria-label="Quay lại"><svg class="mobile-back-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div id="mobile-record-title" class="mobile-detail-title">Chi tiết</div>
     <button class="sec mobile-close-btn" onclick="closeMobileRecord()" aria-label="Đóng">✕</button>
   </header>
@@ -2027,7 +2029,7 @@
 
 <div id="mobile-product-picker-screen" class="mobile-product-picker-screen" aria-hidden="true">
   <header class="mobile-detail-header">
-    <button type="button" class="sec mobile-back-btn" onclick="closeMobileProductPicker()">←</button>
+    <button type="button" class="sec mobile-back-btn" onclick="closeMobileProductPicker()" aria-label="Quay lại"><svg class="mobile-back-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div class="mobile-detail-title">Chọn sản phẩm</div>
     <span id="mobile-picker-count" class="badge b-indigo">0 đã chọn</span>
   </header>
@@ -2651,7 +2653,7 @@ function openMobileAdaptiveSelect(id){
     let screen=$('mobile-choice-fullscreen');
     if(!screen){
       screen=document.createElement('div');screen.id='mobile-choice-fullscreen';screen.className='mobile-choice-fullscreen';
-      screen.innerHTML='<header class="mobile-detail-header"><button type="button" class="sec mobile-back-btn" onclick="closeMobileAdaptiveSelect()">←</button><b id="mobile-long-choice-title" class="mobile-detail-title">Chọn mục</b><button type="button" class="sec mobile-close-btn" onclick="closeMobileAdaptiveSelect()">✕</button></header><div class="mobile-picker-search"><input id="mobile-long-choice-search" placeholder="Tìm trong danh sách..." oninput="renderMobileLongChoice()"></div><div id="mobile-long-choice-list" class="mobile-long-choice-list"></div>';
+      screen.innerHTML='<header class="mobile-detail-header"><button type="button" class="sec mobile-back-btn" onclick="closeMobileAdaptiveSelect()" aria-label="Quay lại"><svg class="mobile-back-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b id="mobile-long-choice-title" class="mobile-detail-title">Chọn mục</b><button type="button" class="sec mobile-close-btn" onclick="closeMobileAdaptiveSelect()">✕</button></header><div class="mobile-picker-search"><input id="mobile-long-choice-search" placeholder="Tìm trong danh sách..." oninput="renderMobileLongChoice()"></div><div id="mobile-long-choice-list" class="mobile-long-choice-list"></div>';
       document.body.appendChild(screen);
     }
     screen.dataset.choiceId=id;$('mobile-long-choice-title').textContent=config.label;$('mobile-long-choice-search').value='';
@@ -2937,7 +2939,7 @@ function closeMobileScanner(){
 async function openMobileScanner(){
   closeMobileScanner();
   const o=document.createElement('div');o.id='mobile-scan-screen';o.className='mobile-scanner-screen';
-  o.innerHTML='<header><button type="button" onclick="closeMobileScanner()">←</button><b>Quét mã sản phẩm</b><button type="button" onclick="closeMobileScanner()">✕</button></header><div class="mobile-scanner-content"><video id="mobile-scanner-video" autoplay playsinline muted></video><div class="mobile-scan-frame"><span></span></div><p id="mobile-scan-message">Đưa mã vạch vào khung quét</p><div class="mobile-scan-manual"><label>Hoặc nhập SKU thủ công<input id="mobile-scan-sku" placeholder="Nhập mã SKU"></label><button type="button" onclick="mobileScanCodeSet($(\'mobile-scan-sku\').value.trim())">Tìm sản phẩm</button></div></div>';
+  o.innerHTML='<header><button type="button" class="mobile-scanner-back-btn" onclick="closeMobileScanner()" aria-label="Quay lại"><svg class="mobile-back-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>Quét mã sản phẩm</b><button type="button" onclick="closeMobileScanner()">✕</button></header><div class="mobile-scanner-content"><video id="mobile-scanner-video" autoplay playsinline muted></video><div class="mobile-scan-frame"><span></span></div><p id="mobile-scan-message">Đưa mã vạch vào khung quét</p><div class="mobile-scan-manual"><label>Hoặc nhập SKU thủ công<input id="mobile-scan-sku" placeholder="Nhập mã SKU"></label><button type="button" onclick="mobileScanCodeSet($(\'mobile-scan-sku\').value.trim())">Tìm sản phẩm</button></div></div>';
   document.body.appendChild(o);document.body.classList.add('mobile-screen-open');
   try{
     if(!('BarcodeDetector'in window)||!navigator.mediaDevices?.getUserMedia)throw new Error('Thiết bị hoặc trình duyệt chưa hỗ trợ quét mã tự động.');
@@ -4563,7 +4565,7 @@ async function viewSess(sid, ten) {
 
   <div id="mobile-more-menu" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="mobile-more-title">
     <header class="mobile-more-header">
-      <button type="button" class="sec" onclick="closeMobileMoreMenu()" aria-label="Quay lại">←</button>
+      <button type="button" class="sec mobile-back-btn" onclick="closeMobileMoreMenu()" aria-label="Quay lại"><svg class="mobile-back-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <h2 id="mobile-more-title">Tất cả chức năng</h2>
       <button type="button" class="sec" onclick="closeMobileMoreMenu()" aria-label="Đóng menu">✕</button>
     </header>

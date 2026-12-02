@@ -949,14 +949,21 @@
     .mobile-picker-total { flex:1 0 100%; display:flex; justify-content:space-between; gap:10px; font-size:13px; padding:2px 0; }
     .mobile-picker-total b { font-size:18px; }
     .mobile-picker-selected-item { padding:10px 0; border-bottom:1px solid #f1f5f9; }
-    .mobile-picker-item-title { display:flex; flex-direction:column; gap:3px; }
+    .mobile-picker-item-title { display:flex; flex-direction:column; gap:3px; min-width:0; }
     .mobile-picker-item-title small { color:var(--text-muted); }
-    .mobile-picker-edit-row { display:grid; grid-template-columns:1fr 1fr auto; align-items:end; gap:8px; margin-top:8px; }
-    .mobile-picker-edit-row label { display:flex; flex-direction:column; gap:4px; color:var(--text-muted); font-size:11px; }
-    .mobile-picker-edit-row input { width:100%; min-width:0; min-height:42px; font-size:16px; }
-    .mobile-picker-remove { min-height:42px; padding:6px 9px; }
+    .mobile-picker-item-meta { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px; }
+    .mobile-picker-qty-tag { flex:0 0 auto; color:var(--primary); font-size:12px; font-weight:700; }
+    .mobile-picker-price-row { display:flex; justify-content:flex-end; margin-top:8px; }
+    .mobile-picker-price-field { display:grid; grid-template-columns:auto minmax(110px, 160px); align-items:center; gap:8px; color:var(--text-muted); font-size:12px; }
+    .mobile-picker-price-field input { width:100%; min-width:0; min-height:40px; font-size:16px; }
     .mobile-picker-product { padding:10px 0; border-bottom:1px solid #f1f5f9; }
     .mobile-picker-product button { min-height:42px; padding:7px 9px; flex:0 0 auto; }
+    .mobile-picker-qty-control { display:inline-flex; align-items:center; gap:5px; flex:0 0 auto; }
+    .mobile-picker-qty-control button,
+    .mobile-picker-add { width:40px; height:40px; min-height:40px; padding:0; border-radius:10px; font-size:22px; line-height:1; }
+    .mobile-picker-qty-control button.sec { background:#fff; color:var(--text-main); border-color:var(--border); }
+    .mobile-picker-qty-control button.sec:hover { background:#f1f5f9; }
+    .mobile-picker-qty-value { min-width:22px; text-align:center; font-size:14px; font-weight:700; font-variant-numeric:tabular-nums; }
     .mobile-picker-product button:disabled { opacity:.65; }
     .mobile-sheet-overlay { display:none; position:fixed; inset:0; z-index:125; background:rgba(15,23,42,.48); align-items:flex-end; justify-content:center; }
     .mobile-sheet-overlay.open { display:flex; }
@@ -2801,13 +2808,19 @@ function renderMobilePicker(){
   const items=MOBILE_PICKER.items.filter(x=>x.sp);
   $('mobile-picker-count').textContent=items.length+' đã chọn';
   $('mobile-picker-selected').innerHTML=items.length?items.map(x=>{
-    const i=MOBILE_PICKER.items.indexOf(x),h=GX.hh.D.find(p=>p.ten===x.sp);
+    const i=MOBILE_PICKER.items.indexOf(x),h=GX.hh.D.find(p=>p.ten===x.sp),qty=Math.max(0,Number(x.sl)||0);
     return `<div class="mobile-picker-selected-item">
-      <div class="mobile-picker-item-title"><b>${esc(x.sp)}</b><small>${h?'Tồn kho: '+h.ton:'Sản phẩm'}</small></div>
-      <div class="mobile-picker-edit-row">
-        <label>Số lượng<input type="number" min="1" step="1" value="${esc(x.sl)}" onchange="mobilePickerUpdate(${i},'sl',this.value)"></label>
-        <label>Đơn giá<input type="number" min="0" step="1000" value="${esc(x.dg)}" onchange="mobilePickerUpdate(${i},'dg',this.value)"></label>
-        <button type="button" class="sec mobile-picker-remove" onclick="mobilePickerRemove(${i})">Xóa</button>
+      <div class="mobile-picker-item-title">
+        <b>${esc(x.sp)}</b>
+        <div class="mobile-picker-item-meta">
+          <small>${h?'Tồn kho: '+h.ton:'Sản phẩm'}</small>
+          <span class="mobile-picker-qty-tag">SL: ${qty}</span>
+        </div>
+      </div>
+      <div class="mobile-picker-price-row">
+        <label class="mobile-picker-price-field">Đơn giá
+          <input type="number" min="0" step="1000" value="${esc(x.dg)}" onchange="mobilePickerUpdate(${i},'dg',this.value)">
+        </label>
       </div>
     </div>`;
   }).join(''):'<p class="hint">Chưa có sản phẩm nào được chọn.</p>';
@@ -2817,16 +2830,24 @@ function renderMobilePicker(){
 }
 function renderMobilePickerProducts(query=''){
   if(!MOBILE_PICKER)return;
-  const q=nrm(query),selected=new Set(MOBILE_PICKER.items.filter(x=>x.sp).map(x=>x.sp));
+  const q=nrm(query);
   const products=GX.hh.D.filter(p=>p.ten&&(!q||nrm(p.ten).includes(q)||nrm(p.sku||'').includes(q)));
   const visible=products.slice(0,MOBILE_PAGE_SIZE_PICKER);
   $('mobile-picker-products').innerHTML=visible.length?visible.map(p=>{
-    const active=selected.has(p.ten);
+    const selectedItem=MOBILE_PICKER.items.find(x=>x.sp===p.ten);
+    const qty=selectedItem?Math.max(0,Number(selectedItem.sl)||0):0;
+    const controls=qty>0
+      ? `<div class="mobile-picker-qty-control">
+          <button type="button" class="sec" aria-label="Giảm số lượng ${esc(p.ten)}" onclick="mobilePickerChangeQty('${esc(p.id)}',-1)">−</button>
+          <span class="mobile-picker-qty-value" aria-live="polite">${qty}</span>
+          <button type="button" aria-label="Tăng số lượng ${esc(p.ten)}" onclick="mobilePickerChangeQty('${esc(p.id)}',1)">+</button>
+        </div>`
+      : `<button type="button" class="sec mobile-picker-add" aria-label="Thêm ${esc(p.ten)}" onclick="mobilePickerChangeQty('${esc(p.id)}',1)">+</button>`;
     return `<div class="mobile-picker-product">
       <div class="mobile-product-row">
         ${p.img?'<img class="mobile-product-thumb" src="'+esc(p.img)+'" alt="">':'<span class="mobile-product-thumb mobile-product-placeholder">📦</span>'}
         <span class="mobile-product-main"><b>${esc(p.ten)}</b><small>${esc(p.sku||'Chưa có SKU')} · Tồn: ${p.ton}</small><strong>${money(+p.ban||0)}</strong></span>
-        <button type="button" class="sec" ${active?'disabled':''} onclick="mobilePickerAdd('${esc(p.id)}')">${active?'Đã chọn':'＋ Thêm'}</button>
+        ${controls}
       </div>
     </div>`;
   }).join('')+(products.length>MOBILE_PAGE_SIZE_PICKER?`<button type="button" class="mobile-load-more" onclick="mobilePickerShowMore()">Xem thêm sản phẩm</button>`:''):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>';
@@ -2835,9 +2856,19 @@ function mobilePickerSearch(query){MOBILE_PAGE_SIZE_PICKER=MOBILE_PAGE_SIZE;rend
 function mobilePickerShowMore(){
   MOBILE_PAGE_SIZE_PICKER+=MOBILE_PAGE_SIZE;renderMobilePickerProducts($('mobile-picker-search').value||'');
 }
-function mobilePickerAdd(id){
-  const p=GX.hh.D.find(x=>String(x.id)===String(id));if(!p||MOBILE_PICKER.items.some(x=>x.sp===p.ten))return;
-  MOBILE_PICKER.items.push({sp:p.ten,sl:1,dg:p.ban===''||p.ban==null?'':(+p.ban||0)});
+function mobilePickerChangeQty(id,delta){
+  if(!MOBILE_PICKER)return;
+  const p=GX.hh.D.find(x=>String(x.id)===String(id));
+  if(!p||!p.ten)return;
+  const index=MOBILE_PICKER.items.findIndex(x=>x.sp===p.ten);
+  if(index<0){
+    if(delta>0)MOBILE_PICKER.items.push({sp:p.ten,sl:1,dg:p.ban===''||p.ban==null?'':(+p.ban||0)});
+  }else{
+    const current=Math.max(0,Number(MOBILE_PICKER.items[index].sl)||0);
+    const next=current+(Number(delta)>0?1:-1);
+    if(next<=0)MOBILE_PICKER.items.splice(index,1);
+    else MOBILE_PICKER.items[index].sl=next;
+  }
   renderMobilePicker();
 }
 function mobilePickerUpdate(index,field,value){
@@ -2847,7 +2878,7 @@ function mobilePickerUpdate(index,field,value){
   const total=MOBILE_PICKER.items.reduce((a,p)=>a+(+p.sl||0)*(+p.dg||0),0);
   $('mobile-picker-total').textContent=money(total);
 }
-function mobilePickerRemove(index){MOBILE_PICKER.items.splice(index,1);renderMobilePicker();}
+
 function confirmMobileProductPicker(){
   const items=MOBILE_PICKER.items.filter(x=>x.sp&&(+x.sl||0)>0).map(x=>({sp:x.sp,sl:+x.sl,dg:+x.dg||0}));
   if(!items.length){mobileShowFormError('Hãy chọn ít nhất một sản phẩm và nhập số lượng lớn hơn 0.');closeMobileProductPicker();return;}

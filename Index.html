@@ -1410,6 +1410,11 @@
     }
 
 
+    /* Hide the desktop service error summary on phones; keep the red jump button. */
+    @media (max-width:767px) {
+      #t-nhap #errbox { display:none !important; }
+    }
+
     /* ===== Mobile cleanup: retail orders header ===== */
     @media (max-width:767px) {
       #t-ban > .bar2 > div:first-child,

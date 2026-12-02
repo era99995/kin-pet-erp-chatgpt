@@ -852,9 +852,7 @@ function logBatches_(u, groups, thang) {
     touch_(u);
   } catch (e) {}
 }
-function logBatch_(u, loai, list, thang) {
-  logBatches_(u, [{ loai: loai, list: list }], thang);
-}
+
 function logTab(t, ten) { logAct_(auth_(t), 'Truy cập thẻ', String(ten).slice(0, 60)); return true; }
 function logout(t) {
   const c = CacheService.getScriptCache(), v = c.get('ss_' + t);

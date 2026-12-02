@@ -4637,13 +4637,14 @@ function renderXCLeaves(panel) {
   const isEmployee = U.role === 'nhanvien';
   const staff = XC_DATA.staff;
   const today = TODAY + '-' + String(now.getDate()).padStart(2,'0');
+  const defaultDate = today.slice(0,7) === thang() ? today : thang() + '-01';
   const rows = XC_DATA.leaves.slice().sort((a,b) => b.startDate.localeCompare(a.startDate));
   panel.innerHTML =
     '<div class="xc-suite-card"><h4>Tạo đơn nghỉ phép</h4><div class="xc-suite-form">' +
     '<label>Nhân viên<select id="xc-l-staff" ' + (isEmployee ? 'disabled' : '') + '>' + staff.map(p => '<option value="' + esc(p.ten) + '">' + esc(p.ten) + '</option>').join('') + '</select></label>' +
     '<label>Hình thức nghỉ<select id="xc-l-type" onchange="xcToggleLeaveTimes()"><option>Cả ngày</option><option>Theo giờ</option></select></label>' +
-    '<label>Từ ngày<input id="xc-l-from" type="date" value="' + today + '"></label>' +
-    '<label>Đến ngày<input id="xc-l-to" type="date" value="' + today + '"></label>' +
+    '<label>Từ ngày<input id="xc-l-from" type="date" value="' + defaultDate + '"></label>' +
+    '<label>Đến ngày<input id="xc-l-to" type="date" value="' + defaultDate + '"></label>' +
     '<label id="xc-l-start-wrap" style="display:none">Từ giờ<input id="xc-l-start" type="time"></label>' +
     '<label id="xc-l-end-wrap" style="display:none">Đến giờ<input id="xc-l-end" type="time"></label>' +
     '<label class="wide">Lý do<textarea id="xc-l-reason" rows="2" placeholder="Lý do xin nghỉ"></textarea></label>' +

@@ -4100,7 +4100,7 @@ function applyPeers() {
 }
 async function liveReload() {
   // Keep remote changes pending while this device has unsaved edits or an open editor.
-  if (EDIT || DIRTY.size || SAVING || XCP || $('pop') || $('ip') || document.querySelector('.confirm-overlay') || MOBILE_EDITOR) return false;
+  if (EDIT || DIRTY.size || SAVING || XCP || $('pop') || $('ip') || document.querySelector('.confirm-overlay') || MOBILE_EDITOR || MOBILE_DETAIL) return false;
   const ae = document.activeElement;
   if (CUR === 'nv' && ae && $('t-nv') && $('t-nv').contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName)) return false;
   if (CUR === 'ql' && ae && $('t-ql') && $('t-ql').contains(ae) && /INPUT|SELECT|TEXTAREA/.test(ae.tagName)) return false;

@@ -1531,15 +1531,59 @@
       font-size: 12px;
       font-weight: 500;
     }
-    .rev-custom-field input[type="date"] {
+    .rev-date-control {
+      position: relative;
+      width: 100%;
+      min-width: 0;
+    }
+    .rev-date-control input.rev-date-display {
+      display: block;
       width: 100%;
       min-width: 0;
       min-height: 38px;
-      padding: 8px 10px;
+      padding: 8px 42px 8px 10px;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: #fff;
       color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+    .rev-date-calendar {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 100%;
+      color: var(--text-muted);
+      border-left: 1px solid var(--border);
+      pointer-events: none;
+    }
+    .rev-date-native {
+      position: absolute;
+      top: 0;
+      right: 0;
+      z-index: 2;
+      width: 40px;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .rev-date-native::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      cursor: pointer;
+    }
+    .rev-date-native:focus {
+      outline: none;
+      box-shadow: none;
     }
     .rev-custom-actions {
       display: flex;
@@ -1562,10 +1606,14 @@
         gap: 4px;
         font-size: 11px;
       }
-      .rev-custom-field input[type="date"] {
-        padding: 7px 4px;
+      .rev-date-control input.rev-date-display {
+        padding: 7px 38px 7px 8px;
         min-height: 38px;
         font-size: 12px;
+      }
+      .rev-date-calendar,
+      .rev-date-native {
+        width: 36px;
       }
       .rev-custom-actions button { width: 100%; }
     }
@@ -1712,13 +1760,21 @@
             </div>
             <div class="rev-custom-range hide" id="rev-custom-range">
               <div class="rev-custom-fields">
-                <label class="rev-custom-field" for="rev-start-date">
+                <label class="rev-custom-field" for="rev-start-date-display">
                   <span>Ngày bắt đầu</span>
-                  <input type="date" id="rev-start-date">
+                  <div class="rev-date-control">
+                    <input type="text" id="rev-start-date-display" class="rev-date-display" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" autocomplete="off" aria-label="Ngày bắt đầu (DD/MM/YYYY)" oninput="revenueDateDisplayChanged('start')" onblur="revenueDateDisplayBlurred('start')">
+                    <span class="rev-date-calendar"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+                    <input type="date" id="rev-start-date" class="rev-date-native" aria-label="Chọn ngày bắt đầu" onchange="revenueNativeDateChanged('start')">
+                  </div>
                 </label>
-                <label class="rev-custom-field" for="rev-end-date">
+                <label class="rev-custom-field" for="rev-end-date-display">
                   <span>Ngày kết thúc</span>
-                  <input type="date" id="rev-end-date">
+                  <div class="rev-date-control">
+                    <input type="text" id="rev-end-date-display" class="rev-date-display" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10" autocomplete="off" aria-label="Ngày kết thúc (DD/MM/YYYY)" oninput="revenueDateDisplayChanged('end')" onblur="revenueDateDisplayBlurred('end')">
+                    <span class="rev-date-calendar"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+                    <input type="date" id="rev-end-date" class="rev-date-native" aria-label="Chọn ngày kết thúc" onchange="revenueNativeDateChanged('end')">
+                  </div>
                 </label>
               </div>
               <div class="rev-custom-actions">
@@ -2421,6 +2477,7 @@ function setRevenuePeriod(period) {
       toInput.value = today;
       fromInput.value = shiftRevenueIsoDate(today, -6);
     }
+    syncRevenueDateDisplays();
     syncRevenuePeriodButtons();
     return;
   }
@@ -2435,9 +2492,69 @@ function setRevenuePeriod(period) {
   });
 }
 
+function revenueIsoToDisplay(isoDate) {
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(String(isoDate || ''));
+  if (!match) return '';
+  return match[3] + '/' + match[2] + '/' + match[1];
+}
+
+function revenueDisplayToIso(displayDate) {
+  const match = /^(\\d{1,2})\\/(\\d{1,2})\\/(\\d{4})$/.exec(String(displayDate || '').trim());
+  if (!match) return '';
+  const day = Number(match[1]), month = Number(match[2]), year = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return '';
+  return String(year).padStart(4, '0') + '-' +
+    String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+}
+
+function syncRevenueDateDisplays() {
+  const pairs = [
+    ['rev-start-date', 'rev-start-date-display'],
+    ['rev-end-date', 'rev-end-date-display']
+  ];
+  pairs.forEach(([nativeId, displayId]) => {
+    const nativeInput = $(nativeId), displayInput = $(displayId);
+    if (nativeInput && displayInput) displayInput.value = revenueIsoToDisplay(nativeInput.value);
+  });
+}
+
+function revenueDateDisplayChanged(which) {
+  const suffix = which === 'start' ? 'start' : 'end';
+  const displayInput = $('rev-' + suffix + '-date-display');
+  const nativeInput = $('rev-' + suffix + '-date');
+  if (!displayInput || !nativeInput) return;
+  nativeInput.value = revenueDisplayToIso(displayInput.value);
+  const error = $('rev-custom-error');
+  if (error) error.classList.add('hide');
+}
+
+function revenueDateDisplayBlurred(which) {
+  const suffix = which === 'start' ? 'start' : 'end';
+  const displayInput = $('rev-' + suffix + '-date-display');
+  if (!displayInput) return;
+  const isoDate = revenueDisplayToIso(displayInput.value);
+  if (isoDate) displayInput.value = revenueIsoToDisplay(isoDate);
+}
+
+function revenueNativeDateChanged(which) {
+  const suffix = which === 'start' ? 'start' : 'end';
+  const nativeInput = $('rev-' + suffix + '-date');
+  const displayInput = $('rev-' + suffix + '-date-display');
+  if (nativeInput && displayInput) displayInput.value = revenueIsoToDisplay(nativeInput.value);
+  const error = $('rev-custom-error');
+  if (error) error.classList.add('hide');
+}
+
 async function applyRevenueCustomRange() {
-  const from = $('rev-start-date') ? $('rev-start-date').value : '';
-  const to = $('rev-end-date') ? $('rev-end-date').value : '';
+  const fromDisplay = $('rev-start-date-display');
+  const toDisplay = $('rev-end-date-display');
+  const from = fromDisplay ? revenueDisplayToIso(fromDisplay.value) : '';
+  const to = toDisplay ? revenueDisplayToIso(toDisplay.value) : '';
+  const fromNative = $('rev-start-date');
+  const toNative = $('rev-end-date');
+  if (fromNative) fromNative.value = from;
+  if (toNative) toNative.value = to;
   const error = $('rev-custom-error');
   const validDate = value => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
@@ -2448,7 +2565,7 @@ async function applyRevenueCustomRange() {
   };
 
   if (!validDate(from) || !validDate(to)) {
-    error.textContent = 'Vui lòng chọn đầy đủ ngày bắt đầu và ngày kết thúc.';
+    error.textContent = 'Vui lòng nhập ngày hợp lệ theo định dạng DD/MM/YYYY cho cả hai ô.';
     error.classList.remove('hide');
     return;
   }

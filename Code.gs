@@ -274,7 +274,7 @@ function getDashboard(t, thang) {
   });
 
   // 2. Doanh số bán hàng & Công nợ (đọc sheet BanHang một lần, dùng chung cho Dashboard)
-  const banRows = banSh_().getDataRange().getValues().slice(1).filter(r => ym(r[3]) === thang);
+  const banRows = monthRows_(banSh_(), thang, 14);
   const banItems = new Map(banRows.map(r => [r, itemsOf_(r)]));
   const banInfo = ban_(thang, banRows, banItems); // { soDon, tong, tra, con, pt, no, sp }
 
@@ -499,8 +499,35 @@ function getRevenueTrend(t, period, startDate, endDate) {
   return { period, labels, values, total: values.reduce((sum, amount) => sum + amount, 0) };
 }
 
+// Read only rows from the requested month; fall back to one full read when
+// matches are dense or scattered, avoiding many small Spreadsheet calls.
+function monthRows_(sh, thang, width) {
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return [];
+  const monthValues = sh.getRange(2, 4, lastRow - 1, 1).getValues();
+  const groups = [];
+  let start = 0, end = 0, matches = 0;
+  monthValues.forEach((cell, i) => {
+    if (ym(cell[0]) !== thang) {
+      if (start) { groups.push({ start, count: end - start + 1 }); start = end = 0; }
+      return;
+    }
+    const row = i + 2; matches++;
+    if (!start) start = end = row;
+    else if (row === end + 1) end = row;
+    else { groups.push({ start, count: end - start + 1 }); start = end = row; }
+  });
+  if (start) groups.push({ start, count: end - start + 1 });
+  if (!matches) return [];
+  if (matches / monthValues.length >= 0.6 || groups.length > 20) {
+    return sh.getRange(2, 1, lastRow - 1, width).getValues().filter(r => ym(r[3]) === thang);
+  }
+  const rows = [];
+  groups.forEach(g => rows.push(...sh.getRange(g.start, 1, g.count, width).getValues()));
+  return rows;
+}
 function rows_(thang) {
-  return vals(S.GD).filter(r => ym(r[3]) === thang).map(r => ({
+  return monthRows_(db(S.GD), thang, 12).map(r => ({
     id: r[0], tg: r[1] instanceof Date ? r[1].getTime() : 0, nguoiNhap: r[2], ngay: +r[4], khach: r[5], dv: r[6], tia: r[7],
     ts: String(r[8]), tien: r[9], chia: JSON.parse(r[11] || '{}') }));
 }
@@ -1058,7 +1085,7 @@ function itemsOf_(r) {
 function banList(t, thang) {
   authP_(t, 'ban');
   const nm = {}; vals(S.QL).forEach(r => nm[String(r[0]).toLowerCase()] = r[1]);
-  return banSh_().getDataRange().getValues().slice(1).filter(r => ym(r[3]) === thang)
+  return monthRows_(banSh_(), thang, 14)
     .map(r => ({ id: r[0], ngay: +r[4], khach: r[5], sdt: String(r[12] || ''), items: itemsOf_(r), tra: r[10], pt: r[9], ghichu: r[11], nguon: nm[String(r[2]).toLowerCase()] || r[2] }))
     .sort((a, b) => a.ngay - b.ngay);
 }

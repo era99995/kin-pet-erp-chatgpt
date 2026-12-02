@@ -254,7 +254,8 @@ function getCRMCustomerHistory(t, customerKey) {
   const key = String(customerKey || '');
   if (!key) throw new Error('Không xác định được khách hàng.');
   const snapshot = crmBuildSnapshot_('', key);
-  const transactions = snapshot.events.filter(e => e.key === key)
+  // crmBuildSnapshot_ already excludes every event outside targetKey.
+  const transactions = snapshot.events
     .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
   const customer = snapshot.allList[0];
   if (!customer) throw new Error('Không tìm thấy khách hàng hoặc khách hàng đã bị xóa.');

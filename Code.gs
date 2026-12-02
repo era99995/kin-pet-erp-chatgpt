@@ -850,6 +850,17 @@ function logAct_(u, loai, mo) {
   if (!u || !u.sid) return;
   try { nkSh_().appendRow([u.sid, new Date(), loai, mo]); touch_(u); } catch (e) {}
 }
+function logEntries_(u, entries) {
+  if (!entries || !entries.length) return;
+  if (entries.some(x => SYNC_IGNORE_.indexOf(x.loai) < 0)) bump_(u);
+  if (!u || !u.sid) return;
+  try {
+    const sh = nkSh_(), startRow = sh.getLastRow() + 1, now = new Date();
+    sh.getRange(startRow, 1, entries.length, 4)
+      .setValues(entries.map(x => [u.sid, now, x.loai, x.message]));
+    touch_(u);
+  } catch (e) {}
+}
 function logBatches_(u, groups, thang) {
   const entries = [];
   (groups || []).forEach(group => {
@@ -860,15 +871,7 @@ function logBatches_(u, groups, thang) {
       : [list.length + ' đơn (tháng ' + thang + '), ví dụ: ' + list[0]];
     messages.forEach(message => entries.push({ loai: group.loai, message: message }));
   });
-  if (!entries.length) return;
-  if (entries.some(x => SYNC_IGNORE_.indexOf(x.loai) < 0)) bump_(u);
-  if (!u || !u.sid) return;
-  try {
-    const sh = nkSh_(), startRow = sh.getLastRow() + 1;
-    sh.getRange(startRow, 1, entries.length, 4)
-      .setValues(entries.map(x => [u.sid, new Date(), x.loai, x.message]));
-    touch_(u);
-  } catch (e) {}
+  logEntries_(u, entries);
 }
 
 function logTab(t, ten) { logAct_(auth_(t), 'Truy cập thẻ', String(ten).slice(0, 60)); return true; }
@@ -1004,6 +1007,28 @@ function delRow_(sh, id) {
   sh.deleteRow(rowNumber);
   return row;
 }
+function delRows_(sh, ids) {
+  const wanted = new Set((ids || []).filter(Boolean));
+  if (!wanted.size) return [];
+  const data = sh.getDataRange().getValues(), matches = [];
+  for (let i = 1; i < data.length; i++) {
+    if (wanted.has(data[i][0])) matches.push({ row: i + 1, values: data[i] });
+  }
+  if (!matches.length) return [];
+  // Delete from bottom to top so row positions remain valid; merge adjacent rows.
+  const descending = matches.slice().sort((a, b) => b.row - a.row);
+  let top = descending[0].row, bottom = top;
+  for (let i = 1; i < descending.length; i++) {
+    const row = descending[i].row;
+    if (row === top - 1) top = row;
+    else {
+      sh.deleteRows(top, bottom - top + 1);
+      top = bottom = row;
+    }
+  }
+  sh.deleteRows(top, bottom - top + 1);
+  return matches.sort((a, b) => a.row - b.row).map(x => x.values);
+}
 function hhList(t) {
   authP_(t, 'hh|ban');
   return hhSh_().getDataRange().getValues().slice(1).map(r => ({ id: r[0], ten: r[1], loai: r[2], nhap: r[3], ban: r[4], ton: r[5], sku: r[6] || '', img: r[7] || '' }));
@@ -1017,6 +1042,14 @@ function hhSave(t, list) {
 function hhDel(t, id) {
   const u = authP_(t, 'hh'), sh = hhSh_(), r = delRow_(sh, id);
   logAct_(u, 'Hàng hóa', 'Xóa mặt hàng: ' + (r ? r[1] : id)); return true;
+}
+function hhDelMany(t, ids) {
+  const u = authP_(t, 'hh'), lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const rows = delRows_(hhSh_(), ids);
+    logEntries_(u, rows.map(r => ({ loai: 'Hàng hóa', message: 'Xóa mặt hàng: ' + (r[1] || r[0]) })));
+    return rows.length;
+  } finally { lock.releaseLock(); }
 }
 function itemsOf_(r) {
   if (r[13]) { try { return JSON.parse(r[13]); } catch (e) {} }
@@ -1083,6 +1116,19 @@ function banDel(t, id) {
   const u = authP_(t, 'ban'), r = delRow_(banSh_(), id);
   if (r) { const dl = {}; itemsOf_(r).forEach(x => { const k = String(x.sp || '').trim().toLowerCase(); if (k) dl[k] = (dl[k] || 0) - (+x.sl || 0); }); adjustStock_(dl); }
   logAct_(u, 'Bán hàng', 'Xóa đơn bán hàng của khách: ' + (r ? (r[5] || 'khách lẻ') : id)); return true;
+}
+function banDelMany(t, ids) {
+  const u = authP_(t, 'ban'), lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const rows = delRows_(banSh_(), ids), deltas = Object.create(null);
+    rows.forEach(r => itemsOf_(r).forEach(x => {
+      const key = String(x.sp || '').trim().toLowerCase();
+      if (key) deltas[key] = (deltas[key] || 0) - (+x.sl || 0);
+    }));
+    adjustStockLocked_(deltas);
+    logEntries_(u, rows.map(r => ({ loai: 'Bán hàng', message: 'Xóa đơn bán hàng của khách: ' + (r[5] || 'khách lẻ') })));
+    return rows.length;
+  } finally { lock.releaseLock(); }
 }
 function ban_(thang, sourceRows, itemCache) {
   const rows = sourceRows || banSh_().getDataRange().getValues().slice(1).filter(r => ym(r[3]) === thang);

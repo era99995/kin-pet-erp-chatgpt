@@ -3447,8 +3447,8 @@ async function saveMobileEditor() {
       if(!ten)throw new Error('Vui lòng nhập tên nhân viên.');
       if(/[,\"<>]/.test(ten))throw new Error('Tên không hợp lệ: không dùng dấu phẩy, nháy hoặc dấu ngoặc nhọn.');
       const renamed=e.index!=null&&ten!==d.ten;
-      if(renamed)await run('renameStaff',thang(),d.ten,ten);
-      await run('saveStaff',thang(),{ten,tia,heso,mau,ung:d.ung||0});
+      if(renamed)await run('renameStaff',thang(),d.ten,ten,{tia,heso,mau,ung:d.ung||0});
+      else await run('saveStaff',thang(),{ten,tia,heso,mau,ung:d.ung||0});
       if(renamed){
         // Renaming a staff member also changes historical transaction and shift references.
         M=await run('getMonth',thang());buildRows();renderServiceRecords();

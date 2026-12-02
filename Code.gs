@@ -639,12 +639,18 @@ function renameStaff(t, thang, oldN, newN, updates) {
 }
 function delStaff(t, thang, ten) { const r = delStaff0_(t, thang, ten); bump_(auth_(t)); return r; }
 function delStaff0_(t, thang, ten) {
-  const u = authP_(t, 'nv');
-  [S.NV].forEach(n => {
-    const sh = db(n), lastRow = sh.getLastRow();
-    const d = lastRow ? sh.getRange(1, 1, lastRow, 2).getValues() : [];
-    for (let i = d.length - 1; i > 0; i--) if (ym(d[i][0]) === thang && d[i][1] === ten) sh.deleteRow(i + 1);
+  const u = authP_(t, 'nv'), sh = db(S.NV), lastRow = sh.getLastRow(), rows = [];
+  if (lastRow > 1) {
+    const data = sh.getRange(2, 1, lastRow - 1, 2).getValues();
+    data.forEach((r, i) => { if (ym(r[0]) === thang && r[1] === ten) rows.push(i + 2); });
+  }
+  const groups = [];
+  rows.forEach(row => {
+    const last = groups[groups.length - 1];
+    if (last && row === last.start + last.count) last.count++;
+    else groups.push({ start: row, count: 1 });
   });
+  for (let i = groups.length - 1; i >= 0; i--) sh.deleteRows(groups[i].start, groups[i].count);
   logAct_(u, 'Xóa nhân viên', '[T' + thang + '] ' + ten);
   return true;
 }

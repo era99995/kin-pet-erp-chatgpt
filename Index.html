@@ -4353,7 +4353,14 @@ function Grid(cfg) {
     nu.forEach((r, i) => { const o = old[r._k]; if (!o || sig(o) !== sig(r)) G.dirty.add(i); });
     G.D = nu; G.tail(); G.build(); G.render(); G.queue(); gw.focus();
     if (cfg.onChange) cfg.onChange(G);
-    for (const r of gone) { try { await cfg.del(IDS[r._k]); IDS[r._k] = ''; } catch (e) {} }
+    if (gone.length && cfg.delMany) {
+      try {
+        await cfg.delMany(gone.map(r => IDS[r._k]));
+        gone.forEach(r => { IDS[r._k] = ''; });
+      } catch (e) {}
+    } else {
+      for (const r of gone) { try { await cfg.del(IDS[r._k]); IDS[r._k] = ''; } catch (e) {} }
+    }
   }
   G.undo = () => { if (G.ed || !G.hist.length) return; G.rd.push(cur()); restore(G.hist.pop()); };
   G.redo = () => { if (G.ed || !G.rd.length) return; G.hist.push(cur()); restore(G.rd.pop()); };

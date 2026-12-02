@@ -264,12 +264,13 @@ function getDashboard(t, thang) {
   const banRows = banSh_().getDataRange().getValues().slice(1).filter(r => ym(r[3]) === thang);
   const banInfo = ban_(thang, banRows); // { soDon, tong, tra, con, pt, no, sp }
 
-  // 3. Tồn kho hiện tại (từ sheet HangHoa)
-  const hhRows = hhSh_().getDataRange().getValues().slice(1).filter(r => r[1]);
+  // 3. Tồn kho hiện tại (chỉ đọc các cột B:G mà Dashboard sử dụng)
+  const hh = hhSh_(), hhLastRow = hh.getLastRow();
+  const hhRows = hhLastRow > 1 ? hh.getRange(2, 2, hhLastRow - 1, 6).getValues().filter(r => r[0]) : [];
   let invValue = 0, invRetailValue = 0, invTotalQty = 0;
   const lowStock = [], outStock = [];
   hhRows.forEach(r => {
-    const ten = String(r[1]), loai = String(r[2] || 'Chưa phân loại'), nhap = +r[3] || 0, ban = +r[4] || 0, ton = +r[5] || 0, sku = String(r[6] || '');
+    const ten = String(r[0]), loai = String(r[1] || 'Chưa phân loại'), nhap = +r[2] || 0, ban = +r[3] || 0, ton = +r[4] || 0, sku = String(r[5] || '');
     invValue += nhap * Math.max(0, ton);
     invRetailValue += ban * Math.max(0, ton);
     invTotalQty += Math.max(0, ton);

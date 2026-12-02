@@ -1055,26 +1055,28 @@ function delRow_(sh, id) {
   return row;
 }
 function delRows_(sh, ids) {
-  const wanted = new Set((ids || []).filter(Boolean));
-  if (!wanted.size) return [];
-  const data = sh.getDataRange().getValues(), matches = [];
-  for (let i = 1; i < data.length; i++) {
-    if (wanted.has(data[i][0])) matches.push({ row: i + 1, values: data[i] });
-  }
+  const wanted = new Set((ids || []).filter(Boolean)), lastRow = sh.getLastRow();
+  if (!wanted.size || lastRow < 2) return [];
+  // Scan only the ID column, then read the complete rows that will actually be deleted.
+  const idValues = sh.getRange(2, 1, lastRow - 1, 1).getValues(), matches = [];
+  idValues.forEach((r, i) => { if (wanted.has(r[0])) matches.push(i + 2); });
   if (!matches.length) return [];
-  // Delete from bottom to top so row positions remain valid; merge adjacent rows.
-  const descending = matches.slice().sort((a, b) => b.row - a.row);
-  let top = descending[0].row, bottom = top;
-  for (let i = 1; i < descending.length; i++) {
-    const row = descending[i].row;
-    if (row === top - 1) top = row;
-    else {
-      sh.deleteRows(top, bottom - top + 1);
-      top = bottom = row;
-    }
+  const groups = [];
+  matches.forEach(row => {
+    const last = groups[groups.length - 1];
+    if (last && row === last.start + last.count) last.count++;
+    else groups.push({ start: row, count: 1 });
+  });
+  const removed = [];
+  if (groups.length > 20) {
+    const data = sh.getDataRange().getValues();
+    matches.forEach(row => removed.push(data[row - 1]));
+  } else {
+    groups.forEach(g => removed.push(...sh.getRange(g.start, 1, g.count, sh.getLastColumn()).getValues()));
   }
-  sh.deleteRows(top, bottom - top + 1);
-  return matches.sort((a, b) => a.row - b.row).map(x => x.values);
+  // Delete from bottom to top so row positions remain valid; merge adjacent rows.
+  for (let i = groups.length - 1; i >= 0; i--) sh.deleteRows(groups[i].start, groups[i].count);
+  return removed;
 }
 function hhList(t) {
   authP_(t, 'hh|ban');

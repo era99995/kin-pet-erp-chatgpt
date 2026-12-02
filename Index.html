@@ -4581,6 +4581,8 @@ function Grid(cfg) {
     if (G.ed || G.dirty.size || G.saving) return false;
     const index = G.D.findIndex(r => r.id && r.id === id);
     if (index < 0) return false;
+    const removed = G.D[index];
+    if (removed._k !== undefined) delete IDS[removed._k];
     G.D.splice(index, 1);
     return G.cacheRefresh(compare);
   };

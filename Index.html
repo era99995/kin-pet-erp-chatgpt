@@ -4319,7 +4319,7 @@ function Grid(cfg) {
 const GX = {};
 let CATS = [], CAT = '';
 const HH_UNCATEGORIZED = '__HH_UNCATEGORIZED__';
-let HH_STOCK_FILTER = 'all';
+let HH_STOCK_FILTER = 'all', HH_REFRESH_TIMER = null;
 const vnd = n => money(n).replace(' đ', ' VNĐ');
 const hhHasNoCategory = row => !String(row && row.loai != null ? row.loai : '').trim();
 const hhStockState = row => {
@@ -4342,13 +4342,15 @@ GX.hh = Grid({
   blank: () => ({ id: '', ten: '', img: '', sku: '', loai: '', nhap: '', ban: '', ton: '' }),
   onSet: (row, key) => {
     if (!['ten', 'loai', 'nhap', 'ton'].includes(key)) return;
-    renderInventoryOverview();
-    drawCats();
-    renderHHStockFilters();
-    setTimeout(() => {
+    clearTimeout(HH_REFRESH_TIMER);
+    HH_REFRESH_TIMER = setTimeout(() => {
       if (CUR === 'hh' && !GX.hh.ed) {
         GX.hh.build();
         GX.hh.render();
+      } else {
+        renderInventoryOverview();
+        drawCats();
+        renderHHStockFilters();
       }
     }, 0);
   },

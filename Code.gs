@@ -85,6 +85,167 @@ function auth_(t, owner) {
 function getRate_() { const r = vals(S.CH).find(x => x[0] === 'TyLeTia'); return r ? +r[1] : 0.7; }
 function boot(t) { return { user: auth_(t) }; }
 
+
+/* ---------- CRM: toàn bộ lịch sử khách hàng ---------- */
+function crmNormalizeName_(value) {
+  return String(value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+function crmDateKey_(monthValue, dayValue, timestamp) {
+  const month = ym(monthValue), day = Math.round(Number(dayValue));
+  if (/^\d{4}-\d{2}$/.test(month) && day >= 1 && day <= 31) {
+    return month + '-' + String(day).padStart(2, '0');
+  }
+  if (timestamp instanceof Date && !isNaN(timestamp.getTime())) {
+    return Utilities.formatDate(timestamp, TZ, 'yyyy-MM-dd');
+  }
+  return '';
+}
+function crmBuildSnapshot_() {
+  const serviceRows = vals(S.GD);
+  const salesRows = banSh_().getDataRange().getValues().slice(1);
+  const phoneByName = {};
+  salesRows.forEach(r => {
+    const nameKey = crmNormalizeName_(r[5]);
+    const phone = String(r[12] || '').replace(/\D/g, '');
+    if (!nameKey || !phone) return;
+    if (!phoneByName[nameKey]) phoneByName[nameKey] = {};
+    phoneByName[nameKey][phone] = true;
+  });
+
+  const events = [];
+  serviceRows.forEach(r => {
+    const name = String(r[5] || '').trim();
+    const nameKey = crmNormalizeName_(name);
+    if (!nameKey) return;
+    const amount = Number(r[9]) || 0;
+    const month = ym(r[3]);
+    const date = crmDateKey_(r[3], r[4], r[1]);
+    events.push({
+      id: String(r[0] || ''),
+      name: name,
+      nameKey: nameKey,
+      phone: '',
+      month: month,
+      date: date,
+      type: 'dv',
+      amount: amount,
+      paid: amount,
+      debt: 0,
+      description: String(r[6] || 'Dịch vụ'),
+      service: String(r[6] || ''),
+      staff: [String(r[7] || ''), String(r[8] || '')].filter(Boolean).join(', '),
+      method: '',
+      note: '',
+      items: []
+    });
+  });
+
+  salesRows.forEach(r => {
+    const name = String(r[5] || '').trim();
+    const nameKey = crmNormalizeName_(name);
+    const phone = String(r[12] || '').replace(/\D/g, '');
+    if (!nameKey && !phone) return;
+    const items = itemsOf_(r).filter(x => x && (x.sp || x.sl || x.dg)).map(x => ({
+      sp: String(x.sp || ''),
+      sl: Number(x.sl) || 0,
+      dg: Number(x.dg) || 0
+    }));
+    const amount = items.reduce((sum, x) => sum + x.sl * x.dg, 0);
+    const paid = Number(r[10]) || 0;
+    const names = items.map(x => x.sp).filter(Boolean);
+    const description = names.length > 1
+      ? names[0] + ' (+' + (names.length - 1) + ' SP)'
+      : (names[0] || 'Đơn hàng');
+    events.push({
+      id: String(r[0] || ''),
+      name: name,
+      nameKey: nameKey,
+      phone: phone,
+      month: ym(r[3]),
+      date: crmDateKey_(r[3], r[4], r[1]),
+      type: 'ban',
+      amount: amount,
+      paid: paid,
+      debt: Math.max(0, amount - paid),
+      description: description,
+      service: '',
+      staff: '',
+      method: String(r[9] || ''),
+      note: String(r[11] || ''),
+      items: items
+    });
+  });
+
+  // Service transactions do not store a phone number. Link them to a retail
+  // customer only when that name maps to exactly one phone number.
+  events.forEach(e => {
+    const aliases = e.nameKey && phoneByName[e.nameKey] ? Object.keys(phoneByName[e.nameKey]) : [];
+    e.key = e.phone
+      ? 's:' + e.phone
+      : (aliases.length === 1 ? 's:' + aliases[0] : 'n:' + e.nameKey);
+  });
+
+  const summarize = list => {
+    const map = {};
+    list.forEach(e => {
+      if (!map[e.key]) {
+        map[e.key] = {
+          key: e.key,
+          ten: e.name || (e.phone ? 'Khách ' + e.phone : 'Khách hàng'),
+          sdt: e.phone || '',
+          dvCount: 0,
+          banCount: 0,
+          serviceSpent: 0,
+          salesSpent: 0,
+          totalSpent: 0,
+          debt: 0,
+          lastDate: ''
+        };
+      }
+      const c = map[e.key];
+      if (e.name && (!c.ten || c.ten.indexOf('Khách ') === 0)) c.ten = e.name;
+      if (e.phone && !c.sdt) c.sdt = e.phone;
+      if (e.type === 'dv') {
+        c.dvCount++;
+        c.serviceSpent += e.amount;
+      } else {
+        c.banCount++;
+        c.salesSpent += e.amount;
+        c.debt += e.debt;
+      }
+      c.totalSpent += e.amount;
+      if (e.date && e.date > c.lastDate) c.lastDate = e.date;
+    });
+    return Object.keys(map).map(key => map[key]);
+  };
+
+  return {
+    events: events,
+    allList: summarize(events),
+    monthList: summarize(events.filter(e => e.month === arguments[0]))
+  };
+}
+function getCRMData(t, thang) {
+  authP_(t, 'crm');
+  const snapshot = crmBuildSnapshot_(thang);
+  return {
+    month: String(thang || ''),
+    monthList: snapshot.monthList,
+    allList: snapshot.allList
+  };
+}
+function getCRMCustomerHistory(t, customerKey) {
+  authP_(t, 'crm');
+  const key = String(customerKey || '');
+  if (!key) throw new Error('Không xác định được khách hàng.');
+  const snapshot = crmBuildSnapshot_('');
+  const transactions = snapshot.events.filter(e => e.key === key)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+  const customer = snapshot.allList.find(c => c.key === key);
+  if (!customer) throw new Error('Không tìm thấy khách hàng hoặc khách hàng đã bị xóa.');
+  return { customer: customer, transactions: transactions };
+}
+
 /* ---------- Dữ liệu Dashboard, CRM & Finance tổng hợp từ dữ liệu thực ---------- */
 function getDashboard(t, thang) {
   auth_(t);

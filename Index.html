@@ -2878,7 +2878,7 @@ function mobilePickerUpdate(index,field,value){
   const total=MOBILE_PICKER.items.reduce((a,p)=>a+(+p.sl||0)*(+p.dg||0),0);
   $('mobile-picker-total').textContent=money(total);
 }
-function mobilePickerRemove(index){MOBILE_PICKER.items.splice(index,1);renderMobilePicker();}
+
 function confirmMobileProductPicker(){
   const items=MOBILE_PICKER.items.filter(x=>x.sp&&(+x.sl||0)>0).map(x=>({sp:x.sp,sl:+x.sl,dg:+x.dg||0}));
   if(!items.length){mobileShowFormError('Hãy chọn ít nhất một sản phẩm và nhập số lượng lớn hơn 0.');closeMobileProductPicker();return;}

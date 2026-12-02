@@ -1580,16 +1580,18 @@
     <div class="brand-badge">KP</div>
     <h2 style="font-size:20px;margin-bottom:4px">Kin Pet</h2>
     <p class="hint" style="margin-bottom:20px">Đăng nhập</p>
-    <div style="margin-bottom:12px">
-      <label style="display:block;font-size:12.5px;font-weight:500;margin-bottom:4px">Tài khoản</label>
-      <input id="lg-ma" placeholder="Nhập mã tài khoản" autocapitalize="none" style="width:100%">
-    </div>
-    <div style="margin-bottom:14px">
-      <label style="display:block;font-size:12.5px;font-weight:500;margin-bottom:4px">Mã PIN</label>
-      <input id="lg-pin" type="password" placeholder="••••" inputmode="numeric" style="width:100%">
-    </div>
-    <div class="err" id="lg-err"></div>
-    <button onclick="doLogin()" style="width:100%;padding:10px;font-size:14px">Đăng nhập</button>
+    <form id="login-form" onsubmit="event.preventDefault();doLogin()" autocomplete="on" style="margin:0">
+      <div style="margin-bottom:12px">
+        <label for="lg-ma" style="display:block;font-size:12.5px;font-weight:500;margin-bottom:4px">Tài khoản</label>
+        <input id="lg-ma" name="username" autocomplete="username" placeholder="Nhập mã tài khoản" autocapitalize="none" style="width:100%">
+      </div>
+      <div style="margin-bottom:14px">
+        <label for="lg-pin" style="display:block;font-size:12.5px;font-weight:500;margin-bottom:4px">Mã PIN</label>
+        <input id="lg-pin" name="password" type="password" autocomplete="current-password" placeholder="••••" inputmode="numeric" style="width:100%">
+      </div>
+      <div class="err" id="lg-err"></div>
+      <button type="submit" style="width:100%;padding:10px;font-size:14px">Đăng nhập</button>
+    </form>
   </div>
 </div>
 

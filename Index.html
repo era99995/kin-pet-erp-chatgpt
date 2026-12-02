@@ -4918,21 +4918,29 @@ const TABS = [
   ['io', 'Nhập/Xuất dữ liệu'],
   ['bc', 'Báo cáo']
 ], ROLEN = { chu: 'Chủ cửa hàng', quanly: 'Quản lý', nhanvien: 'Nhân viên' };
-let MG = [];
+let MG = [], MGSTORES = [];
 
 async function loadQL() {
   loadSess(); loadFolder();
-  try { const r = await run('listManagers'); $('q-rate').value = r.rate; MG = r.list; drawMg(); }
+  try { const r = await run('listManagers'); $('q-rate').value = r.rate; MG = r.list; MGSTORES = r.stores || []; drawMg(); }
   catch (e) { $('q-err').textContent = e.message; }
 }
 
 function drawMg() {
-  $('q-list').innerHTML = `<table class="t"><tr><th>ID</th><th>Tên</th><th>Vai trò</th><th>Phân quyền</th><th>Trạng thái</th></tr>` + MG.map((s, i) =>
-    `<tr><td style="cursor:pointer;color:var(--primary);font-weight:600" onclick="fillQi(${i})">${esc(s.ma)}</td><td>${esc(s.ten)}</td><td>${ROLEN[s.role] || s.role}</td><td>${s.role === 'chu' ? '<span class="badge b-indigo">Toàn quyền</span>' : `<button class="sec" onclick="permOpen(${i})" style="padding:4px 10px">Phân quyền</button>`}</td><td><span class="badge ${s.active ? 'b-green' : 'b-red'}">${s.active ? 'Hoạt động' : 'Khóa'}</span></td></tr>` +
-    (s.role === 'chu' ? '' : `<tr id="pm-${i}" style="display:none"><td colspan="5" style="background:#f8fafc;padding:12px 16px"><b>Cho phép ${esc(s.ten)} truy cập các phân hệ:</b><br>${TABS.map(t => `<label style="display:inline-flex;align-items:center;gap:4px;margin:8px 16px 0 0;cursor:pointer"><input type="checkbox" data-t="${t[0]}" ${(s.perm || []).includes(t[0]) ? 'checked' : ''}> ${t[1]}</label>`).join('')}<br><button onclick="permSave(${i})" style="margin-top:10px">Lưu phân quyền</button></td></tr>`)
-  ).join('') + '</table><small class="hint">Bấm vào cột ID để điền thông tin tài khoản vào biểu mẫu bên dưới.</small>';
+  const head = '<table class="t"><tr><th>ID</th><th>Tên</th><th>Vai trò</th><th>Phân quyền</th><th>Trạng thái</th></tr>';
+  const rows = MG.map((s, i) => {
+    const main = '<tr><td style="cursor:pointer;color:var(--primary);font-weight:600" onclick="fillQi(' + i + ')">' + esc(s.ma) + '</td><td>' + esc(s.ten) + '</td><td>' + esc(ROLEN[s.role] || s.role) + '</td><td>' +
+      (s.role === 'chu' ? '<span class="badge b-indigo">Toàn quyền</span>' : '<button class="sec" onclick="permOpen(' + i + ')" style="padding:4px 10px">Phân quyền</button>') +
+      '</td><td><span class="badge ' + (s.active ? 'b-green' : 'b-red') + '">' + (s.active ? 'Hoạt động' : 'Khóa') + '</span></td></tr>';
+    if (s.role === 'chu') return main;
+    const perms = TABS.map(t => '<label style="display:inline-flex;align-items:center;gap:4px;margin:8px 16px 0 0;cursor:pointer"><input type="checkbox" data-t="' + t[0] + '" ' + ((s.perm || []).includes(t[0]) ? 'checked' : '') + '> ' + t[1] + '</label>').join('');
+    const stores = s.role === 'quanly' ? '<div style="margin-top:12px"><b>Quản lý được phép truy cập các cửa hàng:</b><br>' +
+      MGSTORES.map(st => '<label style="display:inline-flex;align-items:center;gap:4px;margin:8px 16px 0 0;cursor:pointer"><input type="checkbox" data-store="' + esc(st.id) + '" ' + ((s.storeIds || []).includes(st.id) ? 'checked' : '') + '> ' + esc(st.ten) + '</label>').join('') +
+      '</div>' : '<p class="hint">Tài khoản nhân viên được giới hạn theo cửa hàng được phân công trong hồ sơ nhân sự.</p>';
+    return main + '<tr id="pm-' + i + '" style="display:none"><td colspan="5" style="background:#f8fafc;padding:12px 16px"><b>Cho phép ' + esc(s.ten) + ' truy cập các phân hệ:</b><br>' + perms + stores + '<br><button onclick="permSave(' + i + ')" style="margin-top:10px">Lưu phân quyền</button></td></tr>';
+  }).join('');
+  $('q-list').innerHTML = head + rows + '</table><small class="hint">Bấm vào cột ID để điền thông tin tài khoản vào biểu mẫu. Với quản lý, phần Phân quyền cũng dùng để gán cửa hàng được phụ trách.</small>';
 }
-
 function fillQi(i) {
   const s = MG[i];
   $('q-ma').value = s.ma; $('q-ten').value = s.ten; $('q-pin').value = '';
@@ -4940,9 +4948,13 @@ function fillQi(i) {
 }
 function permOpen(i) { const r = $('pm-' + i); if (r) r.style.display = r.style.display === 'none' ? '' : 'none'; }
 async function permSave(i) {
-  const r = $('pm-' + i), perm = [...r.querySelectorAll('input:checked')].map(c => c.dataset.t);
-  try { await run('saveManager', { ma: MG[i].ma, ten: MG[i].ten, role: MG[i].role, active: MG[i].active, perm }); loadQL(); }
-  catch (e) { $('q-err').textContent = e.message; }
+  const row = $('pm-' + i);
+  const perm = [...row.querySelectorAll('input[data-t]:checked')].map(c => c.dataset.t);
+  const storeIds = MG[i].role === 'quanly' ? [...row.querySelectorAll('input[data-store]:checked')].map(c => c.dataset.store) : [];
+  try {
+    await run('saveManager', { ma: MG[i].ma, ten: MG[i].ten, role: MG[i].role, active: MG[i].active, perm: perm, storeIds: storeIds });
+    await loadQL();
+  } catch (e) { $('q-err').textContent = e.message; }
 }
 async function saveMgr() {
   $('q-err').textContent = '';

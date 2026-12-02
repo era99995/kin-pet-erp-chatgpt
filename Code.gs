@@ -537,7 +537,8 @@ function saveStaff(t, thang, s) {
   const u = authP_(t, 'nv');
   const ten = String(s.ten).trim();
   if (!ten || /[,"<>]/.test(ten)) throw new Error('Tên không hợp lệ (không dùng dấu phẩy, nháy, < >).');
-  const sh = db(S.NV), d = sh.getDataRange().getValues();
+  const sh = db(S.NV), lastRow = sh.getLastRow();
+  const d = lastRow ? sh.getRange(1, 1, lastRow, 4).getValues() : [];
   const i = d.findIndex((r, n) => n > 0 && ym(r[0]) === thang && r[1] === ten);
   const row = [thang, ten, !!s.tia, s.mau || (i >= 0 ? d[i][3] : nextColor_(d.filter((r, n) => n > 0 && ym(r[0]) === thang).map(r => r[3]))), +s.heso || 0, +s.ung || 0];
   if (i < 0) sh.getRange(sh.getLastRow() + 1, 1, 1, 6).setValues([row]); else sh.getRange(i + 1, 1, 1, 6).setValues([row]);
@@ -549,7 +550,8 @@ function renameStaff(t, thang, oldN, newN) {
   if (!newN || /[,"<>]/.test(newN)) throw new Error('Tên không hợp lệ (không dùng dấu phẩy, nháy, < >).');
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    const nv = db(S.NV), d = nv.getDataRange().getValues();
+    const nv = db(S.NV), nvLastRow = nv.getLastRow();
+    const d = nvLastRow ? nv.getRange(1, 1, nvLastRow, 2).getValues() : [];
     const i = d.findIndex((r, n) => n > 0 && ym(r[0]) === thang && r[1] === oldN);
     if (i < 0) throw new Error('Không tìm thấy nhân viên.');
     if (d.some((r, n) => n > 0 && ym(r[0]) === thang && r[1] !== oldN && String(r[1]).toLowerCase() === newN.toLowerCase())) throw new Error('Tháng này đã có nhân viên tên "' + newN + '".');
@@ -588,7 +590,8 @@ function delStaff(t, thang, ten) { const r = delStaff0_(t, thang, ten); bump_(au
 function delStaff0_(t, thang, ten) {
   const u = authP_(t, 'nv');
   [S.NV].forEach(n => {
-    const sh = db(n), d = sh.getDataRange().getValues();
+    const sh = db(n), lastRow = sh.getLastRow();
+    const d = lastRow ? sh.getRange(1, 1, lastRow, 2).getValues() : [];
     for (let i = d.length - 1; i > 0; i--) if (ym(d[i][0]) === thang && d[i][1] === ten) sh.deleteRow(i + 1);
   });
   logAct_(u, 'Xóa nhân viên', '[T' + thang + '] ' + ten);
@@ -644,7 +647,8 @@ function saveRows(t, thang, list) {
 function importRows(t, thang, data, replace) { const r = importRows0_(t, thang, data, replace); bump_(auth_(t)); return r; }
 function importRows0_(t, thang, data, replace) {
   const u = authP_(t, 'io');
-  const sh = db(S.NV), d0 = sh.getDataRange().getValues(), have = {}, flag = {};
+  const sh = db(S.NV), nvLastRow = sh.getLastRow();
+  const d0 = nvLastRow ? sh.getRange(1, 1, nvLastRow, 4).getValues() : [], have = {}, flag = {};
   d0.forEach((r, n) => { if (n > 0 && ym(r[0]) === thang) { have[r[1]] = n + 1; flag[r[1]] = r[2] === true; } });
   const usedC = d0.filter((r, n) => n > 0 && ym(r[0]) === thang).map(r => r[3]);
   const names = data.cols.slice(); data.rows.forEach(r => r.marked.forEach(m => names.push(m)));
@@ -679,7 +683,8 @@ function reorder0_(t, thang, names) {
 
 /* ---------- Xuất dữ liệu ---------- */
 function exportTable_(thang) {
-  const names = vals(S.NV).filter(r => ym(r[0]) === thang).map(r => String(r[1])), n = names.length;
+  const nv = db(S.NV), nvLastRow = nv.getLastRow();
+  const names = (nvLastRow > 1 ? nv.getRange(2, 1, nvLastRow - 1, 2).getValues() : []).filter(r => ym(r[0]) === thang).map(r => String(r[1])), n = names.length;
   const rows = rows_(thang).sort((a, b) => a.ngay - b.ngay || a.tg - b.tg);
   const W = 7 + 2 * n, blankRow = () => new Array(W).fill('');
   const cT = 4 + n, cD = 5 + n, cX = 5 + 2 * n, cS = 6 + 2 * n;
@@ -769,7 +774,8 @@ function getPublicXC(k) {
   const tok = String(cfgGet_('XCToken') || '');
   if (cfgGet_('XCPublic') !== true || !tok || String(k) !== tok) throw new Error('Liên kết không hợp lệ hoặc bảng xếp ca đã tắt công khai.');
   const thang = Utilities.formatDate(new Date(), TZ, 'yyyy-MM');
-  const staff = vals(S.NV).filter(r => ym(r[0]) === thang).map(r => ({ ten: r[1], mau: r[3] }));
+  const nv = db(S.NV), nvLastRow = nv.getLastRow();
+  const staff = (nvLastRow > 1 ? nv.getRange(2, 1, nvLastRow - 1, 4).getValues() : []).filter(r => ym(r[0]) === thang).map(r => ({ ten: r[1], mau: r[3] }));
   return { thang, staff, xc: xc_(thang) || { ca: [{ id: 'a1', co: 'Cửa hàng 1', s: '08:00', e: '12:00' }, { id: 'a2', co: 'Cửa hàng 1', s: '13:00', e: '18:00' }, { id: 'a3', co: 'Cửa hàng 1', s: '18:00', e: '22:00' }], gan: {} } };
 }
 

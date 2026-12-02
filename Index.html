@@ -3188,7 +3188,7 @@ async function saveMobileEditor() {
       id=out[0];
       const savedProduct={id,ten,sku,loai,nhap,ban,ton,img:d.img||''};
       idx=GX.hh.cacheUpsert(savedProduct);
-      drawCats();renderMobileInventory();
+      drawCats();hhSearch();
     } else if(e.type==='employee'){
       const ten=$('m-ten').value.trim(),tia=$('m-tia-employee').checked,heso=Number($('m-heso').value)||0,mau=$('m-mau').value;
       if(!ten)throw new Error('Vui lòng nhập tên nhân viên.');
@@ -3283,10 +3283,16 @@ function renderMobileInventory() {
     const inventoryValue = GX.hh.D.filter(r => r.ten).reduce((total, r) => total + (+r.nhap || 0) * (+r.ton || 0), 0);
     $('hh-sum').textContent = 'Tồn kho: ' + vnd(inventoryValue);
   }
-  const cats=['',...CATS], target=$('mobile-inventory-filters'), list=$('mobile-inventory-list');
-  target.innerHTML=cats.map(n=>`<button type="button" class="mobile-filter-chip ${CAT===n?'active':''}" onclick="setMobileInventoryCategory('${esc(n)}')">${n?esc(n):'Tất cả'}</button>`).join('');
+  if (!hhUncategorizedCount() && CAT === HH_UNCATEGORIZED) CAT = '';
+  const cats=['',...CATS];
+  if (hhUncategorizedCount()) cats.push(HH_UNCATEGORIZED);
+  const target=$('mobile-inventory-filters'), list=$('mobile-inventory-list');
+  target.innerHTML=cats.map(n=>{
+    const label=n===''?'Tất cả':(n===HH_UNCATEGORIZED?'Chưa phân loại':esc(n));
+    return `<button type="button" class="mobile-filter-chip ${CAT===n?'active':''}" onclick="setMobileInventoryCategory('${esc(n)}')">${label}</button>`;
+  }).join('');
   const q=nrm($('hh-q').value||'');
-  const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>(!CAT||x.r.loai===CAT)&&(!q||nrm(x.r.ten).includes(q)||nrm(x.r.sku||'').includes(q)));
+  const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>(CAT===HH_UNCATEGORIZED?isHHUncategorizedProduct(x.r):(!CAT||x.r.loai===CAT))&&(!q||nrm(x.r.ten).includes(q)||nrm(x.r.sku||'').includes(q)));
   const visible=rows.slice(0,mobileListLimit('inventory',rows.length));
   list.innerHTML=(visible.length?visible.map(({r,i})=>`
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('product',${i})">
@@ -3299,7 +3305,10 @@ function renderMobileInventory() {
     </button>`).join('')+mobileMoreButton('inventory',rows.length):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>');
 }
 function setMobileInventoryCategory(name) {
-  CAT=name; mobileResetList('inventory'); drawCats(); renderMobileInventory();
+  CAT = name === HH_UNCATEGORIZED && !hhUncategorizedCount() ? '' : name;
+  mobileResetList('inventory');
+  drawCats();
+  hhSearch();
 }
 function renderMobileEmployees() {
   const target=$('mobile-employee-list');
@@ -4002,7 +4011,10 @@ function Grid(cfg) {
     G.sel = ext ? { a: G.sel.a, b: [r, c] } : { a: [r, c], b: [r, c] };
     G.paint(); const t = cellEl(r, c); if (t) t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); gw.focus();
   };
-  const after = () => { sync(); G.render(); G.queue(); gw.focus(); };
+  const after = () => {
+    sync(); G.render(); G.queue(); gw.focus();
+    if (cfg.onChange) cfg.onChange(G);
+  };
   const setRange = v => { snap(); const q = rg(); for (let r = q.r1; r <= q.r2; r++) for (let c = q.c1; c <= q.c2; c++) setV(r, c, v); after(); };
   G.edit = (r, c, init) => {
     const k = C[c], td = cellEl(r, c); if (!td || k.ro || td.classList.contains('dis')) return;
@@ -4022,6 +4034,7 @@ function Grid(cfg) {
     setV(e.r, e.c, e.td.firstChild ? e.td.firstChild.value : '');
     if (C[e.c].t === 'day' || cfg.full) G.render(); else repaint(e.r);
     G.paint(); G.queue(); gw.focus();
+    if (cfg.onChange) cfg.onChange(G);
   }
   function cancel() { closeSg(); const e = G.ed; if (!e) return; G.ed = null; repaint(e.r); G.paint(); gw.focus(); }
   function dd(el, k, td, old, init) {
@@ -4066,6 +4079,7 @@ function Grid(cfg) {
     const gone = G.D.filter(r => !keep[r._k] && IDS[r._k]); G.dirty.clear();
     nu.forEach((r, i) => { const o = old[r._k]; if (!o || sig(o) !== sig(r)) G.dirty.add(i); });
     G.D = nu; G.tail(); G.build(); G.render(); G.queue(); gw.focus();
+    if (cfg.onChange) cfg.onChange(G);
     for (const r of gone) { try { await cfg.del(IDS[r._k]); IDS[r._k] = ''; } catch (e) {} }
   }
   G.undo = () => { if (G.ed || !G.hist.length) return; G.rd.push(cur()); restore(G.hist.pop()); };
@@ -4147,6 +4161,7 @@ function Grid(cfg) {
       snap(); await cfg.del(row.id); IDS[row._k] = '';
       G.dirty = new Set([...G.dirty].filter(i => i !== di).map(i => i > di ? i - 1 : i));
       G.D.splice(di, 1); G.build(); sync(); G.render();
+      if (cfg.onChange) cfg.onChange(G);
     } catch (x) { alert(x.message); }
   });
   const copyText = () => {
@@ -4250,7 +4265,23 @@ function Grid(cfg) {
 
 const GX = {};
 let CATS = [], CAT = '';
+const HH_UNCATEGORIZED = '__HH_UNCATEGORIZED__';
+let HH_CATEGORY_REFRESH_TIMER = null;
 const vnd = n => money(n).replace(' đ', ' VNĐ');
+function isHHUncategorizedProduct(row) {
+  return !!(row && String(row.ten || '').trim()) && !String(row.loai == null ? '' : row.loai).trim();
+}
+function hhUncategorizedCount() {
+  return GX.hh && Array.isArray(GX.hh.D) ? GX.hh.D.filter(isHHUncategorizedProduct).length : 0;
+}
+function scheduleHHCategoryRefresh() {
+  if (HH_CATEGORY_REFRESH_TIMER) clearTimeout(HH_CATEGORY_REFRESH_TIMER);
+  HH_CATEGORY_REFRESH_TIMER = setTimeout(() => {
+    HH_CATEGORY_REFRESH_TIMER = null;
+    drawCats();
+    hhSearch();
+  }, 0);
+}
 GX.hh = Grid({
   id: 'gx-hh', filter: true, sumEl: 'hh-sum',
   cols: [
@@ -4265,14 +4296,45 @@ GX.hh = Grid({
     { t: 'calcm', l: 'Tổng giá trị', w: 140, ro: 1, a: 'rt', calc: r => (r.nhap === '' && r.ton === '') ? '' : (+r.nhap || 0) * (+r.ton || 0) }
   ],
   blank: () => ({ id: '', ten: '', img: '', sku: '', loai: '', nhap: '', ban: '', ton: '' }),
-  ext: r => { if (CAT && r.loai !== CAT) return false; const q = nrm($('hh-q').value || ''); return !q || nrm(r.ten || '').indexOf(q) >= 0 || nrm(r.sku || '').indexOf(q) >= 0; },
+  ext: r => {
+    const categoryMatch = CAT === HH_UNCATEGORIZED
+      ? isHHUncategorizedProduct(r)
+      : (!CAT || r.loai === CAT);
+    if (!categoryMatch) return false;
+    const q = nrm($('hh-q').value || '');
+    return !q || nrm(r.ten || '').indexOf(q) >= 0 || nrm(r.sku || '').indexOf(q) >= 0;
+  },
+  onChange: () => scheduleHHCategoryRefresh(),
   load: () => run('hhList'), save: rows => run('hhSave', rows), del: id => run('hhDel', id),
   sum: G => 'Tổng giá trị tồn kho: ' + vnd(G.D.filter(r => r.ten).reduce((a, r) => a + (+r.nhap || 0) * (+r.ton || 0), 0))
 });
-async function loadCats() { try { CATS = await run('dmList'); drawCats(); } catch (e) {} }
+async function loadCats() {
+  try {
+    const previousCategory = CAT;
+    CATS = await run('dmList');
+    drawCats();
+    if (previousCategory !== CAT) hhSearch();
+  } catch (e) {}
+}
 function drawCats() {
-  const cnt = n => GX.hh.D.filter(r => r.ten && (n === '' || r.loai === n)).length;
-  $('hh-cats').innerHTML = ['', ...CATS].map(n => `<div class="catb ${CAT === n ? 'on' : ''}" data-cat="${esc(n)}"><span>${n === '' ? 'Tất cả sản phẩm' : esc(n)}</span><small>${cnt(n)}</small>${n ? '<b class="ed" data-ren="' + esc(n) + '" title="Chỉnh sửa tên danh mục">✎</b>' : ''}${n && CAT === n ? '<b class="dx" data-delcat="' + esc(n) + '" title="Xóa danh mục" style="color:#fff">✕</b>' : ''}</div>`).join('');
+  const unclassifiedCount = hhUncategorizedCount();
+  if (!unclassifiedCount && CAT === HH_UNCATEGORIZED) CAT = '';
+  const cnt = n => n === HH_UNCATEGORIZED
+    ? unclassifiedCount
+    : GX.hh.D.filter(r => String(r.ten || '').trim() && (n === '' || r.loai === n)).length;
+  const categories = ['', ...CATS];
+  if (unclassifiedCount) categories.push(HH_UNCATEGORIZED);
+  $('hh-cats').innerHTML = categories.map(n => {
+    const isVirtual = n === HH_UNCATEGORIZED;
+    const label = n === '' ? 'Tất cả sản phẩm' : (isVirtual ? 'Chưa phân loại' : esc(n));
+    const edit = n && !isVirtual
+      ? '<b class="ed" data-ren="' + esc(n) + '" title="Chỉnh sửa tên danh mục">✎</b>'
+      : '';
+    const remove = n && !isVirtual && CAT === n
+      ? '<b class="dx" data-delcat="' + esc(n) + '" title="Xóa danh mục" style="color:#fff">✕</b>'
+      : '';
+    return `<div class="catb ${CAT === n ? 'on' : ''}" data-cat="${esc(n)}"><span>${label}</span><small>${cnt(n)}</small>${edit}${remove}</div>`;
+  }).join('');
 }
 $('hh-cats').addEventListener('click', e => {
   const d = e.target.dataset; if (d.ren !== undefined) { renameCat(d.ren); return; } if (d.delcat !== undefined) { delCat(d.delcat); return; }

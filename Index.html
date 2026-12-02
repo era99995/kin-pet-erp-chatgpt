@@ -3351,7 +3351,7 @@ function renderMobileInventory() {
   });
   const visible=rows.slice(0,mobileListLimit('inventory',rows.length));
   list.innerHTML=(visible.length?visible.map(({r,i})=>{
-    const state=hhStockState(r),stockLabel=state==='out'?'Hết hàng':state==='low'?'Sắp hết':'Còn hàng';
+    const state=hhStockState(r),stockLabel=state==='out'?'Hết hàng':state==='low'?'Sắp hết':'Ổn định';
     return `
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('product',${i})">
       <div class="mobile-product-row">
@@ -4392,12 +4392,12 @@ function renderInventoryOverview() {
     <div class="hh-overview-card low">
       <div class="hh-overview-top"><span>Sắp hết hàng</span><span class="hh-overview-icon">⚠</span></div>
       <strong class="hh-overview-value">${low.toLocaleString('vi-VN')}</strong>
-      <small class="hh-overview-note">Còn từ 1 đến 5 sản phẩm</small>
+      <small class="hh-overview-note">Tồn từ 1 đến 5 đơn vị</small>
     </div>
     <div class="hh-overview-card out">
       <div class="hh-overview-top"><span>Hết hàng</span><span class="hh-overview-icon">⊘</span></div>
       <strong class="hh-overview-value">${out.toLocaleString('vi-VN')}</strong>
-      <small class="hh-overview-note">Số lượng tồn bằng 0</small>
+      <small class="hh-overview-note">Tồn kho bằng 0</small>
     </div>
     <div class="hh-overview-card value">
       <div class="hh-overview-top"><span>Giá trị tồn kho</span><span class="hh-overview-icon">₫</span></div>
@@ -4419,7 +4419,7 @@ function renderHHStockFilters() {
     ['all', 'Tất cả trạng thái'],
     ['low', 'Sắp hết'],
     ['out', 'Hết hàng'],
-    ['ok', 'Còn hàng']
+    ['ok', 'Ổn định']
   ];
   target.innerHTML = options.map(([key, label]) =>
     `<button type="button" class="hh-stock-filter ${HH_STOCK_FILTER === key ? 'active' : ''}" onclick="setHHStockFilter('${key}')">${label}<span class="hh-stock-filter-count">${counts[key]}</span></button>`

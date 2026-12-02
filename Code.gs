@@ -100,7 +100,7 @@ function crmDateKey_(monthValue, dayValue, timestamp) {
   }
   return '';
 }
-function crmBuildSnapshot_(selectedMonth) {
+function crmBuildSnapshot_(selectedMonth, targetKey) {
   const serviceRows = vals(S.GD);
   const salesRows = banSh_().getDataRange().getValues().slice(1);
   const phoneByName = {};
@@ -219,10 +219,11 @@ function crmBuildSnapshot_(selectedMonth) {
     return Object.keys(map).map(key => map[key]);
   };
 
+  const summaryEvents = targetKey ? events.filter(e => e.key === targetKey) : events;
   return {
     events: events,
-    allList: summarize(events),
-    monthList: summarize(events.filter(e => e.month === String(selectedMonth || '')))
+    allList: summarize(summaryEvents),
+    monthList: selectedMonth ? summarize(events.filter(e => e.month === String(selectedMonth))) : []
   };
 }
 function getCRMData(t, thang) {
@@ -238,10 +239,10 @@ function getCRMCustomerHistory(t, customerKey) {
   authP_(t, 'crm|nhap|ban');
   const key = String(customerKey || '');
   if (!key) throw new Error('Không xác định được khách hàng.');
-  const snapshot = crmBuildSnapshot_('');
+  const snapshot = crmBuildSnapshot_('', key);
   const transactions = snapshot.events.filter(e => e.key === key)
     .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
-  const customer = snapshot.allList.find(c => c.key === key);
+  const customer = snapshot.allList[0];
   if (!customer) throw new Error('Không tìm thấy khách hàng hoặc khách hàng đã bị xóa.');
   return { customer: customer, transactions: transactions };
 }

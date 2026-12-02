@@ -948,30 +948,17 @@ function dateIsValid_(value) {
   return d.getFullYear() === Number(m[1]) && d.getMonth() + 1 === Number(m[2]) && d.getDate() === Number(m[3]);
 }
 function leaveOverlapsShift_(staff, date, start, end) {
-  const rows = db(S.NP).getDataRange().getValues().slice(1);
-  const sm = parseTimeMinutes_(start), em = parseTimeMinutes_(end);
-  return rows.some(r => {
-    if (String(r[1]).toLowerCase() !== String(staff).toLowerCase() || r[8] !== 'Đã duyệt') return false;
-    if (String(r[2]) > date || String(r[3]) < date) return false;
-    if (!r[4] || !r[5]) return true;
-    const ls = parseTimeMinutes_(r[4]), le = parseTimeMinutes_(r[5]);
-    return ls !== null && le !== null && sm !== null && em !== null && intervalsOverlap_(sm, em, ls, le);
-  });
+  const window = shiftDateWindow_(date, start, end);
+  if (!window) return false;
+  return unpaidLeaveIntervals_(staff, window.start, window.end, db(S.NP).getDataRange().getValues().slice(1)).length > 0;
 }
 function leaveBlocksWholeShift_(staff, date, start, end) {
-  const rows = db(S.NP).getDataRange().getValues().slice(1);
-  const shiftStart = parseTimeMinutes_(start), shiftEnd0 = parseTimeMinutes_(end);
-  if (shiftStart === null || shiftEnd0 === null) return false;
-  const shiftEnd = shiftEnd0 <= shiftStart ? shiftEnd0 + 1440 : shiftEnd0;
-  return rows.some(r => {
-    if (String(r[1]).toLowerCase() !== String(staff).toLowerCase() || r[8] !== 'Đã duyệt') return false;
-    if (String(r[2]) > date || String(r[3]) < date) return false;
-    if (!r[4] || !r[5]) return true;
-    const leaveStart = parseTimeMinutes_(r[4]), leaveEnd0 = parseTimeMinutes_(r[5]);
-    if (leaveStart === null || leaveEnd0 === null) return false;
-    const leaveEnd = leaveEnd0 <= leaveStart ? leaveEnd0 + 1440 : leaveEnd0;
-    return leaveStart <= shiftStart && leaveEnd >= shiftEnd;
-  });
+  const window = shiftDateWindow_(date, start, end);
+  if (!window) return false;
+  const intervals = unpaidLeaveIntervals_(staff, window.start, window.end, db(S.NP).getDataRange().getValues().slice(1));
+  return intervals.length === 1 &&
+    intervals[0][0] <= window.start.getTime() &&
+    intervals[0][1] >= window.end.getTime();
 }
 function scheduleStoresForLeave_(staffName, startDate, endDate) {
   const out = {};
@@ -1082,30 +1069,56 @@ function localDateTime_(isoDate, time) {
   const d = isoDate.split('-').map(Number), t = time.split(':').map(Number);
   return new Date(d[0], d[1] - 1, d[2], t[0], t[1], 0, 0);
 }
+function addIsoDays_(isoDate, days) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || ''));
+  if (!m) return '';
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days));
+  return String(d.getUTCFullYear()).padStart(4,'0') + '-' + String(d.getUTCMonth()+1).padStart(2,'0') + '-' + String(d.getUTCDate()).padStart(2,'0');
+}
+function unpaidLeaveIntervals_(staffName, windowStart, windowEnd, leaveRows) {
+  const start = windowStart.getTime(), end = windowEnd.getTime();
+  if (end <= start) return [];
+  const firstDay = addIsoDays_(Utilities.formatDate(windowStart, TZ, 'yyyy-MM-dd'), -1);
+  const lastDay = Utilities.formatDate(windowEnd, TZ, 'yyyy-MM-dd');
+  const intervals = [];
+  (leaveRows || []).forEach(row => {
+    if (String(row[1]).toLowerCase() !== String(staffName).toLowerCase() || row[8] !== 'Đã duyệt') return;
+    const leaveStart = String(row[2] || ''), leaveEnd = String(row[3] || '');
+    if (!dateIsValid_(leaveStart) || !dateIsValid_(leaveEnd) || leaveEnd < firstDay || leaveStart > lastDay) return;
+    for (let day = firstDay; day <= lastDay; day = addIsoDays_(day, 1)) {
+      if (day < leaveStart || day > leaveEnd) continue;
+      const fullDay = !row[4] || !row[5];
+      const a = localDateTime_(day, fullDay ? '00:00' : String(row[4]));
+      const b0 = fullDay ? new Date(a.getTime() + 86400000) : localDateTime_(day, String(row[5]));
+      if (!a || !b0) continue;
+      let b = b0.getTime();
+      if (b <= a.getTime()) b += 86400000;
+      const clippedStart = Math.max(start, a.getTime()), clippedEnd = Math.min(end, b);
+      if (clippedEnd > clippedStart) intervals.push([clippedStart, clippedEnd]);
+    }
+  });
+  intervals.sort((a,b) => a[0] - b[0]);
+  const merged = [];
+  intervals.forEach(it => {
+    const last = merged[merged.length - 1];
+    if (last && it[0] <= last[1]) last[1] = Math.max(last[1], it[1]);
+    else merged.push(it.slice());
+  });
+  return merged;
+}
+function shiftDateWindow_(date, startTime, endTime) {
+  const start = localDateTime_(date, startTime), end0 = localDateTime_(date, endTime);
+  if (!start || !end0) return null;
+  let end = end0;
+  if (end.getTime() <= start.getTime()) end = new Date(end.getTime() + 86400000);
+  return { start: start, end: end };
+}
 function payableAttendanceHours_(staffName, workDate, clockIn, clockOut, leaveRows) {
   if (!(clockIn instanceof Date) || !(clockOut instanceof Date) || clockOut.getTime() <= clockIn.getTime()) return 0;
-  const start = clockIn.getTime(), end = clockOut.getTime();
-  const intervals = [];
-  for (const row of leaveRows) {
-    if (String(row[1]).toLowerCase() !== String(staffName).toLowerCase() || row[8] !== 'Đã duyệt') continue;
-    if (String(row[2]) > workDate || String(row[3]) < workDate) continue;
-    if (!row[4] || !row[5]) return 0;
-    const a = localDateTime_(workDate, String(row[4])), b0 = localDateTime_(workDate, String(row[5]));
-    if (!a || !b0) continue;
-    let b = b0.getTime();
-    if (b <= a.getTime()) b += 86400000;
-    intervals.push([a.getTime(), b]);
-  }
-  intervals.sort((a,b) => a[0]-b[0]);
-  let unpaid = 0, from = 0, to = 0;
-  intervals.forEach((it,i) => {
-    if (!i) { from = it[0]; to = it[1]; return; }
-    if (it[0] <= to) to = Math.max(to,it[1]);
-    else { unpaid += Math.max(0,Math.min(end,to)-Math.max(start,from)); from = it[0]; to = it[1]; }
-  });
-  if (intervals.length) unpaid += Math.max(0,Math.min(end,to)-Math.max(start,from));
-  const total = Math.max(0,end-start);
-  return Math.max(0,total-unpaid)/3600000;
+  const start = clockIn.getTime(), end = clockOut.getTime(), total = end - start;
+  const unpaid = unpaidLeaveIntervals_(staffName, clockIn, clockOut, leaveRows)
+    .reduce((sum, interval) => sum + interval[1] - interval[0], 0);
+  return Math.max(0, total - unpaid) / 3600000;
 }
 function getXCPayroll(t, month, storeId) {
   const u = authP_(t, 'xc');

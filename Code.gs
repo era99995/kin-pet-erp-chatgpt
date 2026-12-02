@@ -80,9 +80,12 @@ function auth_(t, owner) {
   const v = CacheService.getScriptCache().get('ss_' + t);
   if (!v) throw new Error('HET_PHIEN');
   const u = JSON.parse(v); touch_(u);
-  const pm = CacheService.getScriptCache().get('perm_' + u.ma); if (pm) { try { u.perm = JSON.parse(pm); } catch (e) {} }
   const accountRows = vals(S.QL), account = accountRows.find(x => String(x[0]).toLowerCase() === String(u.ma).toLowerCase());
-  u.storeIds = parseJsonArray_(account && account[6]);
+  if (!account || account[4] !== true) throw new Error('Tài khoản đã bị khóa hoặc không còn tồn tại. Vui lòng đăng nhập lại.');
+  u.ten = String(account[1] || u.ten);
+  u.role = String(account[3] || u.role);
+  u.perm = permOf_(u.role, account[5]);
+  u.storeIds = parseJsonArray_(account[6]);
   if (owner && u.role !== 'chu') throw new Error('Chỉ chủ cửa hàng được thực hiện thao tác này.');
   return u;
 }
@@ -880,13 +883,14 @@ function getXCSuite(t, month) {
   const allowed = storeIdsForUser_(u);
   if (!allowed.length) throw new Error(u.role === 'quanly' ? 'Tài khoản chưa được phân công cửa hàng. Chủ shop hãy vào Quản lý tài khoản để gán cửa hàng.' : 'Chưa liên kết tài khoản này với hồ sơ nhân viên.');
   const allStores = listStoresInternal_(), stores = allStores.filter(st => allowed.indexOf(st.id) >= 0);
-  const ownName = String(u.ten || '').toLowerCase();
+  const ownProfile = u.role === 'nhanvien' ? staffProfilesInternal_().find(p => p.active && (p.accountId === u.ma || p.ten.toLowerCase() === String(u.ten || '').toLowerCase())) : null;
+  const ownName = String(ownProfile ? ownProfile.ten : u.ten || '').toLowerCase();
   const profiles = staffProfilesInternal_().filter(p => p.active && (
     u.role === 'chu' ||
-    (u.role === 'nhanvien' ? (p.accountId === u.ma || p.ten.toLowerCase() === ownName) : p.storeIds.some(id => allowed.indexOf(id) >= 0))
+    (u.role === 'nhanvien' ? p.id === (ownProfile && ownProfile.id) : p.storeIds.some(id => allowed.indexOf(id) >= 0))
   ));
   const tids = stores.map(st => st.id);
-  const templates = db(S.XCT).getDataRange().getValues().slice(1).filter(r => r[0] && tids.indexOf(String(r[1])) >= 0 && r[7] !== false).map(r => ({
+  const templates = u.role === 'nhanvien' ? [] : db(S.XCT).getDataRange().getValues().slice(1).filter(r => r[0] && tids.indexOf(String(r[1])) >= 0 && r[7] !== false).map(r => ({
     id: String(r[0]), storeId: String(r[1]), weekday: Number(r[2]), ten: String(r[3] || ''),
     start: String(r[4] || ''), end: String(r[5] || ''), staff: parseJsonArray_(r[6])
   }));
@@ -1026,12 +1030,12 @@ function clockXCAttendance(t, date, storeId, shiftId, staffName, action) {
   }
   const month = date.slice(0, 7), day = Number(date.slice(8, 10)), x = xc_(month) || defaultXc_();
   const shift = (x.ca || []).find(c => c.id === shiftId && c.storeId === storeId);
-  if (!shift || !((x.gan[day] || {})[shiftId] || []).some(n => n.toLowerCase() === staffName.toLowerCase())) throw new Error('Nhân viên chưa được phân công vào ca này.');
+  if (!shift || !((((x.gan || {})[day] || {})[shiftId] || []).some(n => n.toLowerCase() === staffName.toLowerCase()))) throw new Error('Nhân viên chưa được phân công vào ca này.');
   if (leaveBlocksWholeShift_(staffName, date, shift.s, shift.e)) throw new Error('Nhân viên có đơn nghỉ phép đã được duyệt cho toàn bộ ca này.');
   const sh = db(S.CC), rows = sh.getDataRange().getValues(), i = attendanceFindIndex_(rows, date, storeId, shiftId, staffName), now = new Date();
   if (action === 'in') {
     if (i >= 0 && rows[i][7]) throw new Error('Nhân viên đã chấm công vào ca này.');
-    if (i >= 0) sh.getRange(i + 1, 8, 1, 7).setValues([[now, '', 'Đang làm', rows[i][10] || '', rows[i][11] || u.ma, u.ma, now]]);
+    if (i >= 0) sh.getRange(i + 1, 8, 1, 8).setValues([[now, '', 'Đang làm', rows[i][10] || '', rows[i][11] || u.ma, u.ma, rows[i][13] || now, now]]);
     else sh.appendRow(['at_' + Utilities.getUuid().replace(/-/g, '').slice(0, 14), date, storeId, shiftId, staffName, shift.s, shift.e, now, '', 'Đang làm', '', u.ma, u.ma, now, now]);
   } else {
     if (i < 0 || !rows[i][7]) throw new Error('Chưa có giờ vào ca.');

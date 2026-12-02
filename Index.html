@@ -3473,7 +3473,7 @@ async function deleteMobileRecord() {
   const labels={service:'giao dịch dịch vụ',order:'đơn hàng',product:'sản phẩm',employee:'nhân viên'};
   if(!await ask('Xóa '+labels[d.type]+' này?'))return;
   try{
-    let deletedServiceId='';
+    let deletedServiceId='',deletedEmployeeName='';
     if(d.type==='service'){
       const record=R[d.index];
       if(!record||!record.id)throw new Error('Không xác định được giao dịch cần xóa.');
@@ -3506,14 +3506,22 @@ async function deleteMobileRecord() {
       if(!GX.hh.cacheRemove(product.id))await GX.hh.reload();
       drawCats();hhSearch();
     }
-    else if(d.type==='employee')await run('delStaff',thang(),M.staff[d.index].ten);
+    else if(d.type==='employee'){
+      const employee=M.staff[d.index];
+      if(!employee)throw new Error('Không xác định được nhân viên cần xóa.');
+      deletedEmployeeName=employee.ten;
+      await run('delStaff',thang(),deletedEmployeeName);
+    }
     if(d.type==='service'){
       M.rows=(M.rows||[]).filter(row=>row.id!==deletedServiceId);
       buildRows();renderServiceRecords();
     }
     if(d.type==='order')renderMobileOrders();
     if(d.type==='product')renderMobileInventory();
-    if(d.type==='employee'){M=await run('getMonth',thang());buildRows();renderNV();}
+    if(d.type==='employee'){
+      M.staff=(M.staff||[]).filter(employee=>employee.ten!==deletedEmployeeName);
+      buildRows();renderNV();
+    }
     closeMobileRecord();
   }catch(err){$('mobile-record-body').insertAdjacentHTML('beforeend',`<p class="mobile-form-error">${esc(err.message)}</p>`);}
 }

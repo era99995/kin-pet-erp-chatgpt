@@ -307,7 +307,7 @@ function getDashboard(t, thang) {
   });
   banRows.forEach(r => {
     let tt = 0;
-    itemsOf_(r).forEach(x => { tt += (+x.sl || 0) * (+x.dg || 0); });
+    (banItems.get(r) || []).forEach(x => { tt += (+x.sl || 0) * (+x.dg || 0); });
     const kt = +r[10] || 0;
     addCust(r[5], r[12], 'ban', tt, kt, +r[4] || 0);
   });

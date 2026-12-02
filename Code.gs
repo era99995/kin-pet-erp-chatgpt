@@ -976,9 +976,16 @@ function upsert_(sh, list, part, pre, from) {
   } finally { lock.releaseLock(); }
 }
 function delRow_(sh, id) {
-  const d = sh.getDataRange().getValues();
-  for (let i = 1; i < d.length; i++) if (d[i][0] === id) { sh.deleteRow(i + 1); return true; }
-  return false;
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return null;
+  // Tìm ID chỉ trong cột A, sau đó chỉ đọc dòng sắp xóa.
+  const ids = sh.getRange(2, 1, lastRow - 1, 1).getValues();
+  const index = ids.findIndex(r => r[0] === id);
+  if (index < 0) return null;
+  const rowNumber = index + 2;
+  const row = sh.getRange(rowNumber, 1, 1, sh.getLastColumn()).getValues()[0];
+  sh.deleteRow(rowNumber);
+  return row;
 }
 function hhList(t) {
   authP_(t, 'hh|ban');
@@ -991,8 +998,8 @@ function hhSave(t, list) {
   return ids;
 }
 function hhDel(t, id) {
-  const u = authP_(t, 'hh'), sh = hhSh_(), r = sh.getDataRange().getValues().find(x => x[0] === id);
-  delRow_(sh, id); logAct_(u, 'Hàng hóa', 'Xóa mặt hàng: ' + (r ? r[1] : id)); return true;
+  const u = authP_(t, 'hh'), sh = hhSh_(), r = delRow_(sh, id);
+  logAct_(u, 'Hàng hóa', 'Xóa mặt hàng: ' + (r ? r[1] : id)); return true;
 }
 function itemsOf_(r) {
   if (r[13]) { try { return JSON.parse(r[13]); } catch (e) {} }
@@ -1056,8 +1063,7 @@ function adjustStock_(deltas) {
   finally { lock.releaseLock(); }
 }
 function banDel(t, id) {
-  const u = authP_(t, 'ban'), sh = banSh_(), r = sh.getDataRange().getValues().find(x => x[0] === id);
-  delRow_(sh, id);
+  const u = authP_(t, 'ban'), r = delRow_(banSh_(), id);
   if (r) { const dl = {}; itemsOf_(r).forEach(x => { const k = String(x.sp || '').trim().toLowerCase(); if (k) dl[k] = (dl[k] || 0) - (+x.sl || 0); }); adjustStock_(dl); }
   logAct_(u, 'Bán hàng', 'Xóa đơn bán hàng của khách: ' + (r ? (r[5] || 'khách lẻ') : id)); return true;
 }

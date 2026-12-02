@@ -526,6 +526,23 @@ function monthRows_(sh, thang, width) {
   groups.forEach(g => rows.push(...sh.getRange(g.start, 1, g.count, width).getValues()));
   return rows;
 }
+function deleteMonthRows_(sh, thang) {
+  const lastRow = sh.getLastRow();
+  if (lastRow < 2) return 0;
+  const months = sh.getRange(2, 4, lastRow - 1, 1).getValues();
+  const rows = [];
+  months.forEach((r, i) => { if (ym(r[0]) === thang) rows.push(i + 2); });
+  if (!rows.length) return 0;
+  // Delete in descending contiguous groups to keep row indexes stable.
+  let top = rows[rows.length - 1], bottom = top;
+  for (let i = rows.length - 2; i >= 0; i--) {
+    const row = rows[i];
+    if (row === top - 1) top = row;
+    else { sh.deleteRows(top, bottom - top + 1); top = bottom = row; }
+  }
+  sh.deleteRows(top, bottom - top + 1);
+  return rows.length;
+}
 function rows_(thang) {
   return monthRows_(db(S.GD), thang, 12).map(r => ({
     id: r[0], tg: r[1] instanceof Date ? r[1].getTime() : 0, nguoiNhap: r[2], ngay: +r[4], khach: r[5], dv: r[6], tia: r[7],
@@ -653,10 +670,7 @@ function importRows0_(t, thang, data, replace) {
   const usedC = d0.filter((r, n) => n > 0 && ym(r[0]) === thang).map(r => r[3]);
   const names = data.cols.slice(); data.rows.forEach(r => r.marked.forEach(m => names.push(m)));
   names.forEach(m => { if (!(m in have)) { const col = nextColor_(usedC); usedC.push(col); sh.appendRow([thang, m, false, col, 25000, 0]); have[m] = sh.getLastRow(); flag[m] = false; } });
-  if (replace) {
-    const gd = db(S.GD), d = gd.getDataRange().getValues();
-    for (let i = d.length - 1; i > 0; i--) if (ym(d[i][3]) === thang) gd.deleteRow(i + 1);
-  }
+  if (replace) deleteMonthRows_(db(S.GD), thang);
   const entries = data.rows.map(r => {
     let tia = r.tia || '';
     if (r.dv === 'Tỉa' && !tia) {
@@ -676,7 +690,7 @@ function reorder0_(t, thang, names) {
   const sh = db(S.NV), d = sh.getDataRange().getValues(), slots = [], cur = {};
   d.forEach((r, n) => { if (n > 0 && ym(r[0]) === thang) { slots.push(n + 1); cur[r[1]] = r; } });
   const order = names.filter(n => cur[n]).concat(Object.keys(cur).filter(n => names.indexOf(n) < 0));
-  order.forEach((n, i) => sh.getRange(slots[i], 1, 1, 6).setValues([cur[n]]));
+  writeRowRuns_(sh, order.map((name, i) => ({ row: slots[i], values: cur[name] })), 1);
   logAct_(u, 'Đổi vị trí nhân viên', '[T' + thang + '] ' + names.join(' → '));
   return true;
 }

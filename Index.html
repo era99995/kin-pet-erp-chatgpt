@@ -3480,15 +3480,39 @@ async function deleteMobileRecord() {
       deletedServiceId=record.id;
       await run('deleteEntry',deletedServiceId);
     }
-    else if(d.type==='order')await run('banDel',GX.ban.D[d.index].id);
-    else if(d.type==='product')await run('hhDel',GX.hh.D[d.index].id);
+    else if(d.type==='order'){
+      const order=GX.ban.D[d.index];
+      if(!order||!order.id)throw new Error('Không xác định được đơn hàng cần xóa.');
+      await run('banDel',order.id);
+      // Mirror the server stock restoration locally, avoiding a second product-list read.
+      const restored=Object.create(null);
+      (order.items||[]).forEach(item=>{
+        const key=String(item.sp||'').trim().toLowerCase(),qty=Number(item.sl)||0;
+        if(key&&qty)restored[key]=(restored[key]||0)+qty;
+      });
+      if(GX.hh&&Array.isArray(GX.hh.D)){
+        GX.hh.D.forEach(product=>{
+          const key=String(product.ten||'').trim().toLowerCase();
+          if(Object.prototype.hasOwnProperty.call(restored,key))product.ton=(Number(product.ton)||0)+restored[key];
+        });
+        if(!GX.hh.cacheRefresh())await GX.hh.reload();
+      }
+      if(!GX.ban.cacheRemove(order.id,(a,b)=>(+a.ngay||0)-(+b.ngay||0)))await GX.ban.reload();
+    }
+    else if(d.type==='product'){
+      const product=GX.hh.D[d.index];
+      if(!product||!product.id)throw new Error('Không xác định được sản phẩm cần xóa.');
+      await run('hhDel',product.id);
+      if(!GX.hh.cacheRemove(product.id))await GX.hh.reload();
+      drawCats();hhSearch();
+    }
     else if(d.type==='employee')await run('delStaff',thang(),M.staff[d.index].ten);
     if(d.type==='service'){
       M.rows=(M.rows||[]).filter(row=>row.id!==deletedServiceId);
       buildRows();renderServiceRecords();
     }
-    if(d.type==='order'){await GX.ban.reload();renderMobileOrders();}
-    if(d.type==='product'){await GX.hh.reload();renderMobileInventory();}
+    if(d.type==='order')renderMobileOrders();
+    if(d.type==='product')renderMobileInventory();
     if(d.type==='employee'){M=await run('getMonth',thang());buildRows();renderNV();}
     closeMobileRecord();
   }catch(err){$('mobile-record-body').insertAdjacentHTML('beforeend',`<p class="mobile-form-error">${esc(err.message)}</p>`);}
@@ -4552,6 +4576,13 @@ function Grid(cfg) {
     }
     G.cacheRefresh(compare);
     return G.D.indexOf(saved);
+  };
+  G.cacheRemove = (id, compare) => {
+    if (G.ed || G.dirty.size || G.saving) return false;
+    const index = G.D.findIndex(r => r.id && r.id === id);
+    if (index < 0) return false;
+    G.D.splice(index, 1);
+    return G.cacheRefresh(compare);
   };
   G.show = async () => { try { await G.reload(); } catch (e) { s1.textContent = '⚠ ' + e.message; } };
   G.head(); return G;

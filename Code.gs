@@ -100,7 +100,39 @@ function crmDateKey_(monthValue, dayValue, timestamp) {
   }
   return '';
 }
-function crmBuildSnapshot_(selectedMonth, targetKey) {
+function crmAddSummary_(map, key, name, phone, type, amount, debt, date) {
+  if (!map[key]) {
+    map[key] = {
+      key: key,
+      ten: name || (phone ? 'Khách ' + phone : 'Khách hàng'),
+      sdt: phone || '',
+      dvCount: 0,
+      banCount: 0,
+      serviceSpent: 0,
+      salesSpent: 0,
+      totalSpent: 0,
+      debt: 0,
+      lastDate: ''
+    };
+  }
+  const customer = map[key];
+  if (name && (!customer.ten || customer.ten.indexOf('Khách ') === 0)) customer.ten = name;
+  if (phone && !customer.sdt) customer.sdt = phone;
+  if (type === 'dv') {
+    customer.dvCount++;
+    customer.serviceSpent += amount;
+  } else {
+    customer.banCount++;
+    customer.salesSpent += amount;
+    customer.debt += debt;
+  }
+  customer.totalSpent += amount;
+  if (date && date > customer.lastDate) customer.lastDate = date;
+}
+function crmMapToList_(map) {
+  return Object.keys(map).map(key => map[key]);
+}
+function crmBuildSnapshot_(selectedMonth, targetKey, summaryOnly) {
   const serviceRows = vals(S.GD);
   const salesRows = banSh_().getDataRange().getValues().slice(1);
   const phoneByName = {};
@@ -111,6 +143,38 @@ function crmBuildSnapshot_(selectedMonth, targetKey) {
     if (!phoneByName[nameKey]) phoneByName[nameKey] = {};
     phoneByName[nameKey][phone] = true;
   });
+
+  // The customer-list view needs aggregates only, not full transaction detail objects.
+  if (summaryOnly) {
+    const allMap = {}, monthMap = {}, monthKey = String(selectedMonth || '');
+    const add = (key, name, phone, type, amount, debt, date, month) => {
+      crmAddSummary_(allMap, key, name, phone, type, amount, debt, date);
+      if (month === monthKey) crmAddSummary_(monthMap, key, name, phone, type, amount, debt, date);
+    };
+    serviceRows.forEach(r => {
+      const name = String(r[5] || '').trim(), nameKey = crmNormalizeName_(name);
+      if (!nameKey) return;
+      const aliases = phoneByName[nameKey] ? Object.keys(phoneByName[nameKey]) : [];
+      const key = aliases.length === 1 ? 's:' + aliases[0] : 'n:' + nameKey;
+      const month = ym(r[3]), date = crmDateKey_(r[3], r[4], r[1]), amount = Number(r[9]) || 0;
+      add(key, name, '', 'dv', amount, 0, date, month);
+    });
+    salesRows.forEach(r => {
+      const name = String(r[5] || '').trim(), nameKey = crmNormalizeName_(name);
+      const phone = String(r[12] || '').replace(/\D/g, '');
+      if (!nameKey && !phone) return;
+      let amount = 0;
+      itemsOf_(r).forEach(x => {
+        if (x && (x.sp || x.sl || x.dg)) amount += (Number(x.sl) || 0) * (Number(x.dg) || 0);
+      });
+      const paid = Number(r[10]) || 0, debt = Math.max(0, amount - paid);
+      const aliases = nameKey && phoneByName[nameKey] ? Object.keys(phoneByName[nameKey]) : [];
+      const key = phone ? 's:' + phone : (aliases.length === 1 ? 's:' + aliases[0] : 'n:' + nameKey);
+      const month = ym(r[3]), date = crmDateKey_(r[3], r[4], r[1]);
+      add(key, name, phone, 'ban', amount, debt, date, month);
+    });
+    return { events: [], allList: crmMapToList_(allMap), monthList: crmMapToList_(monthMap) };
+  }
 
   const events = [];
   serviceRows.forEach(r => {
@@ -197,52 +261,23 @@ function crmBuildSnapshot_(selectedMonth, targetKey) {
       : (aliases.length === 1 ? 's:' + aliases[0] : 'n:' + e.nameKey);
   });
 
-  const allMap = {}, monthMap = {};
-  const addSummary = (map, e) => {
-    if (!map[e.key]) {
-      map[e.key] = {
-        key: e.key,
-        ten: e.name || (e.phone ? 'Khách ' + e.phone : 'Khách hàng'),
-        sdt: e.phone || '',
-        dvCount: 0,
-        banCount: 0,
-        serviceSpent: 0,
-        salesSpent: 0,
-        totalSpent: 0,
-        debt: 0,
-        lastDate: ''
-      };
-    }
-    const c = map[e.key];
-    if (e.name && (!c.ten || c.ten.indexOf('Khách ') === 0)) c.ten = e.name;
-    if (e.phone && !c.sdt) c.sdt = e.phone;
-    if (e.type === 'dv') {
-      c.dvCount++;
-      c.serviceSpent += e.amount;
-    } else {
-      c.banCount++;
-      c.salesSpent += e.amount;
-      c.debt += e.debt;
-    }
-    c.totalSpent += e.amount;
-    if (e.date && e.date > c.lastDate) c.lastDate = e.date;
-  };
-  const listFromMap = map => Object.keys(map).map(key => map[key]);
-  const monthKey = String(selectedMonth || '');
+  const allMap = {}, monthMap = {}, monthKey = String(selectedMonth || '');
   events.forEach(e => {
-    addSummary(allMap, e);
-    if (!targetKey && e.month === monthKey) addSummary(monthMap, e);
+    crmAddSummary_(allMap, e.key, e.name, e.phone, e.type, e.amount, e.debt, e.date);
+    if (!targetKey && e.month === monthKey) {
+      crmAddSummary_(monthMap, e.key, e.name, e.phone, e.type, e.amount, e.debt, e.date);
+    }
   });
 
   return {
     events: events,
-    allList: listFromMap(allMap),
-    monthList: targetKey ? [] : listFromMap(monthMap)
+    allList: crmMapToList_(allMap),
+    monthList: targetKey ? [] : crmMapToList_(monthMap)
   };
 }
 function getCRMData(t, thang) {
   authP_(t, 'crm|nhap|ban');
-  const snapshot = crmBuildSnapshot_(thang);
+  const snapshot = crmBuildSnapshot_(thang, null, true);
   return {
     month: String(thang || ''),
     monthList: snapshot.monthList,

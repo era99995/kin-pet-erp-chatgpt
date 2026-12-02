@@ -672,14 +672,11 @@ function exportSheet(t, thang) {
 function deleteEntry(t, id) { const r = deleteEntry0_(t, id); bump_(auth_(t)); return r; }
 function deleteEntry0_(t, id) {
   const u = authP_(t, 'nhap');
-  const gd = db(S.GD), d = gd.getDataRange().getValues();
-  for (let i = 1; i < d.length; i++) if (d[i][0] === id) {
-    const desc = '[T' + ym(d[i][3]) + '] Ngày ' + d[i][4] + ' · ' + d[i][6] + ' · ' + fm_(d[i][9]) + (d[i][5] ? ' · khách: ' + d[i][5] : '');
-    gd.deleteRow(i + 1);
-    logAct_(u, 'Xóa đơn', desc);
-    return true;
-  }
-  throw new Error('Không tìm thấy đơn.');
+  const row = delRow_(db(S.GD), id);
+  if (!row) throw new Error('Không tìm thấy đơn.');
+  const desc = '[T' + ym(row[3]) + '] Ngày ' + row[4] + ' · ' + row[6] + ' · ' + fm_(row[9]) + (row[5] ? ' · khách: ' + row[5] : '');
+  logAct_(u, 'Xóa đơn', desc);
+  return true;
 }
 
 /* ---------- Xếp ca làm ---------- */

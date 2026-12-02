@@ -223,7 +223,7 @@ function crmBuildSnapshot_(selectedMonth, targetKey) {
   return {
     events: events,
     allList: summarize(summaryEvents),
-    monthList: selectedMonth ? summarize(events.filter(e => e.month === String(selectedMonth))) : []
+    monthList: targetKey ? [] : summarize(events.filter(e => e.month === String(selectedMonth || '')))
   };
 }
 function getCRMData(t, thang) {

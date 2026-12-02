@@ -232,6 +232,16 @@ function getDashboard(t, thang) {
 }
 
 /* ---------- Dữ liệu một tháng ---------- */
+function visibleStaffRowsForUser_(rows, u) {
+  if (u.role === 'chu') return rows;
+  const allowed = storeIdsForUser_(u), profiles = staffProfilesInternal_();
+  const names = profiles.filter(p => p.active && (
+    u.role === 'nhanvien'
+      ? (p.accountId === u.ma || p.ten.toLowerCase() === String(u.ten || '').toLowerCase())
+      : p.storeIds.some(id => allowed.indexOf(id) >= 0)
+  )).map(p => p.ten.toLowerCase());
+  return rows.filter(r => names.indexOf(String(r[1] || '').toLowerCase()) >= 0);
+}
 function getMonth(t, thang) {
   auth_(t);
   let all = vals(S.NV), st = all.filter(r => ym(r[0]) === thang);
@@ -243,6 +253,7 @@ function getMonth(t, thang) {
     }
   }
   const u = auth_(t), rawXc = xc_(thang) || defaultXc_();
+  st = visibleStaffRowsForUser_(st, u);
   return { staff: st.map(r => ({ ten: r[1], tia: r[2] === true, mau: r[3], heso: +r[4] || 0, ung: +r[5] || 0 })), rows: rows_(thang), xc: filterXCScheduleForUser_(rawXc, u), rate: getRate_() };
 }
 /**
@@ -337,6 +348,9 @@ function saveStaff(t, thang, s) {
   if (!ten || /[,\"<>]/.test(ten)) throw new Error('Tên không hợp lệ (không dùng dấu phẩy, nháy, < >).');
   const sh = db(S.NV), d = sh.getDataRange().getValues();
   const i = d.findIndex((r, n) => n > 0 && ym(r[0]) === thang && r[1] === ten);
+  const profile = findStaffProfile_(ten), allowedStores = storeIdsForUser_(u);
+  if (u.role === 'quanly' && profile && !profile.storeIds.some(id => allowedStores.indexOf(id) >= 0)) throw new Error('Bạn chỉ được quản lý nhân viên được phân công tại cửa hàng mình phụ trách.');
+  if (u.role === 'quanly' && i >= 0 && Math.abs((+d[i][4] || 0) - (+s.heso || 0)) > 0.000001) throw new Error('Chỉ chủ shop được thay đổi mức lương/giờ dùng chung toàn hệ thống.');
   const row = [thang, ten, !!s.tia, s.mau || (i >= 0 ? d[i][3] : nextColor_(d.filter((r, n) => n > 0 && ym(r[0]) === thang).map(r => r[3]))), +s.heso || 0, +s.ung || 0];
   if (i < 0) sh.getRange(sh.getLastRow() + 1, 1, 1, 6).setValues([row]); else sh.getRange(i + 1, 1, 1, 6).setValues([row]);
   ensureStaffProfileForActor_(ten, u);
@@ -344,7 +358,9 @@ function saveStaff(t, thang, s) {
   return true;
 }
 function renameStaff(t, thang, oldN, newN) {
-  const u = authP_(t, 'nv'); newN = String(newN).trim();
+  const u = authP_(t, 'nv');
+  if (u.role !== 'chu') throw new Error('Chỉ chủ shop được đổi tên nhân viên vì thao tác này cập nhật lịch sử toàn hệ thống.');
+  newN = String(newN).trim();
   if (!newN || /[,"<>]/.test(newN)) throw new Error('Tên không hợp lệ (không dùng dấu phẩy, nháy, < >).');
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
@@ -385,6 +401,7 @@ function renameStaff(t, thang, oldN, newN) {
 function delStaff(t, thang, ten) { const r = delStaff0_(t, thang, ten); bump_(auth_(t)); return r; }
 function delStaff0_(t, thang, ten) {
   const u = authP_(t, 'nv');
+  if (u.role !== 'chu') throw new Error('Chỉ chủ shop được xóa nhân viên khỏi dữ liệu tháng.');
   [S.NV].forEach(n => {
     const sh = db(n), d = sh.getDataRange().getValues();
     for (let i = d.length - 1; i > 0; i--) if (ym(d[i][0]) === thang && d[i][1] === ten) sh.deleteRow(i + 1);

@@ -560,15 +560,26 @@ function prep_(e, rate) {
 function saveRows(t, thang, list) {
   const u = authP_(t, 'nhap'), rate = getRate_(), lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    const gd = db(S.GD), d = gd.getDataRange().getValues(), idx = {}, out = [], news = [], addL = [], updL = [];
+    const gd = db(S.GD), d = gd.getDataRange().getValues(), idx = {}, out = [], updates = new Map(), news = [], addL = [], updL = [];
     d.forEach((r, n) => { if (n > 0) idx[r[0]] = n + 1; });
     list.forEach(e => {
       try {
         const p = prep_(e, rate);
-        if (e.id && idx[e.id]) { gd.getRange(idx[e.id], 4, 1, 9).setValues([[thang].concat(p.body)]); out.push({ id: e.id, chia: p.chia }); updL.push(dsc_(e)); }
-        else { const id = Utilities.getUuid(); news.push([id, new Date(), u.ma, thang].concat(p.body)); out.push({ id, chia: p.chia }); addL.push(dsc_(e)); }
+        if (e.id && idx[e.id]) {
+          updates.set(idx[e.id], [thang].concat(p.body));
+          out.push({ id: e.id, chia: p.chia });
+          updL.push(dsc_(e));
+        } else {
+          const id = Utilities.getUuid();
+          news.push([id, new Date(), u.ma, thang].concat(p.body));
+          out.push({ id, chia: p.chia });
+          addL.push(dsc_(e));
+        }
       } catch (x) { out.push({ error: x.message }); }
     });
+    // Ghi các dòng đã sửa theo từng cụm liên tiếp để giảm số lần gọi Spreadsheet.
+    const updateRows = [...updates.entries()].map(([row, values]) => ({ row, values }));
+    writeRowRuns_(gd, updateRows, 4);
     if (news.length) gd.getRange(gd.getLastRow() + 1, 1, news.length, 12).setValues(news);
     logBatch_(u, 'Thêm đơn', addL, thang); logBatch_(u, 'Sửa đơn', updL, thang);
     return out;

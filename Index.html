@@ -4054,6 +4054,7 @@ $('g-head').addEventListener('mousedown', e => {
 
 /* ===== Đồng bộ gần thời gian thực ===== */
 let VER = null, STALE = false, PL = 0, PT = null, PEERS = [], XCP = 0;
+let PEER_CELLS = new Map();
 const rk = r => R[r] && R[r].id ? 'd:' + R[r].id : 'i:' + r;
 const pcol = n => { let h = 0; for (const ch of String(n)) h = (h * 31 + ch.charCodeAt(0)) % 360; return 'hsl(' + h + ',65%,42%)'; };
 function meNow() {
@@ -4063,14 +4064,30 @@ function meNow() {
 }
 function applyPeers() {
   if (typeof gb === 'undefined') return;
-  gb.querySelectorAll('td.peer').forEach(t => { t.classList.remove('peer'); t.removeAttribute('data-pn'); t.removeAttribute('data-tx'); t.style.removeProperty('--pc'); });
-  if (CUR !== 'nhap') return;
-  PEERS.forEach(p => {
+  const next = new Map();
+  if (CUR === 'nhap') PEERS.forEach(p => {
     const k = String(p.k), r = k.indexOf('d:') === 0 ? R.findIndex(x => x.id === k.slice(2)) : +k.slice(2), t = r >= 0 ? cell(r, p.c) : null;
-    if (!t) return;
-    t.classList.add('peer'); t.dataset.pn = p.ten; t.style.setProperty('--pc', pcol(p.ten));
-    if (p.tx) t.dataset.tx = p.tx;
+    if (t) next.set(k + '|' + p.c, { el: t, ten: p.ten, tx: p.tx || '' });
   });
+  PEER_CELLS.forEach((old, key) => {
+    const current = next.get(key);
+    if ((!current || current.el !== old.el) && old.el.isConnected) {
+      old.el.classList.remove('peer');
+      old.el.removeAttribute('data-pn');
+      old.el.removeAttribute('data-tx');
+      old.el.style.removeProperty('--pc');
+    }
+  });
+  next.forEach((current, key) => {
+    const old = PEER_CELLS.get(key);
+    if (old && old.el === current.el && old.ten === current.ten && old.tx === current.tx) return;
+    current.el.classList.add('peer');
+    current.el.dataset.pn = current.ten;
+    current.el.style.setProperty('--pc', pcol(current.ten));
+    if (current.tx) current.el.dataset.tx = current.tx;
+    else current.el.removeAttribute('data-tx');
+  });
+  PEER_CELLS = next;
 }
 async function liveReload() {
   // Keep remote changes pending while this device has unsaved edits or an open editor.

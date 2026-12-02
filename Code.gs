@@ -117,6 +117,11 @@ function crmBuildSnapshot_(selectedMonth, targetKey) {
     const name = String(r[5] || '').trim();
     const nameKey = crmNormalizeName_(name);
     if (!nameKey) return;
+    if (targetKey) {
+      const aliases = phoneByName[nameKey] ? Object.keys(phoneByName[nameKey]) : [];
+      const customerKey = aliases.length === 1 ? 's:' + aliases[0] : 'n:' + nameKey;
+      if (customerKey !== targetKey) return;
+    }
     const amount = Number(r[9]) || 0;
     const month = ym(r[3]);
     const date = crmDateKey_(r[3], r[4], r[1]);
@@ -145,6 +150,13 @@ function crmBuildSnapshot_(selectedMonth, targetKey) {
     const nameKey = crmNormalizeName_(name);
     const phone = String(r[12] || '').replace(/\D/g, '');
     if (!nameKey && !phone) return;
+    if (targetKey) {
+      const aliases = nameKey && phoneByName[nameKey] ? Object.keys(phoneByName[nameKey]) : [];
+      const customerKey = phone
+        ? 's:' + phone
+        : (aliases.length === 1 ? 's:' + aliases[0] : 'n:' + nameKey);
+      if (customerKey !== targetKey) return;
+    }
     const items = itemsOf_(r).filter(x => x && (x.sp || x.sl || x.dg)).map(x => ({
       sp: String(x.sp || ''),
       sl: Number(x.sl) || 0,

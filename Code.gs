@@ -1174,19 +1174,24 @@ function banSave(t, thang, list) {
     const sh = banSh_(), lastRow = sh.getLastRow();
     const data = lastRow ? sh.getRange(1, 1, lastRow, 1).getValues() : [];
     const old = {}, targetIds = new Set(list.map(e => e.id).filter(Boolean)), targetRows = [];
-    data.forEach((r, n) => { if (n > 0 && targetIds.has(r[0])) targetRows.push({ id: r[0], row: n + 1 }); });
+    data.forEach((r, n) => { if (n > 0 && targetIds.has(r[0])) targetRows.push(n + 1); });
     const groups = [];
-    targetRows.forEach(item => {
+    targetRows.forEach(row => {
       const last = groups[groups.length - 1];
-      if (last && item.row === last.start + last.count) last.items.push(item), last.count++;
-      else groups.push({ start: item.row, count: 1, items: [item] });
+      if (last && row === last.start + last.count) last.count++;
+      else groups.push({ start: row, count: 1 });
     });
-    groups.forEach(group => {
+    const readGroups = groups.length > 20 && lastRow > 1
+      ? [{ start: 2, count: lastRow - 1, filter: true }]
+      : groups;
+    readGroups.forEach(group => {
       const columns = sh.getRange(group.start, 7, group.count, 8).getValues();
       columns.forEach((cols, i) => {
+        const id = data[group.start + i - 1][0];
+        if (group.filter && !targetIds.has(id)) return;
         const legacyRow = [];
         legacyRow[6] = cols[0]; legacyRow[7] = cols[1]; legacyRow[8] = cols[2]; legacyRow[13] = cols[7];
-        old[group.items[i].id] = itemsOf_(legacyRow);
+        old[id] = itemsOf_(legacyRow);
       });
     });
     const norm = e => (e.items || []).filter(x => x && (x.sp || x.sl || x.dg)).map(x => ({ sp: String(x.sp || ''), sl: nn_(x.sl), dg: nn_(x.dg) }));

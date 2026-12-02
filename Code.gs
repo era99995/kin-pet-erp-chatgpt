@@ -1094,8 +1094,16 @@ function banSave(t, thang, list) {
   if (!list || !list.length) return [];
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    const sh = banSh_(), data = sh.getDataRange().getValues(), old = {}, targetIds = new Set(list.map(e => e.id).filter(Boolean));
-    data.forEach((r, n) => { if (n > 0 && targetIds.has(r[0])) old[r[0]] = itemsOf_(r); });
+    const sh = banSh_(), lastRow = sh.getLastRow();
+    const data = lastRow ? sh.getRange(1, 1, lastRow, 1).getValues() : [];
+    const old = {}, targetIds = new Set(list.map(e => e.id).filter(Boolean));
+    const itemColumns = lastRow > 1 ? sh.getRange(2, 7, lastRow - 1, 8).getValues() : [];
+    data.forEach((r, n) => {
+      if (n === 0 || !targetIds.has(r[0])) return;
+      const cols = itemColumns[n - 1] || [], legacyRow = [];
+      legacyRow[6] = cols[0]; legacyRow[7] = cols[1]; legacyRow[8] = cols[2]; legacyRow[13] = cols[7];
+      old[r[0]] = itemsOf_(legacyRow);
+    });
     const norm = e => (e.items || []).filter(x => x && (x.sp || x.sl || x.dg)).map(x => ({ sp: String(x.sp || ''), sl: nn_(x.sl), dg: nn_(x.dg) }));
     const ids = upsertFromData_(sh, list, e => {
       let n = Math.round(+e.ngay); if (!(n >= 1 && n <= 31)) n = 1;

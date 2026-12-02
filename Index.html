@@ -2136,10 +2136,18 @@ let T = null, U = null, M = { staff: [], rows: [], gio: {} }, R = [], W = {}, DB
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
-const run = (f, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => {
-  if (String(e.message).indexOf('HET_PHIEN') >= 0) { logout(); return; }
-  no(e);
-})[f](T, ...a));
+const run = (f, ...a) => new Promise((ok, no) => {
+  const runner = google.script.run.withSuccessHandler(ok).withFailureHandler(e => {
+    if (String(e.message).indexOf('HET_PHIEN') >= 0) { logout(); return; }
+    no(e);
+  });
+  const method = runner[f];
+  if (typeof method !== 'function') {
+    no(new Error('Không tìm thấy hàm máy chủ "' + f + '" trong phiên bản Apps Script đang chạy. Hãy đồng bộ lại Code.gs và triển khai phiên bản mới.'));
+    return;
+  }
+  method.apply(runner, [T, ...a]);
+});
 const now = new Date(), TODAY = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
 try { W = JSON.parse(localStorage.getItem('kp_w') || '{}'); } catch (e) {}
 

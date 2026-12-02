@@ -851,27 +851,36 @@ function saveStaffProfile(t, data, thang) {
 }
 function getXCSuite(t, month) {
   const u = authP_(t, 'xc'); ensureXCSuite_();
+  if (!/^\d{4}-\d{2}$/.test(String(month || ''))) throw new Error('Tháng không hợp lệ.');
   const allowed = storeIdsForUser_(u);
   if (!allowed.length) throw new Error(u.role === 'quanly' ? 'Tài khoản chưa được phân công cửa hàng. Chủ shop hãy vào Quản lý tài khoản để gán cửa hàng.' : 'Chưa liên kết tài khoản này với hồ sơ nhân viên.');
-  const allStores = listStoresInternal_(), stores = allStores.filter(s => allowed.indexOf(s.id) >= 0);
+  const allStores = listStoresInternal_(), stores = allStores.filter(st => allowed.indexOf(st.id) >= 0);
+  const ownName = String(u.ten || '').toLowerCase();
   const profiles = staffProfilesInternal_().filter(p => p.active && (
-    u.role === 'chu' || (u.role === 'nhanvien' ? (p.accountId === u.ma || p.ten.toLowerCase() === String(u.ten || '').toLowerCase()) : p.storeIds.some(id => allowed.indexOf(id) >= 0))
+    u.role === 'chu' ||
+    (u.role === 'nhanvien' ? (p.accountId === u.ma || p.ten.toLowerCase() === ownName) : p.storeIds.some(id => allowed.indexOf(id) >= 0))
   ));
-  const tids = stores.map(s => s.id);
+  const tids = stores.map(st => st.id);
   const templates = db(S.XCT).getDataRange().getValues().slice(1).filter(r => r[0] && tids.indexOf(String(r[1])) >= 0 && r[7] !== false).map(r => ({
     id: String(r[0]), storeId: String(r[1]), weekday: Number(r[2]), ten: String(r[3] || ''),
     start: String(r[4] || ''), end: String(r[5] || ''), staff: parseJsonArray_(r[6])
   }));
-  const monthStart = month + '-01', monthEnd = month + '-' + String(new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 0).getDate()).padStart(2,'0');
-  const leaves = db(S.NP).getDataRange().getValues().slice(1).filter(r => r[0] && String(r[3]) >= monthStart && String(r[2]) <= monthEnd && (
-    (parseJsonArray_(r[13]).some(id => tids.indexOf(id) >= 0)) || r[11] === u.ma
-  )).map(r => ({
+  const monthStart = month + '-01';
+  const monthEnd = month + '-' + String(new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 0).getDate()).padStart(2,'0');
+  const leaves = db(S.NP).getDataRange().getValues().slice(1).filter(r => {
+    if (!r[0] || String(r[3]) < monthStart || String(r[2]) > monthEnd) return false;
+    if (u.role === 'nhanvien') return String(r[1]).toLowerCase() === ownName;
+    return parseJsonArray_(r[13]).some(id => tids.indexOf(id) >= 0) || String(r[11]) === u.ma;
+  }).map(r => ({
     id: String(r[0]), staffName: String(r[1]), startDate: String(r[2]), endDate: String(r[3]),
     startTime: String(r[4] || ''), endTime: String(r[5] || ''), type: String(r[6] || 'Cả ngày'),
     reason: String(r[7] || ''), status: String(r[8] || 'Chờ duyệt'), approver: String(r[9] || ''),
     storeIds: parseJsonArray_(r[13]), createdBy: String(r[11] || '')
   }));
-  const attendance = db(S.CC).getDataRange().getValues().slice(1).filter(r => r[0] && String(r[1]).slice(0,7) === month && tids.indexOf(String(r[2])) >= 0).map(r => ({
+  const attendance = db(S.CC).getDataRange().getValues().slice(1).filter(r =>
+    r[0] && String(r[1]).slice(0,7) === month && tids.indexOf(String(r[2])) >= 0 &&
+    (u.role !== 'nhanvien' || String(r[4]).toLowerCase() === ownName)
+  ).map(r => ({
     id: String(r[0]), date: String(r[1]), storeId: String(r[2]), shiftId: String(r[3]), staffName: String(r[4]),
     plannedStart: String(r[5] || ''), plannedEnd: String(r[6] || ''),
     clockIn: r[7] instanceof Date ? r[7].getTime() : Number(r[7]) || 0,
@@ -940,8 +949,8 @@ function createLeaveRequest(t, data) {
   const st = type === 'Theo giờ' ? String(data.startTime || '') : '', en = type === 'Theo giờ' ? String(data.endTime || '') : '';
   if (type === 'Theo giờ' && (parseTimeMinutes_(st) === null || parseTimeMinutes_(en) === null || st === en)) throw new Error('Nhập giờ bắt đầu và kết thúc hợp lệ.');
   const ids = scheduleStoresForLeave_(name, start, end);
-  if (u.role !== 'chu' && !ids.every(id => storeIdsForUser_(u).indexOf(id) >= 0)) {
-    throw new Error('Đơn này ảnh hưởng đến cửa hàng ngoài phạm vi của bạn. Vui lòng để chủ shop gửi hoặc duyệt.');
+  if (u.role === 'quanly' && !profile.storeIds.some(id => storeIdsForUser_(u).indexOf(id) >= 0)) {
+    throw new Error('Bạn chỉ được tạo đơn nghỉ cho nhân viên thuộc cửa hàng mình phụ trách.');
   }
   const id = 'lv_' + Utilities.getUuid().replace(/-/g, '').slice(0, 14), sh = db(S.NP);
   sh.appendRow([id, name, start, end, st, en, type, String(data.reason || '').slice(0, 500), 'Chờ duyệt', '', '', u.ma, new Date(), JSON.stringify(ids)]);
@@ -1007,34 +1016,92 @@ function updateXCAttendance(t, id, clockInIso, clockOutIso, note) {
   logAct_(u, 'Điều chỉnh chấm công', 'Điều chỉnh ' + row[4] + ' · ' + row[1] + ' (' + String(note || 'không ghi chú').slice(0, 100) + ')');
   return true;
 }
+function localDateTime_(isoDate, time) {
+  if (!dateIsValid_(isoDate) || parseTimeMinutes_(time) === null) return null;
+  const d = isoDate.split('-').map(Number), t = time.split(':').map(Number);
+  return new Date(d[0], d[1] - 1, d[2], t[0], t[1], 0, 0);
+}
+function payableAttendanceHours_(staffName, workDate, clockIn, clockOut, leaveRows) {
+  if (!(clockIn instanceof Date) || !(clockOut instanceof Date) || clockOut.getTime() <= clockIn.getTime()) return 0;
+  const start = clockIn.getTime(), end = clockOut.getTime();
+  const intervals = [];
+  for (const row of leaveRows) {
+    if (String(row[1]).toLowerCase() !== String(staffName).toLowerCase() || row[8] !== 'Đã duyệt') continue;
+    if (String(row[2]) > workDate || String(row[3]) < workDate) continue;
+    if (!row[4] || !row[5]) return 0;
+    const a = localDateTime_(workDate, String(row[4])), b0 = localDateTime_(workDate, String(row[5]));
+    if (!a || !b0) continue;
+    let b = b0.getTime();
+    if (b <= a.getTime()) b += 86400000;
+    intervals.push([a.getTime(), b]);
+  }
+  intervals.sort((a,b) => a[0]-b[0]);
+  let unpaid = 0, from = 0, to = 0;
+  intervals.forEach((it,i) => {
+    if (!i) { from = it[0]; to = it[1]; return; }
+    if (it[0] <= to) to = Math.max(to,it[1]);
+    else { unpaid += Math.max(0,Math.min(end,to)-Math.max(start,from)); from = it[0]; to = it[1]; }
+  });
+  if (intervals.length) unpaid += Math.max(0,Math.min(end,to)-Math.max(start,from));
+  const total = Math.max(0,end-start);
+  return Math.max(0,total-unpaid)/3600000;
+}
 function getXCPayroll(t, month, storeId) {
   const u = authP_(t, 'xc');
   if (u.role === 'nhanvien') throw new Error('Nhân viên không có quyền xem bảng lương tổng hợp.');
   ensureXCSuite_();
+  if (!/^\d{4}-\d{2}$/.test(String(month || ''))) throw new Error('Tháng không hợp lệ.');
   const allowed = storeIdsForUser_(u);
   if (storeId) requireStoreScope_(u, storeId);
   const schedule = xc_(month) || defaultXc_(), stores = listStoresInternal_();
   const ca = (schedule.ca || []).filter(c => allowed.indexOf(c.storeId) >= 0 && (!storeId || c.storeId === storeId));
-  const profiles = staffProfilesInternal_().filter(p => p.active && (u.role === 'chu' || (u.role === 'nhanvien' ? (p.accountId === u.ma || p.ten.toLowerCase() === String(u.ten || '').toLowerCase()) : p.storeIds.some(id => allowed.indexOf(id) >= 0))));
+  const profiles = staffProfilesInternal_().filter(p => p.active && (u.role === 'chu' || p.storeIds.some(id => allowed.indexOf(id) >= 0)));
   const staffRows = db(S.NV).getDataRange().getValues().slice(1).filter(r => ym(r[0]) === month);
-  const attendanceRows = db(S.CC).getDataRange().getValues().slice(1).filter(r => String(r[1]).slice(0, 7) === month && allowed.indexOf(String(r[2])) >= 0 && (!storeId || String(r[2]) === storeId));
+  const attendanceRows = db(S.CC).getDataRange().getValues().slice(1).filter(r =>
+    String(r[1]).slice(0,7) === month && allowed.indexOf(String(r[2])) >= 0 && (!storeId || String(r[2]) === storeId)
+  );
+  const leaveRows = db(S.NP).getDataRange().getValues().slice(1);
+  const daysInMonth = new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 0).getDate();
   const out = profiles.map(p => {
-    const monthly = staffRows.find(r => String(r[1]).toLowerCase() === p.ten.toLowerCase()), rate = monthly ? Number(monthly[4]) || 0 : 0;
-    let scheduled = 0, shifts = 0, actual = 0, complete = 0, missing = 0;
+    const monthly = staffRows.find(r => String(r[1]).toLowerCase() === p.ten.toLowerCase());
+    const rate = monthly ? Number(monthly[4]) || 0 : 0;
+    let scheduled = 0, shifts = 0, clocked = 0, payable = 0, complete = 0, missing = 0;
     ca.forEach(c => {
-      for (let d = 1; d <= new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 0).getDate(); d++) {
+      for (let d = 1; d <= daysInMonth; d++) {
         const names = (schedule.gan[d] || {})[c.id] || [];
         if (names.some(n => n.toLowerCase() === p.ten.toLowerCase())) { scheduled += shiftMinutes_(c) / 60; shifts++; }
       }
     });
     attendanceRows.filter(r => String(r[4]).toLowerCase() === p.ten.toLowerCase()).forEach(r => {
-      if (r[7] instanceof Date && r[8] instanceof Date) { actual += (r[8].getTime() - r[7].getTime()) / 3600000; complete++; }
-      else if (r[7] || r[8]) missing++;
+      if (r[7] instanceof Date && r[8] instanceof Date && r[8].getTime() > r[7].getTime()) {
+        const gross = (r[8].getTime() - r[7].getTime()) / 3600000;
+        clocked += gross;
+        payable += payableAttendanceHours_(p.ten, String(r[1]), r[7], r[8], leaveRows);
+        complete++;
+      } else if (r[7] || r[8]) missing++;
     });
-    const paidHours = Math.round(actual * 100) / 100;
-    return { staffId: p.id, ten: p.ten, mainStoreId: p.mainStoreId, rate: rate, scheduledHours: Math.round(scheduled * 100) / 100, shifts: shifts, actualHours: paidHours, delta: Math.round((paidHours - scheduled) * 100) / 100, complete: complete, missing: missing, salary: Math.round(paidHours * rate) };
+    const actualHours = Math.round(clocked * 100) / 100;
+    const paidHours = Math.round(payable * 100) / 100;
+    return {
+      staffId: p.id, ten: p.ten, mainStoreId: p.mainStoreId, rate: rate,
+      scheduledHours: Math.round(scheduled * 100) / 100, shifts: shifts,
+      actualHours: actualHours, paidHours: paidHours,
+      delta: Math.round((actualHours - scheduled) * 100) / 100,
+      complete: complete, missing: missing, salary: Math.round(paidHours * rate)
+    };
   }).filter(p => !storeId || p.mainStoreId === storeId || profiles.some(x => x.id === p.staffId && x.storeIds.indexOf(storeId) >= 0));
-  return { rows: out, totals: { staff: out.length, scheduledHours: out.reduce((a, x) => a + x.scheduledHours, 0), actualHours: out.reduce((a, x) => a + x.actualHours, 0), salary: out.reduce((a, x) => a + x.salary, 0), missing: out.reduce((a, x) => a + x.missing, 0) }, stores: stores.filter(s => allowed.indexOf(s.id) >= 0) };
+  return {
+    rows: out,
+    totals: {
+      staff: out.length,
+      scheduledHours: out.reduce((a,x) => a + x.scheduledHours, 0),
+      actualHours: out.reduce((a,x) => a + x.actualHours, 0),
+      paidHours: out.reduce((a,x) => a + x.paidHours, 0),
+      salary: out.reduce((a,x) => a + x.salary, 0),
+      missing: out.reduce((a,x) => a + x.missing, 0)
+    },
+    stores: stores.filter(st => allowed.indexOf(st.id) >= 0)
+  };
 }
 function previewXCTemplates(t, month, storeId, startDate, endDate) {
   const u = authP_(t, 'xc');

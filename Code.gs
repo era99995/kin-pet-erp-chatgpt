@@ -260,9 +260,9 @@ function getDashboard(t, thang) {
     if (r.dv && (r.dv in dvByType)) dvByType[r.dv] += val;
   });
 
-  // 2. Doanh số bán hàng & Công nợ (từ sheet BanHang)
-  const banInfo = ban_(thang); // { soDon, tong, tra, con, pt, no, sp }
+  // 2. Doanh số bán hàng & Công nợ (đọc sheet BanHang một lần, dùng chung cho Dashboard)
   const banRows = banSh_().getDataRange().getValues().slice(1).filter(r => ym(r[3]) === thang);
+  const banInfo = ban_(thang, banRows); // { soDon, tong, tra, con, pt, no, sp }
 
   // 3. Tồn kho hiện tại (từ sheet HangHoa)
   const hhRows = hhSh_().getDataRange().getValues().slice(1).filter(r => r[1]);
@@ -1042,8 +1042,8 @@ function banDel(t, id) {
   if (r) { const dl = {}; itemsOf_(r).forEach(x => { const k = String(x.sp || '').trim().toLowerCase(); if (k) dl[k] = (dl[k] || 0) - (+x.sl || 0); }); adjustStock_(dl); }
   logAct_(u, 'Bán hàng', 'Xóa đơn bán hàng của khách: ' + (r ? (r[5] || 'khách lẻ') : id)); return true;
 }
-function ban_(thang) {
-  const rows = banSh_().getDataRange().getValues().slice(1).filter(r => ym(r[3]) === thang);
+function ban_(thang, sourceRows) {
+  const rows = sourceRows || banSh_().getDataRange().getValues().slice(1).filter(r => ym(r[3]) === thang);
   let tong = 0, tra = 0; const sp = {}, pt = {}, no = [];
   rows.forEach(r => {
     let tt = 0;

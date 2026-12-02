@@ -955,7 +955,14 @@ function leaveOverlapsShift_(staff, date, start, end) {
 function leaveBlocksWholeShift_(staff, date, start, end) {
   const window = shiftDateWindow_(date, start, end);
   if (!window) return false;
-  const intervals = unpaidLeaveIntervals_(staff, window.start, window.end, db(S.NP).getDataRange().getValues().slice(1));
+  const leaveRows = db(S.NP).getDataRange().getValues().slice(1);
+  const fullDayForShiftDate = leaveRows.some(row =>
+    String(row[1]).toLowerCase() === String(staff).toLowerCase() &&
+    row[8] === 'Đã duyệt' && (!row[4] || !row[5]) &&
+    String(row[2]) <= date && String(row[3]) >= date
+  );
+  if (fullDayForShiftDate) return true;
+  const intervals = unpaidLeaveIntervals_(staff, window.start, window.end, leaveRows);
   return intervals.length === 1 &&
     intervals[0][0] <= window.start.getTime() &&
     intervals[0][1] >= window.end.getTime();

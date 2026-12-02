@@ -100,7 +100,7 @@ function crmDateKey_(monthValue, dayValue, timestamp) {
   }
   return '';
 }
-function crmBuildSnapshot_() {
+function crmBuildSnapshot_(selectedMonth) {
   const serviceRows = vals(S.GD);
   const salesRows = banSh_().getDataRange().getValues().slice(1);
   const phoneByName = {};
@@ -222,7 +222,7 @@ function crmBuildSnapshot_() {
   return {
     events: events,
     allList: summarize(events),
-    monthList: summarize(events.filter(e => e.month === arguments[0]))
+    monthList: summarize(events.filter(e => e.month === String(selectedMonth || '')))
   };
 }
 function getCRMData(t, thang) {

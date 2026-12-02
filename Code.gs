@@ -590,7 +590,7 @@ function saveRows(t, thang, list) {
     const updateRows = [...updates.entries()].map(([row, values]) => ({ row, values }));
     writeRowRuns_(gd, updateRows, 4);
     if (news.length) gd.getRange(gd.getLastRow() + 1, 1, news.length, 12).setValues(news);
-    logBatch_(u, 'Thêm đơn', addL, thang); logBatch_(u, 'Sửa đơn', updL, thang);
+    logBatches_(u, [{ loai: 'Thêm đơn', list: addL }, { loai: 'Sửa đơn', list: updL }], thang);
     return out;
   } finally { lock.releaseLock(); }
 }
@@ -833,19 +833,28 @@ function logAct_(u, loai, mo) {
   if (!u || !u.sid) return;
   try { nkSh_().appendRow([u.sid, new Date(), loai, mo]); touch_(u); } catch (e) {}
 }
-function logBatch_(u, loai, list, thang) {
-  if (!list.length) return;
-  const messages = list.length <= 5
-    ? list.map(d => '[T' + thang + '] ' + d)
-    : [list.length + ' đơn (tháng ' + thang + '), ví dụ: ' + list[0]];
-  if (SYNC_IGNORE_.indexOf(loai) < 0) bump_(u);
+function logBatches_(u, groups, thang) {
+  const entries = [];
+  (groups || []).forEach(group => {
+    const list = group.list || [];
+    if (!list.length) return;
+    const messages = list.length <= 5
+      ? list.map(d => '[T' + thang + '] ' + d)
+      : [list.length + ' đơn (tháng ' + thang + '), ví dụ: ' + list[0]];
+    messages.forEach(message => entries.push({ loai: group.loai, message: message }));
+  });
+  if (!entries.length) return;
+  if (entries.some(x => SYNC_IGNORE_.indexOf(x.loai) < 0)) bump_(u);
   if (!u || !u.sid) return;
   try {
     const sh = nkSh_(), startRow = sh.getLastRow() + 1;
-    const now = new Date();
-    sh.getRange(startRow, 1, messages.length, 4).setValues(messages.map(message => [u.sid, now, loai, message]));
+    sh.getRange(startRow, 1, entries.length, 4)
+      .setValues(entries.map(x => [u.sid, new Date(), x.loai, x.message]));
     touch_(u);
   } catch (e) {}
+}
+function logBatch_(u, loai, list, thang) {
+  logBatches_(u, [{ loai: loai, list: list }], thang);
 }
 function logTab(t, ten) { logAct_(auth_(t), 'Truy cập thẻ', String(ten).slice(0, 60)); return true; }
 function logout(t) {

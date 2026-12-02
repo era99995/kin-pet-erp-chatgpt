@@ -4751,7 +4751,7 @@ function mobileServiceAttentionList() {
   R.forEach((r, i) => {
     if (isEmpty(r)) return;
     const missingAmount = !(+r.tien > 0);
-    const missingPerson = r.dv === 'Tỉa' ? !r.tia : (!!r.dv && !r.ts.length);
+    const missingPerson = r.dv === 'Tỉa' ? !r.tia : !r.ts.length;
     if (missingAmount || missingPerson) L.push({ i });
   });
   return L;

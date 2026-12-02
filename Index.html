@@ -3268,16 +3268,17 @@ function renderMobileSchedule() {
   const day = Math.min(days, Math.max(1, +priorDate.slice(8,10) || defaultDay));
   target.innerHTML = '<div class="mobile-schedule-toolbar"><label for="mobile-xc-date">Chọn ngày</label><input id="mobile-xc-date" type="date" min="' + year + '-' + String(month).padStart(2,'0') + '-01" max="' + year + '-' + String(month).padStart(2,'0') + '-' + String(days).padStart(2,'0') + '" value="' + year + '-' + String(month).padStart(2,'0') + '-' + String(day).padStart(2,'0') + '" onchange="renderMobileSchedule()"></div>' +
     '<div class="mobile-schedule-day-title">' + String(day).padStart(2,'0') + '/' + String(month).padStart(2,'0') + '/' + year + '</div>' +
-    ca.map(c => {
+    (ca.length ? ca.map(c => {
       const names = gan(day, c.id);
       return '<div class="mobile-record-card"><div class="mobile-card-heading"><b>' + esc(c.co || 'Ca làm') + '</b><strong>' + esc(c.s) + ' – ' + esc(c.e) + '</strong></div>' +
         '<div class="mobile-card-sub">' + hrs(c) + ' giờ · ' + names.length + ' nhân viên</div>' +
         '<div class="mobile-assigned-list">' + (names.length ? names.map(n => '<span class="chip">' + esc(n) + '</span>').join('') : '<span class="mobile-muted">Chưa phân công nhân viên</span>') + '</div>' +
-        (U.role === 'nhanvien' ? '' : '<button type="button" class="sec mobile-assign-btn" onclick="openMobileShiftPicker(' + day + ',\\'' + esc(c.id) + '\\')">Phân công nhân viên</button>') +
+        (U.role === 'nhanvien' ? '' : '<button type="button" class="sec mobile-assign-btn" data-day="' + day + '" data-shift="' + esc(c.id) + '" onclick="openMobileShiftPickerFrom(this)">Phân công nhân viên</button>') +
         '</div>';
-    }).join('') || '<p class="hint">Không có ca tại cửa hàng đã chọn trong ngày này.</p>';
+    }).join('') : '<p class="hint">Không có ca tại cửa hàng đã chọn trong ngày này.</p>');
   $('mobile-xc-date').value = year + '-' + String(month).padStart(2,'0') + '-' + String(day).padStart(2,'0');
 }
+function openMobileShiftPickerFrom(button) { openMobileShiftPicker(Number(button.dataset.day), button.dataset.shift); }
 
 function mobileDetailSection(title, rows) {
   return `<section class="mobile-detail-section"><h3>${title}</h3>`+rows.filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='').map(x=>`<div class="mobile-detail-row"><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')+`</section>`;
@@ -4785,13 +4786,13 @@ function renderXC() {
   const canEditStore = U.role === 'chu';
   const addDisabled = U.role === 'nhanvien' || !xcActionStore();
   let h = '<table class="xc"><tr><th rowspan="2">Thứ</th><th rowspan="2">Ngày</th>' +
-    groups.map(x => '<th colspan="' + x.count + '" class="cs" ' + (canEditStore ? 'onclick="editCo(\\'' + esc(x.id) + '\\')" title="Chuyển ca sang cửa hàng khác"' : '') + '>' + esc(x.name || '(cơ sở)') + (canEditStore ? ' ✎' : '') + '</th>').join('') +
+    groups.map(x => '<th colspan="' + x.count + '" class="cs" ' + (canEditStore ? 'data-shift="' + esc(x.id) + '" onclick="editCoFrom(this)" title="Chuyển ca sang cửa hàng khác"' : '') + '>' + esc(x.name || '(cơ sở)') + (canEditStore ? ' ✎' : '') + '</th>').join('') +
     '<th rowspan="2"><button type="button" ' + (addDisabled ? 'disabled title="Chọn một cửa hàng trước"' : '') + ' onclick="addCa()">＋ Ca</button></th></tr><tr>' +
-    ca.map(c => '<th><input type="time" value="' + esc(c.s) + '" onchange="caT(\\'' + esc(c.id) + '\\',\\'s\\',this.value)"><br><input type="time" value="' + esc(c.e) + '" onchange="caT(\\'' + esc(c.id) + '\\',\\'e\\',this.value)"><br><small id="h-' + esc(c.id) + '">(' + hrs(c) + 'h)</small> <b class="dx" onclick="delCa(\\'' + esc(c.id) + '\\')">✕</b></th>').join('') + '</tr>';
+    ca.map(c => '<th><input type="time" value="' + esc(c.s) + '" data-shift="' + esc(c.id) + '" data-field="s" onchange="caTFrom(this)"><br><input type="time" value="' + esc(c.e) + '" data-shift="' + esc(c.id) + '" data-field="e" onchange="caTFrom(this)"><br><small id="h-' + esc(c.id) + '">(' + hrs(c) + 'h)</small> <b class="dx" data-shift="' + esc(c.id) + '" onclick="delCaFrom(this)">✕</b></th>').join('') + '</tr>';
   for (let d = 1; d <= n; d++) {
     const w = new Date(y, m - 1, d).getDay(), cl = w === 6 ? 'sat' : w === 0 ? 'sun' : '';
     h += '<tr><td class="' + cl + '">' + WD[w] + '</td><td class="' + cl + '">' + String(d).padStart(2, '0') + '</td>' +
-      ca.map(c => '<td class="xcell" onclick="pick(' + d + ',\\'' + esc(c.id) + '\\',this)">' + chips(gan(d, c.id)) + '</td>').join('') + '<td></td></tr>';
+      ca.map(c => '<td class="xcell" data-day="' + d + '" data-shift="' + esc(c.id) + '" onclick="pickCell(this)">' + chips(gan(d, c.id)) + '</td>').join('') + '<td></td></tr>';
   }
   $('xc-sch').innerHTML = h + '</table>';
   renderSal(); renderMobileSchedule();
@@ -4799,14 +4800,14 @@ function renderXC() {
 function renderSal() {
   const X = xc(), n = new Date(+thang().slice(0, 4), +thang().slice(5), 0).getDate();
   const ca = X.ca.filter(c => !XC_STORE_FILTER || c.storeId === XC_STORE_FILTER);
-  const eligible = xcProfilesForStore(XC_STORE_FILTER);
-  const names = eligible.map(p => p.ten);
+  const eligible = xcProfilesForStore(XC_STORE_FILTER), names = eligible.map(p => p.ten);
   let total = 0;
-  const rows = M.staff.filter(s => names.includes(s.ten)).map((s, i) => {
+  const rows = M.staff.filter(st => names.includes(st.ten)).map((st, i) => {
     let hours = 0, shifts = 0;
-    ca.forEach(c => { for (let d = 1; d <= n; d++) if (gan(d, c.id).includes(s.ten)) { hours += hrs(c); shifts++; } });
-    const pay = hours * (+s.heso || 0); total += pay;
-    return '<tr><td>' + (i + 1) + '</td><td>' + chips([s.ten]) + '</td><td><input type="number" value="' + (+s.heso || 0) + '" style="width:80px" onchange="upd(' + M.staff.indexOf(s) + ',\\'heso\\',this.value).then(renderSal)"></td><td class="r">' + Math.round(hours * 100) / 100 + '</td><td class="r">' + shifts + '</td><td class="r">' + money(pay) + '</td><td><b class="dx" onclick="delStaff(' + M.staff.indexOf(s) + ')">✕</b></td></tr>';
+    ca.forEach(c => { for (let d = 1; d <= n; d++) if (gan(d, c.id).includes(st.ten)) { hours += hrs(c); shifts++; } });
+    const pay = hours * (+st.heso || 0); total += pay;
+    const index = M.staff.indexOf(st);
+    return '<tr><td>' + (i + 1) + '</td><td>' + chips([st.ten]) + '</td><td><input type="number" value="' + (+st.heso || 0) + '" style="width:80px" data-staff-index="' + index + '" onchange="updateWageFrom(this)"></td><td class="r">' + Math.round(hours * 100) / 100 + '</td><td class="r">' + shifts + '</td><td class="r">' + money(pay) + '</td><td><b class="dx" data-staff-index="' + index + '" onclick="deleteStaffFromSchedule(this)">✕</b></td></tr>';
   }).join('');
   $('xc-sal').innerHTML = '<table class="t"><tr><th>STT</th><th>Tên</th><th>Lương/giờ</th><th class="r">Giờ</th><th class="r">Ca</th><th class="r">Lương theo lịch</th><th></th></tr>' + rows +
     '<tr><td colspan="5"><b>Tổng lương dự kiến theo lịch</b></td><td class="r"><b>' + money(total) + '</b></td><td></td></tr></table>' +
@@ -4814,17 +4815,17 @@ function renderSal() {
 }
 const closePop = () => { const p = $('pop'); if (p) p.remove(); };
 document.addEventListener('mousedown', e => { if (!e.target.closest('#pop,.xcell')) closePop(); });
+function pickCell(td) { pick(Number(td.dataset.day), td.dataset.shift, td); }
 function pick(d, id, td) {
   if (U.role === 'nhanvien') return;
   const shift = xc().ca.find(c => c.id === id); if (!shift) return;
   closePop();
-  const allowed = xcProfilesForStore(shift.storeId);
-  const cur = gan(d, id), p = document.createElement('div'); p.id = 'pop'; p.className = 'pop';
-  p.innerHTML = allowed.map(s => '<label style="background:' + esc(s.mau || '#e2e8f0') + '"><input type="checkbox" value="' + esc(s.ten) + '" ' + (cur.includes(s.ten) ? 'checked' : '') + '> ' + esc(s.ten) + (s.mainStoreId !== shift.storeId ? ' · hỗ trợ' : '') + '</label>').join('') || 'Chưa có nhân viên được cấp quyền tại cửa hàng này';
+  const allowed = xcProfilesForStore(shift.storeId), cur = gan(d, id), p = document.createElement('div');
+  p.id = 'pop'; p.className = 'pop';
+  p.innerHTML = allowed.map(st => '<label style="background:' + esc(st.mau || '#e2e8f0') + '"><input type="checkbox" value="' + esc(st.ten) + '" ' + (cur.includes(st.ten) ? 'checked' : '') + '> ' + esc(st.ten) + (st.mainStoreId !== shift.storeId ? ' · hỗ trợ' : '') + '</label>').join('') || 'Chưa có nhân viên được cấp quyền tại cửa hàng này';
   p.onchange = () => {
     const v = [...p.querySelectorAll('input:checked')].map(i => i.value);
-    X = xc();
-    X.gan[d] = X.gan[d] || {};
+    const X = xc(); X.gan[d] = X.gan[d] || {};
     if (v.length) X.gan[d][id] = v; else delete X.gan[d][id];
     td.innerHTML = chips(v); xcSave(); renderSal();
   };
@@ -4833,12 +4834,13 @@ function pick(d, id, td) {
   p.style.top = Math.max(0, Math.min(r.bottom, innerHeight - 260)) + 'px';
   document.body.appendChild(p);
 }
+function editCoFrom(button) { editCo(button.dataset.shift); }
 function editCo(id) {
   if (U.role !== 'chu') return;
   const c = xc().ca.find(x => x.id === id); if (!c) return;
-  const options = (XC_DATA.stores || []).filter(s => s.active);
-  const list = options.map((s,i) => (i + 1) + '. ' + s.ten).join('\\n');
-  const choice = prompt('Chuyển các ca cùng nhóm sang cửa hàng (nhập số):\\n' + list, String(Math.max(1, options.findIndex(s => s.id === c.storeId) + 1)));
+  const options = (XC_DATA.stores || []).filter(st => st.active);
+  const list = options.map((st,i) => (i + 1) + '. ' + st.ten).join(' / ');
+  const choice = prompt('Chuyển các ca cùng nhóm sang cửa hàng (nhập số): ' + list, String(Math.max(1, options.findIndex(st => st.id === c.storeId) + 1)));
   if (choice === null) return;
   const dest = options[Number(choice) - 1]; if (!dest) { alert('Lựa chọn cửa hàng không hợp lệ.'); return; }
   const X = xc(), oldStoreId = c.storeId;
@@ -4849,23 +4851,34 @@ function addCa() {
   if (U.role === 'nhanvien') return;
   const storeId = xcActionStore();
   if (!storeId) { alert('Hãy chọn một cửa hàng cụ thể ở bộ lọc phía trên trước khi thêm ca.'); return; }
-  const store = XC_DATA.stores.find(s => s.id === storeId);
-  if (!store) return;
+  const store = XC_DATA.stores.find(st => st.id === storeId); if (!store) return;
   const X = xc();
   X.ca.push({ id: 'a' + Date.now(), co: store.ten, storeId: store.id, s: '08:00', e: '12:00' });
   xcSave(); renderXC();
 }
+function delCaFrom(button) { delCa(button.dataset.shift); }
 async function delCa(id) {
   if (U.role === 'nhanvien' || !await ask('Xóa ca này và các phân công trong ca?')) return;
   const X = xc(); X.ca = X.ca.filter(c => c.id !== id);
   Object.keys(X.gan).forEach(d => delete X.gan[d][id]);
   xcSave(); renderXC();
 }
-function caT(id, f, v) {
+function caTFrom(input) { caT(input.dataset.shift, input.dataset.field, input.value); }
+function caT(id, field, value) {
   if (U.role === 'nhanvien') return;
-  const c = xc().ca.find(c => c.id === id); if (!c) return;
-  c[f] = v; const e = $('h-' + id); if (e) e.textContent = '(' + hrs(c) + 'h)';
+  const c = xc().ca.find(x => x.id === id); if (!c) return;
+  c[field] = value; const el = $('h-' + id); if (el) el.textContent = '(' + hrs(c) + 'h)';
   xcSave(); renderSal();
+}
+async function updateWageFrom(input) {
+  const i = Number(input.dataset.staffIndex);
+  try { await upd(i, 'heso', input.value); renderSal(); }
+  catch (e) { alert(e.message); }
+}
+async function deleteStaffFromSchedule(button) {
+  if (U.role !== 'chu' && U.role !== 'quanly') return;
+  await delStaff(Number(button.dataset.staffIndex));
+  renderSal();
 }
 
 async function loadXCPub() {

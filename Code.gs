@@ -835,8 +835,17 @@ function logAct_(u, loai, mo) {
 }
 function logBatch_(u, loai, list, thang) {
   if (!list.length) return;
-  if (list.length <= 5) list.forEach(d => logAct_(u, loai, '[T' + thang + '] ' + d));
-  else logAct_(u, loai, list.length + ' đơn (tháng ' + thang + '), ví dụ: ' + list[0]);
+  const messages = list.length <= 5
+    ? list.map(d => '[T' + thang + '] ' + d)
+    : [list.length + ' đơn (tháng ' + thang + '), ví dụ: ' + list[0]];
+  if (SYNC_IGNORE_.indexOf(loai) < 0) bump_(u);
+  if (!u || !u.sid) return;
+  try {
+    const sh = nkSh_(), startRow = sh.getLastRow() + 1;
+    const now = new Date();
+    sh.getRange(startRow, 1, messages.length, 4).setValues(messages.map(message => [u.sid, now, loai, message]));
+    touch_(u);
+  } catch (e) {}
 }
 function logTab(t, ten) { logAct_(auth_(t), 'Truy cập thẻ', String(ten).slice(0, 60)); return true; }
 function logout(t) {

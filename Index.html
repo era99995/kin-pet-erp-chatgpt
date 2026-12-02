@@ -4766,7 +4766,7 @@ async function renderXCAdmin(panel) {
     profiles.map((p,i) => '<div class="xc-suite-row" style="align-items:flex-start"><div class="xc-suite-row-main" style="width:100%"><b>' + esc(p.ten) + '</b><label class="xc-suite-field">Cửa hàng chính<select id="xc-prof-main-' + i + '">' + stores.map(s => '<option value="' + esc(s.id) + '" ' + (s.id === p.mainStoreId ? 'selected' : '') + '>' + esc(s.ten) + '</option>').join('') + '</select></label><div class="xc-suite-checks" style="margin-top:8px">' + stores.map(s => '<label><input type="checkbox" data-xc-prof-store="' + i + '" value="' + esc(s.id) + '" ' + ((p.storeIds || []).includes(s.id) ? 'checked' : '') + '> ' + esc(s.ten) + '</label>').join('') + '</div><label class="xc-suite-field" style="margin-top:8px">Tài khoản nhân viên<select id="xc-prof-account-' + i + '"><option value="">Chưa liên kết</option>' + XC_ACCOUNTS.map(a => '<option value="' + esc(a.ma) + '" ' + (a.ma === p.accountId ? 'selected' : '') + '>' + esc(a.ten) + ' (@' + esc(a.ma) + ')</option>').join('') + '</select></label><div class="xc-suite-actions"><button type="button" data-profile-index="' + i + '" onclick="xcSaveStaffProfileFrom(this)">Lưu hồ sơ</button></div></div></div>').join('') +
     '</div></div>';
 }
-async async function xcCreateStore() {
+async function xcCreateStore() {
   const ten = $('xc-new-store-name').value.trim(), diaChi = $('xc-new-store-address').value.trim();
   try { await run('saveStore',{ten:ten,diaChi:diaChi,active:true}); await loadXCSuite(); await xcSetTab('admin'); xcStatus('Đã thêm cửa hàng. Hãy cấp nhân viên và quản lý vào cửa hàng mới.', 'success'); }
   catch (e) { xcStatus(e.message, 'error'); }
@@ -4782,27 +4782,6 @@ async function xcSaveStaffProfileFrom(button) {
   const index = Number(button.dataset.profileIndex), p = XC_DATA.staff[index];
   if (!p) return;
   const main = $('xc-prof-main-' + index).value;
-  const ids = [...document.querySelectorAll('[data-xc-prof-store="' + index + '"]:checked')].map(x => x.value);
-  try {
-    await run('saveStaffProfile',{id:p.id,ten:p.ten,mainStoreId:main,storeIds:ids,accountId:$('xc-prof-account-' + index).value,active:true},thang());
-    await loadXCSuite(); await xcSetTab('admin'); xcStatus('Đã lưu quyền làm việc cho ' + p.ten + '.', 'success');
-  } catch (e) { xcStatus(e.message, 'error'); }
-}
-
-function xcCreateStore() {
-  const ten = $('xc-new-store-name').value.trim(), diaChi = $('xc-new-store-address').value.trim();
-  try { await run('saveStore',{ten:ten,diaChi:diaChi,active:true}); await loadXCSuite(); await xcSetTab('admin'); xcStatus('Đã thêm cửa hàng. Hãy cấp nhân viên và quản lý vào cửa hàng mới.', 'success'); }
-  catch (e) { xcStatus(e.message, 'error'); }
-}
-async function xcEditStore(id) {
-  const s = XC_DATA.stores.find(x => x.id === id); if (!s) return;
-  const ten = prompt('Tên cửa hàng:',s.ten); if (ten === null) return;
-  const diaChi = prompt('Địa chỉ:',s.diaChi || ''); if (diaChi === null) return;
-  try { await run('saveStore',{id:id,ten:ten,diaChi:diaChi,active:true}); await loadXCSuite(); await xcSetTab('admin'); xcStatus('Đã cập nhật cửa hàng.', 'success'); }
-  catch (e) { xcStatus(e.message, 'error'); }
-}
-async function xcSaveStaffProfile(index) {
-  const p = XC_DATA.staff[index], main = $('xc-prof-main-' + index).value;
   const ids = [...document.querySelectorAll('[data-xc-prof-store="' + index + '"]:checked')].map(x => x.value);
   try {
     await run('saveStaffProfile',{id:p.id,ten:p.ten,mainStoreId:main,storeIds:ids,accountId:$('xc-prof-account-' + index).value,active:true},thang());

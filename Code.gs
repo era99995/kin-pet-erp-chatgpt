@@ -1188,7 +1188,7 @@ function banDelMany(t, ids) {
   } finally { lock.releaseLock(); }
 }
 function ban_(thang, sourceRows, itemCache) {
-  const rows = sourceRows || banSh_().getDataRange().getValues().slice(1).filter(r => ym(r[3]) === thang);
+  const rows = sourceRows || monthRows_(banSh_(), thang, 14);
   let tong = 0, tra = 0; const sp = {}, pt = {}, no = [];
   rows.forEach(r => {
     let tt = 0;

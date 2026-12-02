@@ -462,16 +462,23 @@ function getRevenueTrend(t, period, startDate, endDate) {
     return month + '-' + String(day).padStart(2, '0');
   };
 
+  // Chỉ đọc các cột cần thiết cho biểu đồ, tránh tải toàn bộ dữ liệu của hai sheet.
   // GiaoDich: D=Thang, E=Ngay, J=Tien.
-  vals(S.GD).forEach(r => {
-    const key = makeKey(r[3], r[4]);
-    if (key && Object.prototype.hasOwnProperty.call(daily, key)) daily[key] += Number(r[9]) || 0;
-  });
+  const gd = db(S.GD), gdLastRow = gd.getLastRow();
+  if (gdLastRow > 1) {
+    gd.getRange(2, 4, gdLastRow - 1, 7).getValues().forEach(r => {
+      const key = makeKey(r[0], r[1]);
+      if (key && Object.prototype.hasOwnProperty.call(daily, key)) daily[key] += Number(r[6]) || 0;
+    });
+  }
   // BanHang: D=Thang, E=Ngay, K=KhachTra.
-  banSh_().getDataRange().getValues().slice(1).forEach(r => {
-    const key = makeKey(r[3], r[4]);
-    if (key && Object.prototype.hasOwnProperty.call(daily, key)) daily[key] += Number(r[10]) || 0;
-  });
+  const bh = banSh_(), bhLastRow = bh.getLastRow();
+  if (bhLastRow > 1) {
+    bh.getRange(2, 4, bhLastRow - 1, 8).getValues().forEach(r => {
+      const key = makeKey(r[0], r[1]);
+      if (key && Object.prototype.hasOwnProperty.call(daily, key)) daily[key] += Number(r[7]) || 0;
+    });
+  }
 
   Object.keys(daily).sort().forEach(key => values.push(daily[key]));
   return { period, labels, values, total: values.reduce((sum, amount) => sum + amount, 0) };

@@ -678,16 +678,29 @@ function importRows0_(t, thang, data, replace) {
   d0.forEach((r, n) => { if (n > 0 && ym(r[0]) === thang) { have[r[1]] = n + 1; flag[r[1]] = r[2] === true; } });
   const usedC = d0.filter((r, n) => n > 0 && ym(r[0]) === thang).map(r => r[3]);
   const names = data.cols.slice(); data.rows.forEach(r => r.marked.forEach(m => names.push(m)));
-  names.forEach(m => { if (!(m in have)) { const col = nextColor_(usedC); usedC.push(col); sh.appendRow([thang, m, false, col, 25000, 0]); have[m] = sh.getLastRow(); flag[m] = false; } });
+  const newStaff = [];
+  names.forEach(m => {
+    if (!(m in have)) {
+      const col = nextColor_(usedC); usedC.push(col);
+      newStaff.push([thang, m, false, col, 25000, 0]); flag[m] = false;
+    }
+  });
+  if (newStaff.length) {
+    const startRow = sh.getLastRow() + 1;
+    sh.getRange(startRow, 1, newStaff.length, 6).setValues(newStaff);
+    newStaff.forEach((r, i) => { have[r[1]] = startRow + i; });
+  }
   if (replace) deleteMonthRows_(db(S.GD), thang);
+  const tiaRows = [];
   const entries = data.rows.map(r => {
     let tia = r.tia || '';
     if (r.dv === 'Tỉa' && !tia) {
       tia = r.marked.filter(m => flag[m])[0] || r.marked[0] || '';
-      if (tia && !flag[tia]) { flag[tia] = true; sh.getRange(have[tia], 3).setValue(true); }
+      if (tia && !flag[tia]) { flag[tia] = true; tiaRows.push(have[tia]); }
     }
     return { ngay: r.ngay, khach: r.khach, dv: r.dv, tia, ts: r.marked.filter(m => m !== tia), tien: r.tien };
   });
+  writeRowRuns_(sh, tiaRows.map(row => ({ row, values: [true] })), 3);
   const res = saveRows(t, thang, entries), errors = [];
   res.forEach((o, i) => { if (o.error) errors.push('Dòng ' + data.rows[i].n + ': ' + o.error); });
   logAct_(u, 'Nhập file', 'Nhập ' + data.rows.length + ' đơn vào tháng ' + thang + (replace ? ' (xóa đơn cũ của tháng)' : ''));

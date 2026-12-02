@@ -2972,7 +2972,7 @@ function openMobileShiftPicker(day,shiftId){
 
 function renderMobileShiftPicker(query=''){
   if(!MOBILE_SHIFT_PICKER)return;
-  const q=nrm(query),list=M.staff.filter(s=>!q||nrm(s.ten).includes(q));
+  const q=nrm(query),allowed=xcProfilesForStore(MOBILE_SHIFT_PICKER.storeId).map(p=>p.ten),list=M.staff.filter(s=>allowed.includes(s.ten)&&(!q||nrm(s.ten).includes(q)));
   $('mobile-shift-staff-list').innerHTML=list.length?list.map(st=>{
     const idx=M.staff.indexOf(st);
     return `<label class="mobile-sheet-staff"><input type="checkbox" ${MOBILE_SHIFT_PICKER.selected.includes(st.ten)?'checked':''} onchange="mobileToggleShiftStaffByIndex(${idx},this.checked)"><span class="employee-color-dot" style="background:${esc(st.mau||'#cbd5e1')}"></span><span>${esc(st.ten)}</span>${st.tia?'<small>Thợ tỉa</small>':''}</label>`;
@@ -2983,14 +2983,14 @@ function mobileToggleShiftStaff(name,checked){
   const a=MOBILE_SHIFT_PICKER.selected,i=a.indexOf(name);if(checked&&i<0)a.push(name);if(!checked&&i>=0)a.splice(i,1);
   $('mobile-shift-count').textContent='Đã chọn '+a.length+' nhân viên';
 }
-function mobileToggleShiftStaffByIndex(index,checked){const person=M.staff[index];if(person)mobileToggleShiftStaff(person.ten,checked);}
+function mobileToggleShiftStaffByIndex(index,checked){const person=M.staff[index];if(person&&MOBILE_SHIFT_PICKER&&xcProfilesForStore(MOBILE_SHIFT_PICKER.storeId).some(p=>p.ten===person.ten))mobileToggleShiftStaff(person.ten,checked);}
 function closeMobileShiftPicker(){
   const o=$('mobile-shift-sheet-overlay');if(o)o.classList.remove('open');
   MOBILE_SHIFT_PICKER=null;
   syncMobileScreenLock();
 }
 function confirmMobileShiftPicker(){
-  const p=MOBILE_SHIFT_PICKER;if(!p)return;
+  const p=MOBILE_SHIFT_PICKER;if(!p||U.role==='nhanvien')return;
   const X=xc();X.gan[p.day]=X.gan[p.day]||{};
   if(p.selected.length)X.gan[p.day][p.shiftId]=p.selected.slice();else delete X.gan[p.day][p.shiftId];
   xcSave();closeMobileShiftPicker();renderMobileSchedule();renderSal();
@@ -4452,7 +4452,7 @@ async function doExport(mode) {
 }
 
 /* ===== Xếp ca làm ===== */
-const hrs = c => { const f = t => { const a = String(t).split(':').map(Number); return a[0] + (a[1] || 0) / 60; }, d = f(c.e) - f(c.s); return d > 0 ? Math.round(d * 100) / 100 : 0; };
+const hrs = c => { const f = t => { const a = String(t).split(':').map(Number); return a[0] * 60 + (a[1] || 0); }, s = f(c.s), e = f(c.e), d = (e - s + 1440) % 1440; return s === e ? 0 : Math.round(d / 60 * 100) / 100; };
 let XCT = null;
 function xc() { if (!M.xc || !M.xc.ca) M.xc = { ca: [{ id: 'a1', co: 'Cửa hàng 1', s: '08:00', e: '12:00' }, { id: 'a2', co: 'Cửa hàng 1', s: '13:00', e: '18:00' }, { id: 'a3', co: 'Cửa hàng 1', s: '18:00', e: '22:00' }], gan: {} }; return M.xc; }
 const xcSave = () => { clearTimeout(XCT); XCP = 1; XCT = setTimeout(() => run('saveXC', thang(), M.xc).catch(e => alert(e.message)).finally(() => { XCP = 0; }), 600); };
@@ -4469,7 +4469,8 @@ function xcStatus(message, type) {
 function xcCurrentStore() { return XC_STORE_FILTER || ''; }
 function xcActionStore() {
   if (XC_STORE_FILTER) return XC_STORE_FILTER;
-  return XC_DATA && XC_DATA.stores && XC_DATA.stores.length ? XC_DATA.stores[0].id : '';
+  const stores = XC_DATA && XC_DATA.stores ? XC_DATA.stores : [];
+  return stores.length === 1 ? stores[0].id : '';
 }
 function xcStoreName(id) {
   const s = (XC_DATA && XC_DATA.stores || []).find(x => x.id === id);

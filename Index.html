@@ -4582,6 +4582,7 @@ function xcTemplateStaffChecks(storeId, selected) {
 
 function renderXCTemplates(panel) {
   const storeId = xcActionStore(), store = xcStoreName(storeId);
+  if (!storeId) { panel.innerHTML = '<div class="xc-suite-empty">Hãy chọn một cửa hàng cụ thể ở bộ lọc phía trên để tạo và áp dụng lịch mẫu.</div>'; return; }
   const list = XC_DATA.templates.filter(x => x.storeId === storeId);
   const y = Number(thang().slice(0,4)), m = Number(thang().slice(5,7)), last = new Date(y,m,0).getDate();
   const start = thang() + '-01', end = thang() + '-' + String(last).padStart(2,'0');
@@ -4728,14 +4729,17 @@ async function renderXCPayroll(panel) {
   try {
     XC_PAYROLL = await run('getXCPayroll', thang(), xcCurrentStore());
     const r = XC_PAYROLL, t = r.totals;
-    panel.innerHTML = '<div class="xc-suite-kpis">' +
+    panel.innerHTML =
+      '<div class="xc-suite-kpis">' +
       '<div class="xc-suite-kpi"><span>Nhân viên</span><b>' + t.staff + '</b></div>' +
       '<div class="xc-suite-kpi"><span>Giờ theo lịch</span><b>' + t.scheduledHours + '</b></div>' +
-      '<div class="xc-suite-kpi"><span>Giờ thực tế</span><b>' + t.actualHours + '</b></div>' +
-      '<div class="xc-suite-kpi"><span>Lương theo công</span><b>' + money(t.salary) + '</b></div></div>' +
-      '<div class="xc-suite-card"><h4>Đối chiếu giờ làm và lương · Tháng ' + esc(thang()) + '</h4><p class="xc-suite-muted">Lương theo công = giờ vào/ra hợp lệ × mức lương/giờ trong danh sách nhân viên. Nghỉ phép đã duyệt không hưởng lương. Bản ghi thiếu chấm công chưa được tính.</p>' +
-      '<div class="xc-suite-table-wrap"><table class="xc-suite-table"><thead><tr><th>Nhân viên</th><th>Giờ theo lịch</th><th>Giờ thực tế</th><th>Chênh lệch</th><th>Lương/giờ</th><th>Lương theo công</th><th>Ca thiếu dữ liệu</th></tr></thead><tbody>' +
-      r.rows.map(x => '<tr><td><b>' + esc(x.ten) + '</b><br><span class="xc-suite-muted">' + esc(x.mainStoreId === xcCurrentStore() ? 'Cửa hàng chính' : 'Nhân viên hỗ trợ') + '</span></td><td>' + x.scheduledHours + '</td><td>' + x.actualHours + '</td><td>' + x.delta + '</td><td>' + money(x.rate) + '</td><td><b>' + money(x.salary) + '</b></td><td>' + (x.missing ? '<span class="xc-suite-tag warn">' + x.missing + '</span>' : '0') + '</td></tr>').join('') +
+      '<div class="xc-suite-kpi"><span>Giờ chấm công</span><b>' + t.actualHours + '</b></div>' +
+      '<div class="xc-suite-kpi"><span>Giờ tính lương</span><b>' + t.paidHours + '</b></div>' +
+      '</div><div class="xc-suite-card"><h4>Đối chiếu giờ làm và lương · Tháng ' + esc(thang()) + '</h4>' +
+      '<p class="xc-suite-muted">Lương theo công = giờ chấm công hợp lệ sau khi trừ thời gian nghỉ phép đã duyệt × mức lương/giờ. Nghỉ phép không hưởng lương. Bản ghi thiếu giờ vào hoặc giờ ra chưa được tính.</p>' +
+      '<div class="xc-suite-kpi" style="margin:10px 0"><span>Tổng lương theo công</span><b>' + money(t.salary) + '</b></div>' +
+      '<div class="xc-suite-table-wrap"><table class="xc-suite-table"><thead><tr><th>Nhân viên</th><th>Giờ theo lịch</th><th>Giờ chấm công</th><th>Giờ tính lương</th><th>Chênh lệch</th><th>Lương/giờ</th><th>Lương theo công</th><th>Ca thiếu dữ liệu</th></tr></thead><tbody>' +
+      r.rows.map(x => '<tr><td><b>' + esc(x.ten) + '</b><br><span class="xc-suite-muted">' + esc(x.mainStoreId === xcCurrentStore() ? 'Cửa hàng chính' : 'Nhân viên hỗ trợ') + '</span></td><td>' + x.scheduledHours + '</td><td>' + x.actualHours + '</td><td>' + x.paidHours + '</td><td>' + x.delta + '</td><td>' + money(x.rate) + '</td><td><b>' + money(x.salary) + '</b></td><td>' + (x.missing ? '<span class="xc-suite-tag warn">' + x.missing + '</span>' : '0') + '</td></tr>').join('') +
       '</tbody></table></div></div>';
   } catch (e) { panel.innerHTML = '<div class="xc-suite-empty">' + esc(e.message) + '</div>'; }
 }

@@ -1570,6 +1570,59 @@
       .rev-custom-actions button { width: 100%; }
     }
 
+
+    /* Xếp ca nhiều cửa hàng */
+    .xc-suite { margin: 0 0 16px; }
+    .xc-suite-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px;background:var(--bg-app);border:1px solid var(--border);border-radius:12px 12px 0 0; }
+    .xc-suite-store-label { display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600; }
+    .xc-suite-store-label select { min-width:190px;max-width:100%; }
+    .xc-suite-access { color:var(--text-muted);font-size:12px; }
+    .xc-suite-tabs { display:flex;gap:6px;overflow-x:auto;padding:8px;border:1px solid var(--border);border-top:0;background:#fff; }
+    .xc-suite-tabs button { flex:0 0 auto;border:0;background:transparent;color:var(--text-muted);border-radius:8px;padding:9px 12px;font-size:13px;font-weight:600; }
+    .xc-suite-tabs button.active { background:var(--primary-light);color:var(--primary); }
+    .xc-suite-status { min-height:0;font-size:13px;color:var(--text-muted); }
+    .xc-suite-status:not(:empty) { padding:8px 2px; }
+    .xc-suite-panel { display:flex;flex-direction:column;gap:12px;padding-top:12px; }
+    .xc-suite-card { border:1px solid var(--border);border-radius:12px;padding:14px;background:#fff;min-width:0; }
+    .xc-suite-card h4 { margin:0 0 10px;font-size:14px; }
+    .xc-suite-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+    .xc-suite-form { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
+    .xc-suite-form label,.xc-suite-field { display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--text-muted);min-width:0; }
+    .xc-suite-form input,.xc-suite-form select,.xc-suite-form textarea,.xc-suite-field input,.xc-suite-field select { width:100%;min-width:0; }
+    .xc-suite-form .wide { grid-column:1/-1; }
+    .xc-suite-actions { display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px; }
+    .xc-suite-list { display:flex;flex-direction:column;gap:8px; }
+    .xc-suite-row { display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid var(--border);border-radius:10px;min-width:0; }
+    .xc-suite-row-main { min-width:0;display:flex;flex-direction:column;gap:3px; }
+    .xc-suite-muted { color:var(--text-muted);font-size:12px; }
+    .xc-suite-checks { display:flex;flex-wrap:wrap;gap:8px; }
+    .xc-suite-checks label { display:inline-flex;align-items:center;gap:5px;background:var(--bg-app);border:1px solid var(--border);border-radius:8px;padding:7px 9px;font-size:12px; }
+    .xc-suite-table-wrap { width:100%;overflow:auto; }
+    .xc-suite-table { width:100%;border-collapse:collapse;font-size:13px; }
+    .xc-suite-table th,.xc-suite-table td { border-bottom:1px solid var(--border);padding:9px 8px;text-align:left;white-space:nowrap; }
+    .xc-suite-table th { color:var(--text-muted);font-size:11px;text-transform:uppercase;letter-spacing:.03em; }
+    .xc-suite-kpis { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px; }
+    .xc-suite-kpi { background:var(--bg-app);border:1px solid var(--border);border-radius:10px;padding:10px; }
+    .xc-suite-kpi span { display:block;color:var(--text-muted);font-size:11px; }
+    .xc-suite-kpi b { display:block;margin-top:4px;font-size:19px; }
+    .xc-suite-tag { display:inline-flex;border-radius:20px;padding:3px 8px;background:var(--bg-app);font-size:11px;font-weight:600; }
+    .xc-suite-tag.good { color:#047857;background:#d1fae5; }
+    .xc-suite-tag.warn { color:#b45309;background:#fef3c7; }
+    .xc-suite-tag.bad { color:#b91c1c;background:#fee2e2; }
+    .xc-suite-empty { padding:20px;border:1px dashed var(--border);border-radius:10px;text-align:center;color:var(--text-muted);font-size:13px; }
+    @media(max-width:767px) {
+      .xc-suite-toolbar { align-items:stretch; }
+      .xc-suite-store-label { flex-direction:column;align-items:stretch;width:100%; }
+      .xc-suite-store-label select { width:100%;min-height:44px;font-size:16px; }
+      .xc-suite-tabs { margin:0 -2px; }
+      .xc-suite-tabs button { padding:10px 11px; }
+      .xc-suite-grid,.xc-suite-form { grid-template-columns:1fr; }
+      .xc-suite-form .wide { grid-column:auto; }
+      .xc-suite-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .xc-suite-row { align-items:flex-start; }
+      .xc-suite-table { min-width:620px; }
+      #xc-out { min-width:0 !important; }
+    }
   </style>
 </head>
 <body>
@@ -1873,7 +1926,25 @@
             <input id="xc-link" readonly onclick="this.select()" style="width:260px;padding:4px 8px;font-size:12px;visibility:hidden">
           </div>
         </div>
-        <p class="hint">Bấm vào ô để chọn nhân viên cho ca. Bấm tên cơ sở để đổi tên. Chỉnh giờ vào/ra ca ngay trên tiêu đề, bấm ＋ Ca để thêm ca.</p>
+        <div id="xc-suite" class="xc-suite">
+          <div class="xc-suite-toolbar">
+            <label class="xc-suite-store-label">Cửa hàng
+              <select id="xc-store-filter" onchange="xcStoreChanged(this.value)"></select>
+            </label>
+            <span id="xc-access-hint" class="xc-suite-access"></span>
+          </div>
+          <div id="xc-suite-tabs" class="xc-suite-tabs">
+            <button type="button" data-xctab="schedule" onclick="xcSetTab('schedule')">Lịch làm việc</button>
+            <button type="button" data-xctab="templates" onclick="xcSetTab('templates')">Lịch mẫu</button>
+            <button type="button" data-xctab="leave" onclick="xcSetTab('leave')">Nghỉ phép</button>
+            <button type="button" data-xctab="attendance" onclick="xcSetTab('attendance')">Chấm công</button>
+            <button type="button" data-xctab="payroll" onclick="xcSetTab('payroll')">Giờ &amp; lương</button>
+            <button type="button" data-xctab="admin" onclick="xcSetTab('admin')">Cửa hàng &amp; nhân sự</button>
+          </div>
+          <div id="xc-suite-status" class="xc-suite-status" aria-live="polite"></div>
+          <div id="xc-suite-panel" class="xc-suite-panel"></div>
+        </div>
+        <p class="hint" id="xc-legacy-hint">Chọn cửa hàng phía trên, bấm vào ô để phân công nhân viên. Dùng tab Lịch mẫu để áp dụng nhanh lịch theo thứ; ca đã có người sẽ được giữ nguyên.</p>
         <div id="xc-out" style="display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap">
           <div id="xc-sch" style="overflow:auto;max-height:75vh;flex:1;min-width:300px"></div>
           <div id="xc-sal" style="min-width:320px"></div>

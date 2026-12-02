@@ -1210,7 +1210,8 @@ function dmList(t) {
   authP_(t, 'hh|ban');
   const sh = dmSh_(); let L = sh.getDataRange().getValues().slice(1).map(r => String(r[0])).filter(Boolean);
   if (!L.length) {
-    const set = {}; hhSh_().getDataRange().getValues().slice(1).forEach(r => { if (r[2]) set[String(r[2])] = 1; });
+    const hh = hhSh_(), lastRow = hh.getLastRow(), set = {};
+    if (lastRow > 1) hh.getRange(2, 3, lastRow - 1, 1).getValues().forEach(r => { if (r[0]) set[String(r[0])] = 1; });
     L = Object.keys(set); if (L.length) sh.getRange(2, 1, L.length, 1).setValues(L.map(x => [x]));
   }
   return L;
@@ -1231,10 +1232,11 @@ function dmRename(t, oldN, newN) {
     if (i < 0) throw new Error('Không tìm thấy danh mục.');
     if (d.some((r, n) => n > 0 && r[0] !== oldN && String(r[0]).toLowerCase() === newN.toLowerCase())) throw new Error('Đã có danh mục tên "' + newN + '".');
     sh.getRange(i + 1, 1).setValue(newN);
-    const hh = hhSh_(), h = hh.getDataRange().getValues(); let cnt = 0;
-    if (h.length > 1) {
-      const col = h.slice(1).map(r => { if (r[2] === oldN) { cnt++; return [newN]; } return [r[2]]; });
-      hh.getRange(2, 3, col.length, 1).setValues(col);
+    const hh = hhSh_(), lastRow = hh.getLastRow(), updates = []; let cnt = 0;
+    if (lastRow > 1) {
+      const col = hh.getRange(2, 3, lastRow - 1, 1).getValues();
+      col.forEach((r, i) => { if (r[0] === oldN) { cnt++; updates.push({ row: i + 2, values: [newN] }); } });
+      writeRowRuns_(hh, updates, 3);
     }
     logAct_(u, 'Hàng hóa', 'Đổi tên danh mục: ' + oldN + ' → ' + newN + ' (' + cnt + ' sản phẩm)');
     return cnt;
@@ -1242,7 +1244,8 @@ function dmRename(t, oldN, newN) {
 }
 function dmDel(t, name) {
   const u = authP_(t, 'hh');
-  if (hhSh_().getDataRange().getValues().slice(1).some(r => r[2] === name)) throw new Error('Còn sản phẩm thuộc danh mục này. Hãy chuyển các sản phẩm sang danh mục khác trước khi xóa.');
+  const hh = hhSh_(), hhLastRow = hh.getLastRow();
+  if (hhLastRow > 1 && hh.getRange(2, 3, hhLastRow - 1, 1).getValues().some(r => r[0] === name)) throw new Error('Còn sản phẩm thuộc danh mục này. Hãy chuyển các sản phẩm sang danh mục khác trước khi xóa.');
   const sh = dmSh_(), d = sh.getDataRange().getValues();
   for (let i = 1; i < d.length; i++) if (d[i][0] === name) { sh.deleteRow(i + 1); logAct_(u, 'Hàng hóa', 'Xóa danh mục: ' + name); return true; }
   return false;

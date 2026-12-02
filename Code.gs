@@ -38,6 +38,7 @@ function setup() {
   if (db(S.CH).getLastRow() < 2) db(S.CH).appendRow(['TyLeTia', 0.7]);
   const p = PropertiesService.getScriptProperties();
   if (!p.getProperty('SALT')) p.setProperty('SALT', Utilities.getUuid());
+  CacheService.getScriptCache().remove('xcsuite_ready_v1');
   if (db(S.QL).getLastRow() < 2) db(S.QL).appendRow(['admin', 'Chủ cửa hàng', hash_('admin', '1234'), 'chu', true]);
   ensureXCSuite_();
   Logger.log('Xong. Đăng nhập admin / 1234 rồi đổi PIN ngay.');
@@ -229,7 +230,7 @@ function getDashboard(t, thang) {
 
 /* ---------- Dữ liệu một tháng ---------- */
 function getMonth(t, thang) {
-  auth_(t); ensureXCSuite_();
+  auth_(t);
   let all = vals(S.NV), st = all.filter(r => ym(r[0]) === thang);
   if (!st.length) {
     const prev = all.map(r => ym(r[0])).filter(x => x < thang).sort().pop();
@@ -579,6 +580,8 @@ function ensureXCSheet_(name, headers) {
   return sh;
 }
 function ensureXCSuite_() {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('xcsuite_ready_v1') === '1') return;
   ensureXCSheet_(S.ST, ['StoreId', 'Ten', 'DiaChi', 'HoatDong', 'TaoLuc', 'CapNhatLuc']);
   ensureXCSheet_(S.HS, ['StaffId', 'Ten', 'CuaHangChinh', 'CuaHangDuocPhep', 'HoatDong', 'MaTaiKhoan', 'CapNhatLuc']);
   ensureXCSheet_(S.XCT, ['TemplateId', 'StoreId', 'Thu', 'Ten', 'BatDau', 'KetThuc', 'NhanVienJson', 'HoatDong', 'NguoiCapNhat', 'CapNhatLuc']);
@@ -615,6 +618,7 @@ function ensureXCSuite_() {
     if (changed) xs.getRange(r + 1, 2).setValue(JSON.stringify(obj));
   }
   seedStaffProfiles_();
+  cache.put('xcsuite_ready_v1', '1', 21600);
 }
 function newStoreId_() { return 'st_' + Utilities.getUuid().replace(/-/g, '').slice(0, 14); }
 function newStaffId_() { return 'nv_' + Utilities.getUuid().replace(/-/g, '').slice(0, 14); }
@@ -693,7 +697,6 @@ function requireStoreScope_(u, storeId) {
   return true;
 }
 function ensureStaffProfileForActor_(name, actor) {
-  ensureXCSuite_();
   const existing = findStaffProfile_(name);
   if (existing) return existing;
   const stores = listStoresInternal_().filter(st => st.active);
@@ -737,7 +740,8 @@ function filterXCScheduleForUser_(schedule, u) {
   let ca = (schedule.ca || []).filter(c => allowed.indexOf(c.storeId) >= 0);
   const allowedShiftIds = {};
   ca.forEach(c => { allowedShiftIds[c.id] = true; });
-  const ownName = String(u.ten || '').toLowerCase();
+  const ownProfile = u.role === 'nhanvien' ? staffProfilesInternal_().find(p => p.active && (p.accountId === u.ma || p.ten.toLowerCase() === String(u.ten || '').toLowerCase())) : null;
+  const ownName = String(ownProfile ? ownProfile.ten : u.ten || '').toLowerCase();
   const gan = {};
   Object.keys(schedule.gan || {}).forEach(day => {
     gan[day] = {};

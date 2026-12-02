@@ -791,31 +791,32 @@ function mergeScheduleForUser_(current, incoming, u) {
   return { ca: ca, gan: gan };
 }
 function validateXCSchedule_(schedule, thang, u) {
-  const y = Number(thang.slice(0, 4)), m = Number(thang.slice(5, 7)), max = new Date(y, m, 0).getDate();
-  const caMap = {};
+  const y = Number(thang.slice(0,4)), m = Number(thang.slice(5,7)), max = new Date(y, m, 0).getDate();
+  const stores = listStoresInternal_(), caMap = {}, byStaff = {};
   (schedule.ca || []).forEach(c => {
-    if (!c.id || !c.storeId || shiftMinutes_(c) <= 0) throw new Error('Có ca chưa hợp lệ: kiểm tra cửa hàng và giờ bắt đầu/kết thúc.');
+    if (!c.id || !c.storeId || !stores.some(st => st.id === c.storeId && st.active) || shiftMinutes_(c) <= 0) {
+      throw new Error('Có ca chưa hợp lệ: kiểm tra cửa hàng và giờ bắt đầu/kết thúc.');
+    }
     caMap[c.id] = c;
   });
-  const dayNames = Object.keys(schedule.gan || {});
-  dayNames.forEach(dayKey => {
-    const day = Number(dayKey);
-    if (!(day >= 1 && day <= max)) return;
-    const assigned = [];
-    Object.keys(schedule.gan[dayKey] || {}).forEach(id => {
+  for (let day = 1; day <= max; day++) {
+    Object.keys((schedule.gan || {})[day] || {}).forEach(id => {
       const c = caMap[id]; if (!c) return;
-      (schedule.gan[dayKey][id] || []).forEach(name => {
+      const start = parseTimeMinutes_(c.s), end0 = parseTimeMinutes_(c.e);
+      const absStart = (day - 1) * 1440 + start;
+      const absEnd = (day - 1) * 1440 + (end0 <= start ? end0 + 1440 : end0);
+      (schedule.gan[day][id] || []).forEach(name => {
         if (!staffMayWorkAt_(name, c.storeId)) throw new Error(name + ' chưa được cấp quyền làm việc tại ' + c.co + '.');
-        const st = parseTimeMinutes_(c.s), en = parseTimeMinutes_(c.e);
-        assigned.forEach(a => {
-          if (a.name === name && intervalsOverlap_(st, en, a.start, a.end)) {
-            throw new Error(name + ' bị trùng giờ giữa ' + a.store + ' và ' + c.co + ' ngày ' + day + '/' + m + '.');
-          }
-        });
-        assigned.push({ name: name, start: st, end: en, store: c.co });
+        const key = String(name).toLowerCase(), existing = byStaff[key] || [];
+        const clash = existing.find(x => absStart < x.end && x.start < absEnd);
+        if (clash) {
+          throw new Error(name + ' bị trùng giờ giữa ' + clash.store + ' và ' + c.co + ' ngày ' + day + '/' + m + '.');
+        }
+        existing.push({ start: absStart, end: absEnd, store: c.co });
+        byStaff[key] = existing;
       });
     });
-  });
+  }
 }
 function listStores(t) {
   auth_(t, true); ensureXCSuite_(); return listStoresInternal_();
@@ -1133,7 +1134,7 @@ function buildXCTemplatePlan_(month, storeId, startDate, endDate, u) {
   ensureXCSuite_();
   if (!/^\d{4}-\d{2}$/.test(month) || !dateIsValid_(startDate) || !dateIsValid_(endDate) || startDate > endDate || startDate.slice(0,7) !== month || endDate.slice(0,7) !== month) throw new Error('Khoảng áp dụng phải nằm trong tháng đang chọn.');
   const templates = db(S.XCT).getDataRange().getValues().slice(1).filter(r => r[7] !== false && String(r[1]) === storeId);
-  const rawSchedule = xc_(month) || defaultXc_();
+  const rawSchedule = JSON.parse(JSON.stringify(xc_(month) || defaultXc_()));
   const schedule = JSON.parse(JSON.stringify(u ? filterXCScheduleForUser_(rawSchedule, u) : rawSchedule));
   schedule.ca = schedule.ca || []; schedule.gan = schedule.gan || {};
   let add = 0, keep = 0, conflicts = 0, shiftsAdded = 0; const items = [];
@@ -1152,7 +1153,7 @@ function buildXCTemplatePlan_(month, storeId, startDate, endDate, u) {
       const names = parseJsonArray_(r[6]), valid = [];
       names.forEach(name => {
         if (!staffMayWorkAt_(name, storeId)) { conflicts++; items.push({ date: date, shift: shift.s + '-' + shift.e, staff: name, status: 'Chưa được cấp quyền tại cửa hàng' }); return; }
-        if (leaveOverlapsShift_(name, date, shift.s, shift.e) || scheduleConflict_(schedule, day, name, shift, shift.id)) { conflicts++; items.push({ date: date, shift: shift.s + '-' + shift.e, staff: name, status: 'Trùng ca hoặc nghỉ phép' }); return; }
+        if (leaveOverlapsShift_(name, date, shift.s, shift.e) || scheduleConflict_(rawSchedule, month, day, name, shift, shift.id) || scheduleConflict_(schedule, month, day, name, shift, shift.id)) { conflicts++; items.push({ date: date, shift: shift.s + '-' + shift.e, staff: name, status: 'Trùng ca hoặc nghỉ phép' }); return; }
         valid.push(name);
       });
       if (valid.length) { schedule.gan[day][shift.id] = valid; add += valid.length; items.push({ date: date, shift: shift.s + '-' + shift.e, staff: valid.join(', '), status: 'Sẽ bổ sung' }); }
@@ -1161,13 +1162,22 @@ function buildXCTemplatePlan_(month, storeId, startDate, endDate, u) {
   }
   return { schedule: schedule, add: add, keep: keep, conflicts: conflicts, shiftsAdded: shiftsAdded, items: items };
 }
-function scheduleConflict_(schedule, day, name, newShift, excludeId) {
-  const ns = parseTimeMinutes_(newShift.s), ne = parseTimeMinutes_(newShift.e);
-  for (const id in (schedule.gan[day] || {})) {
-    if (id === excludeId) continue;
-    const c = (schedule.ca || []).find(x => x.id === id); if (!c) continue;
-    if (!(schedule.gan[day][id] || []).some(n => n.toLowerCase() === name.toLowerCase())) continue;
-    if (intervalsOverlap_(ns, ne, parseTimeMinutes_(c.s), parseTimeMinutes_(c.e))) return true;
+function scheduleConflict_(schedule, month, day, name, newShift, excludeId) {
+  const y = Number(month.slice(0,4)), m = Number(month.slice(5,7)), max = new Date(y,m,0).getDate();
+  const ns = parseTimeMinutes_(newShift.s), ne0 = parseTimeMinutes_(newShift.e);
+  const nsAbs = (day - 1) * 1440 + ns, neAbs = (day - 1) * 1440 + (ne0 <= ns ? ne0 + 1440 : ne0);
+  for (let offset = -1; offset <= 1; offset++) {
+    const otherDay = day + offset;
+    if (otherDay < 1 || otherDay > max) continue;
+    const assignments = (schedule.gan || {})[otherDay] || {};
+    for (const id in assignments) {
+      if (id === excludeId) continue;
+      const c = (schedule.ca || []).find(x => x.id === id); if (!c) continue;
+      if (!(assignments[id] || []).some(n => String(n).toLowerCase() === String(name).toLowerCase())) continue;
+      const os = parseTimeMinutes_(c.s), oe0 = parseTimeMinutes_(c.e);
+      const osAbs = (otherDay - 1) * 1440 + os, oeAbs = (otherDay - 1) * 1440 + (oe0 <= os ? oe0 + 1440 : oe0);
+      if (nsAbs < oeAbs && osAbs < neAbs) return true;
+    }
   }
   return false;
 }

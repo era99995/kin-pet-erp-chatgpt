@@ -567,8 +567,9 @@ function prep_(e, rate) {
 function saveRows(t, thang, list) {
   const u = authP_(t, 'nhap'), rate = getRate_(), lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    const gd = db(S.GD), d = gd.getDataRange().getValues(), idx = {}, out = [], updates = new Map(), news = [], addL = [], updL = [];
-    d.forEach((r, n) => { if (n > 0) idx[r[0]] = n + 1; });
+    const gd = db(S.GD), lastRow = gd.getLastRow(), ids = lastRow > 1 ? gd.getRange(2, 1, lastRow - 1, 1).getValues() : [];
+    const idx = {}, out = [], updates = new Map(), news = [], addL = [], updL = [];
+    ids.forEach((r, n) => { if (r[0]) idx[r[0]] = n + 2; });
     list.forEach(e => {
       try {
         const p = prep_(e, rate);

@@ -226,7 +226,7 @@ function crmBuildSnapshot_(selectedMonth) {
   };
 }
 function getCRMData(t, thang) {
-  authP_(t, 'crm');
+  authP_(t, 'crm|nhap|ban');
   const snapshot = crmBuildSnapshot_(thang);
   return {
     month: String(thang || ''),
@@ -235,7 +235,7 @@ function getCRMData(t, thang) {
   };
 }
 function getCRMCustomerHistory(t, customerKey) {
-  authP_(t, 'crm');
+  authP_(t, 'crm|nhap|ban');
   const key = String(customerKey || '');
   if (!key) throw new Error('Không xác định được khách hàng.');
   const snapshot = crmBuildSnapshot_('');

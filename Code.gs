@@ -932,6 +932,21 @@ function leaveOverlapsShift_(staff, date, start, end) {
     return ls !== null && le !== null && sm !== null && em !== null && intervalsOverlap_(sm, em, ls, le);
   });
 }
+function leaveBlocksWholeShift_(staff, date, start, end) {
+  const rows = db(S.NP).getDataRange().getValues().slice(1);
+  const shiftStart = parseTimeMinutes_(start), shiftEnd0 = parseTimeMinutes_(end);
+  if (shiftStart === null || shiftEnd0 === null) return false;
+  const shiftEnd = shiftEnd0 <= shiftStart ? shiftEnd0 + 1440 : shiftEnd0;
+  return rows.some(r => {
+    if (String(r[1]).toLowerCase() !== String(staff).toLowerCase() || r[8] !== 'Đã duyệt') return false;
+    if (String(r[2]) > date || String(r[3]) < date) return false;
+    if (!r[4] || !r[5]) return true;
+    const leaveStart = parseTimeMinutes_(r[4]), leaveEnd0 = parseTimeMinutes_(r[5]);
+    if (leaveStart === null || leaveEnd0 === null) return false;
+    const leaveEnd = leaveEnd0 <= leaveStart ? leaveEnd0 + 1440 : leaveEnd0;
+    return leaveStart <= shiftStart && leaveEnd >= shiftEnd;
+  });
+}
 function scheduleStoresForLeave_(staffName, startDate, endDate) {
   const out = {};
   const xs = xcSh_().getDataRange().getValues();
@@ -1007,7 +1022,7 @@ function clockXCAttendance(t, date, storeId, shiftId, staffName, action) {
   const month = date.slice(0, 7), day = Number(date.slice(8, 10)), x = xc_(month) || defaultXc_();
   const shift = (x.ca || []).find(c => c.id === shiftId && c.storeId === storeId);
   if (!shift || !((x.gan[day] || {})[shiftId] || []).some(n => n.toLowerCase() === staffName.toLowerCase())) throw new Error('Nhân viên chưa được phân công vào ca này.');
-  if (leaveOverlapsShift_(staffName, date, shift.s, shift.e)) throw new Error('Nhân viên đang có đơn nghỉ phép đã được duyệt trong khung giờ này.');
+  if (leaveBlocksWholeShift_(staffName, date, shift.s, shift.e)) throw new Error('Nhân viên có đơn nghỉ phép đã được duyệt cho toàn bộ ca này.');
   const sh = db(S.CC), rows = sh.getDataRange().getValues(), i = attendanceFindIndex_(rows, date, storeId, shiftId, staffName), now = new Date();
   if (action === 'in') {
     if (i >= 0 && rows[i][7]) throw new Error('Nhân viên đã chấm công vào ca này.');
@@ -1285,7 +1300,8 @@ function saveManager(t, s) {
     if (pin) sh.getRange(i + 1, 3).setValue(hash_(ma, pin));
     sh.getRange(i + 1, 4, 1, 2).setValues([[role, s.active !== false]]);
     if (perm) sh.getRange(i + 1, 6).setValue(JSON.stringify(perm));
-    if (storeIds) sh.getRange(i + 1, 7).setValue(JSON.stringify(role === 'quanly' ? storeIds : []));
+    if (role !== 'quanly') sh.getRange(i + 1, 7).setValue('[]');
+    else if (storeIds) sh.getRange(i + 1, 7).setValue(JSON.stringify(storeIds));
   }
   if (i < 0 && role === 'quanly' && storeIds) sh.getRange(sh.getLastRow(), 7).setValue(JSON.stringify(storeIds));
   const raw = perm ? JSON.stringify(perm) : (i >= 0 ? d[i][5] : '');

@@ -4471,7 +4471,12 @@ function Grid(cfg) {
     if (!send.length && !del.length) return;
     G.saving = 1; s1.textContent = 'Đang lưu…';
     try {
-      for (const i of del) { await cfg.del(G.D[i].id); G.D[i].id = ''; IDS[G.D[i]._k] = ''; }
+      if (del.length && cfg.delMany) {
+        await cfg.delMany(del.map(i => G.D[i].id));
+        del.forEach(i => { G.D[i].id = ''; IDS[G.D[i]._k] = ''; });
+      } else {
+        for (const i of del) { await cfg.del(G.D[i].id); G.D[i].id = ''; IDS[G.D[i]._k] = ''; }
+      }
       if (send.length) {
         const out = await cfg.save(send);
         out.forEach((id, k) => { G.D[ids[k]].id = id; IDS[G.D[ids[k]]._k] = id; });
@@ -4566,7 +4571,7 @@ GX.hh = Grid({
     if (key === 'loai' || key === 'ten') scheduleHHCategoryRefresh(true);
   },
   onChange: () => scheduleHHCategoryRefresh(false),
-  load: () => run('hhList'), save: rows => run('hhSave', rows), del: id => run('hhDel', id),
+  load: () => run('hhList'), save: rows => run('hhSave', rows), del: id => run('hhDel', id), delMany: ids => run('hhDelMany', ids),
   sum: G => 'Tổng giá trị tồn kho: ' + vnd(G.D.filter(r => r.ten).reduce((a, r) => a + (+r.nhap || 0) * (+r.ton || 0), 0))
 });
 async function loadCats() {
@@ -4730,7 +4735,8 @@ GX.ban = Grid({
   sum: G => (isMobileView() ? 'DSBH Tháng ' : 'Doanh số bán hàng tháng ') + thang().slice(5) + ': ' + vnd(G.D.reduce((a, r) => a + ordTotal(r), 0)),
   load: async () => { if (!GX.hh.loaded) { GX.hh.D = await run('hhList'); GX.hh.loaded = true; } return run('banList', thang()); },
   save: async rows => { const r = await run('banSave', thang(), rows); GX.hh.loaded = false; return r; },
-  del: async id => { const r = await run('banDel', id); GX.hh.loaded = false; return r; }
+  del: async id => { const r = await run('banDel', id); GX.hh.loaded = false; return r; },
+  delMany: async ids => { const r = await run('banDelMany', ids); GX.hh.loaded = false; return r; }
 });
 
 window.addEventListener('resize',()=>{

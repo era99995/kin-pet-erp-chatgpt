@@ -330,11 +330,12 @@ function rows_(thang) {
 function saveStaff(t, thang, s) {
   const u = authP_(t, 'nv');
   const ten = String(s.ten).trim();
-  if (!ten || /[,"<>]/.test(ten)) throw new Error('Tên không hợp lệ (không dùng dấu phẩy, nháy, < >).');
+  if (!ten || /[,\"<>]/.test(ten)) throw new Error('Tên không hợp lệ (không dùng dấu phẩy, nháy, < >).');
   const sh = db(S.NV), d = sh.getDataRange().getValues();
   const i = d.findIndex((r, n) => n > 0 && ym(r[0]) === thang && r[1] === ten);
   const row = [thang, ten, !!s.tia, s.mau || (i >= 0 ? d[i][3] : nextColor_(d.filter((r, n) => n > 0 && ym(r[0]) === thang).map(r => r[3]))), +s.heso || 0, +s.ung || 0];
   if (i < 0) sh.getRange(sh.getLastRow() + 1, 1, 1, 6).setValues([row]); else sh.getRange(i + 1, 1, 1, 6).setValues([row]);
+  ensureStaffProfileForActor_(ten, u);
   logAct_(u, i < 0 ? 'Thêm nhân viên' : 'Sửa nhân viên', '[T' + thang + '] ' + ten + (row[2] ? ' · thợ tỉa' : '') + ' · lương/giờ ' + fm_(row[4]));
   return true;
 }
@@ -684,6 +685,18 @@ function requireStoreScope_(u, storeId) {
   const allowed = storeIdsForUser_(u);
   if (!storeId || allowed.indexOf(storeId) < 0) throw new Error('Bạn không được phân quyền tại cửa hàng này.');
   return true;
+}
+function ensureStaffProfileForActor_(name, actor) {
+  ensureXCSuite_();
+  const existing = findStaffProfile_(name);
+  if (existing) return existing;
+  const stores = listStoresInternal_().filter(st => st.active);
+  const allowedByActor = actor && actor.role === 'quanly' ? storeIdsForUser_(actor) : [];
+  const main = allowedByActor.length ? allowedByActor[0] : (stores[0] || {}).id || '';
+  if (!main) throw new Error('Chưa có cửa hàng hoạt động để gán nhân viên.');
+  const row = ['nv_' + Utilities.getUuid().replace(/-/g, '').slice(0, 14), name, main, JSON.stringify([main]), true, '', new Date()];
+  db(S.HS).appendRow(row);
+  return { id: row[0], ten: name, mainStoreId: main, storeIds: [main], active: true, accountId: '' };
 }
 function findStaffProfile_(name) {
   const key = String(name || '').trim().toLowerCase();

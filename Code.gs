@@ -262,7 +262,8 @@ function getDashboard(t, thang) {
 
   // 2. Doanh số bán hàng & Công nợ (đọc sheet BanHang một lần, dùng chung cho Dashboard)
   const banRows = banSh_().getDataRange().getValues().slice(1).filter(r => ym(r[3]) === thang);
-  const banInfo = ban_(thang, banRows); // { soDon, tong, tra, con, pt, no, sp }
+  const banItems = new Map(banRows.map(r => [r, itemsOf_(r)]));
+  const banInfo = ban_(thang, banRows, banItems); // { soDon, tong, tra, con, pt, no, sp }
 
   // 3. Tồn kho hiện tại (chỉ đọc các cột B:G mà Dashboard sử dụng)
   const hh = hhSh_(), hhLastRow = hh.getLastRow();
@@ -328,7 +329,7 @@ function getDashboard(t, thang) {
     });
   });
   banRows.forEach(r => {
-    const items = itemsOf_(r);
+    const items = banItems.get(r) || [];
     let tt = 0;
     items.forEach(x => { tt += (+x.sl || 0) * (+x.dg || 0); });
     const kt = +r[10] || 0;
@@ -1066,12 +1067,12 @@ function banDel(t, id) {
   if (r) { const dl = {}; itemsOf_(r).forEach(x => { const k = String(x.sp || '').trim().toLowerCase(); if (k) dl[k] = (dl[k] || 0) - (+x.sl || 0); }); adjustStock_(dl); }
   logAct_(u, 'Bán hàng', 'Xóa đơn bán hàng của khách: ' + (r ? (r[5] || 'khách lẻ') : id)); return true;
 }
-function ban_(thang, sourceRows) {
+function ban_(thang, sourceRows, itemCache) {
   const rows = sourceRows || banSh_().getDataRange().getValues().slice(1).filter(r => ym(r[3]) === thang);
   let tong = 0, tra = 0; const sp = {}, pt = {}, no = [];
   rows.forEach(r => {
     let tt = 0;
-    itemsOf_(r).forEach(x => { const sl = +x.sl || 0, v = sl * (+x.dg || 0), k = x.sp || '(chưa chọn)'; tt += v; sp[k] = sp[k] || { ten: k, sl: 0, tt: 0 }; sp[k].sl += sl; sp[k].tt += v; });
+    (itemCache ? itemCache.get(r) || [] : itemsOf_(r)).forEach(x => { const sl = +x.sl || 0, v = sl * (+x.dg || 0), k = x.sp || '(chưa chọn)'; tt += v; sp[k] = sp[k] || { ten: k, sl: 0, tt: 0 }; sp[k].sl += sl; sp[k].tt += v; });
     const kt = +r[10] || 0, m = r[9] || '(chưa chọn)';
     tong += tt; tra += kt; pt[m] = (pt[m] || 0) + kt;
     if (tt - kt > 0) no.push({ ngay: r[4], khach: r[5], sdt: String(r[12] || ''), con: tt - kt, ghichu: r[11] || '' });

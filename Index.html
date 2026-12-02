@@ -4345,7 +4345,6 @@ GX.hh = Grid({
     clearTimeout(HH_REFRESH_TIMER);
     HH_REFRESH_TIMER = setTimeout(() => {
       if (CUR === 'hh' && !GX.hh.ed) {
-        GX.hh.build();
         GX.hh.render();
       } else {
         renderInventoryOverview();
@@ -4367,9 +4366,11 @@ GX.hh = Grid({
 });
 const renderHHGridOriginal = GX.hh.render;
 GX.hh.render = function() {
+  // Reconcile the virtual category before rebuilding the visible grid.
+  drawCats();
+  GX.hh.build();
   const result = renderHHGridOriginal.apply(this, arguments);
   renderInventoryOverview();
-  drawCats();
   renderHHStockFilters();
   return result;
 };

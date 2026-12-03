@@ -826,7 +826,7 @@ function exportSheet(t, thang) {
   sh.setFrozenRows(4); sh.setFrozenColumns(3);
   return ss.getUrl();
 }
-function deleteEntry(t, id) { return deleteEntry0_(t, id); }
+function deleteEntry(t, id) { const r = deleteEntry0_(t, id); bump_(auth_(t)); return r; }
 function deleteEntry0_(t, id) {
   const u = authP_(t, 'nhap');
   const row = delRow_(db(S.GD), id);

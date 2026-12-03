@@ -4090,7 +4090,8 @@ async function restore(js) {
   R = nu;
   nu.forEach((x, i) => { const o = oldK[x.k]; if (!o || sig(o) !== sig(x)) DIRTY.add(i); });
   fillTail(); SEL = null; renderGrid(); queueSave(); gw.focus();
-  try {
+  if (gone.length) {
+    try {
       // Undo/Redo cũng xóa các bản ghi biến mất theo lô.
       const ids = gone.map(r => IDS[r.k]).filter(Boolean);
       const deleted = new Set(await run('deleteEntries', ids));
@@ -4098,6 +4099,7 @@ async function restore(js) {
         if (deleted.has(IDS[r.k])) IDS[r.k] = '';
       });
     } catch (e) {}
+  }
 }
 function undo() { if (EDIT || !HIST.length) return; REDO.push(cur()); restore(HIST.pop()); }
 function redo() { if (EDIT || !REDO.length) return; HIST.push(cur()); restore(REDO.pop()); }

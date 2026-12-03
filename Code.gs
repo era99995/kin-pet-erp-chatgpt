@@ -1171,6 +1171,34 @@ function delRow_(sh, id) {
  * DeleteDimension dùng chỉ số 0-based; xử lý nhóm từ dưới lên để giữ nguyên vị trí
  * của các nhóm phía trên. Sheets batchUpdate áp dụng toàn bộ request theo nguyên tử.
  */
+/**
+ * Chạy một lần trong Apps Script Editor để xác nhận quyền OAuth và khả năng gọi Sheets API.
+ * Chỉ đọc spreadsheetId, không sửa hoặc xóa dữ liệu.
+ */
+function authorizeBulkDeleteApi() {
+  const spreadsheetId = SpreadsheetApp.getActiveSpreadsheet().getId();
+  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' +
+    encodeURIComponent(spreadsheetId) + '?fields=spreadsheetId';
+  const response = UrlFetchApp.fetch(url, {
+    method: 'get',
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+  const status = response.getResponseCode();
+  if (status >= 200 && status < 300) {
+    return 'Đã kết nối Google Sheets API thành công. Có thể thử xóa hàng loạt.';
+  }
+  let detail = response.getContentText() || '';
+  try {
+    const parsed = JSON.parse(detail);
+    detail = parsed.error && parsed.error.message ? parsed.error.message : detail;
+  } catch (e) {}
+  if (/SERVICE_DISABLED|accessNotConfigured/i.test(detail)) {
+    detail += ' Hãy bật Google Sheets API trong Google Cloud project của Apps Script.';
+  }
+  throw new Error('Chưa thể kết nối Google Sheets API (HTTP ' + status + '): ' + String(detail).slice(0, 700));
+}
+
 function deleteRowGroupsBatch_(sh, groups) {
   if (!groups || !groups.length) return;
   const spreadsheetId = SpreadsheetApp.getActiveSpreadsheet().getId();

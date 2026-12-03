@@ -3857,9 +3857,26 @@ async function flush() {
     if (m !== '') { send.push({ id: r.id, ngay: r.ngay, khach: r.khach, dv: r.dv, tia: r.tia, ts: r.ts, tien: +r.tien || 0 }); ids.push(i); }
   });
   SAVING = 1;
-  for (const i of del) {
-    try { await run('deleteEntry', R[i].id); R[i].id = ''; IDS[R[i].k] = ''; setMsg(i, '', ''); rowEl(i).querySelector('td.st b')?.remove(); }
-    catch (e) { setMsg(i, e.message, 'bad'); }
+  if (del.length) {
+    del.forEach(i => setMsg(i, 'Đang xóa…', 'warn'));
+    try {
+      // Gửi tất cả ID trong một request thay vì chờ xóa từng dòng tuần tự.
+      const deletedIds = await run('deleteEntries', del.map(i => R[i].id));
+      const deleted = new Set(deletedIds || []);
+      del.forEach(i => {
+        const id = R[i].id;
+        if (deleted.has(id)) {
+          R[i].id = '';
+          IDS[R[i].k] = '';
+          setMsg(i, '', '');
+          rowEl(i).querySelector('td.st b')?.remove();
+        } else {
+          setMsg(i, 'Dòng đã thay đổi ở nơi khác; hãy tải lại bảng.', 'warn');
+        }
+      });
+    } catch (e) {
+      del.forEach(i => setMsg(i, e.message, 'bad'));
+    }
   }
   if (send.length) {
     ids.forEach(i => setMsg(i, 'Đang lưu…', 'warn'));

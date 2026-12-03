@@ -826,7 +826,7 @@ function exportSheet(t, thang) {
   sh.setFrozenRows(4); sh.setFrozenColumns(3);
   return ss.getUrl();
 }
-function deleteEntry(t, id) { const r = deleteEntry0_(t, id); bump_(auth_(t)); return r; }
+function deleteEntry(t, id) { return deleteEntry0_(t, id); }
 function deleteEntry0_(t, id) {
   const u = authP_(t, 'nhap');
   const row = delRow_(db(S.GD), id);
@@ -834,6 +834,27 @@ function deleteEntry0_(t, id) {
   const desc = '[T' + ym(row[3]) + '] Ngày ' + row[4] + ' · ' + row[6] + ' · ' + fm_(row[9]) + (row[5] ? ' · khách: ' + row[5] : '');
   logAct_(u, 'Xóa đơn', desc);
   return true;
+}
+
+/**
+ * Xóa nhiều giao dịch dịch vụ trong một lần gọi từ giao diện.
+ * Caller giữ ScriptLock để việc xóa và ghi nhật ký không đua với các thao tác khác.
+ * Trả về đúng danh sách ID đã xóa để frontend chỉ cập nhật các dòng thực sự bị xóa.
+ */
+function deleteEntries(t, ids) {
+  const u = authP_(t, 'nhap'), lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const rows = delRows_(db(S.GD), ids);
+    logEntries_(u, rows.map(row => ({
+      loai: 'Xóa đơn',
+      message: '[T' + ym(row[3]) + '] Ngày ' + row[4] + ' · ' + row[6] + ' · ' + fm_(row[9]) +
+        (row[5] ? ' · khách: ' + row[5] : '')
+    })));
+    return rows.map(row => String(row[0] || ''));
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /* ---------- Xếp ca làm ---------- */
@@ -1145,10 +1166,54 @@ function delRow_(sh, id) {
   sh.deleteRow(rowNumber);
   return row;
 }
+/**
+ * Xóa tất cả các nhóm dòng bằng một request Sheets API duy nhất.
+ * DeleteDimension dùng chỉ số 0-based; xử lý nhóm từ dưới lên để giữ nguyên vị trí
+ * của các nhóm phía trên. Sheets batchUpdate áp dụng toàn bộ request theo nguyên tử.
+ */
+function deleteRowGroupsBatch_(sh, groups) {
+  if (!groups || !groups.length) return;
+  const spreadsheetId = SpreadsheetApp.getActiveSpreadsheet().getId();
+  const sheetId = sh.getSheetId();
+  const requests = groups.slice().reverse().map(group => ({
+    deleteDimension: {
+      range: {
+        sheetId: sheetId,
+        dimension: 'ROWS',
+        startIndex: group.start - 1,
+        endIndex: group.start - 1 + group.count
+      }
+    }
+  }));
+  const url = 'https://sheets.googleapis.com/v4/spreadsheets/' +
+    encodeURIComponent(spreadsheetId) + ':batchUpdate';
+  let response;
+  try {
+    response = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+      payload: JSON.stringify({ requests: requests }),
+      muteHttpExceptions: true
+    });
+  } catch (error) {
+    throw new Error('Không gọi được Google Sheets API để xóa hàng loạt. Hãy kiểm tra quyền ủy quyền của ứng dụng. Chi tiết: ' + error.message);
+  }
+  const status = response.getResponseCode();
+  if (status < 200 || status >= 300) {
+    let detail = response.getContentText() || '';
+    try {
+      const parsed = JSON.parse(detail);
+      detail = parsed.error && parsed.error.message ? parsed.error.message : detail;
+    } catch (e) {}
+    throw new Error('Google Sheets API không thể xóa dữ liệu (HTTP ' + status + '): ' + String(detail).slice(0, 500));
+  }
+}
+
 function delRows_(sh, ids) {
   const wanted = new Set((ids || []).filter(Boolean)), lastRow = sh.getLastRow();
   if (!wanted.size || lastRow < 2) return [];
-  // Scan only the ID column, then read the complete rows that will actually be deleted.
+  // Chỉ quét cột ID để xác định các dòng khớp.
   const idValues = sh.getRange(2, 1, lastRow - 1, 1).getValues(), matches = [];
   idValues.forEach((r, i) => { if (wanted.has(r[0])) matches.push(i + 2); });
   if (!matches.length) return [];
@@ -1158,15 +1223,17 @@ function delRows_(sh, ids) {
     if (last && row === last.start + last.count) last.count++;
     else groups.push({ start: row, count: 1 });
   });
-  const removed = [];
+  const removed = [], lastColumn = sh.getLastColumn();
   if (groups.length > 10) {
-    const data = sh.getDataRange().getValues();
+    const data = sh.getRange(1, 1, lastRow, lastColumn).getValues();
     matches.forEach(row => removed.push(data[row - 1]));
   } else {
-    groups.forEach(g => removed.push(...sh.getRange(g.start, 1, g.count, sh.getLastColumn()).getValues()));
+    groups.forEach(group => removed.push(
+      ...sh.getRange(group.start, 1, group.count, lastColumn).getValues()
+    ));
   }
-  // Delete from bottom to top so row positions remain valid; merge adjacent rows.
-  for (let i = groups.length - 1; i >= 0; i--) sh.deleteRows(groups[i].start, groups[i].count);
+  // Một request batchUpdate thay cho nhiều lệnh deleteRows riêng lẻ.
+  deleteRowGroupsBatch_(sh, groups);
   return removed;
 }
 function hhList(t) {

@@ -608,7 +608,6 @@
     .g td.cell.sOk { background: #dcfce7; color: #166534; font-weight: 600; text-align: center; }
     .g td.cell.sMid { background: #fef3c7; color: #92400e; font-weight: 600; text-align: center; }
     .g td.cell.sBad { background: #fee2e2; color: #991b1b; font-weight: 600; text-align: center; }
-    #scrl button { width: 40px; height: 40px; border-radius: 50%; padding: 0; font-size: 15px; box-shadow: var(--shadow-md); }
     .g td.cell .up { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); cursor: pointer; font-style: normal; font-size: 13px; }
     #ip input { font: inherit; outline: none; }
     #ip input:focus { background: #eef2ff; }
@@ -1230,8 +1229,8 @@
         overflow-wrap:anywhere;
       }
 
-      /* Hide legacy floating page-jump controls on phones. */
-      #scrl { display:none !important; }
+      /* Keep page-jump controls off the compact mobile service header. */
+      #t-nhap .service-scroll-actions { display:none !important; }
     }
 
     /* Full-screen forms and pickers use the visible phone viewport.
@@ -1983,8 +1982,12 @@
             <h3 class="card-title">Doanh số dịch vụ <span id="g-tong" style="font-weight:500;color:var(--primary);margin-left:6px"></span></h3>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-            <button class="sec" onclick="undo()" title="Ctrl+Z" style="padding:5px 10px">↶ Undo</button>
-            <button class="sec" onclick="redo()" title="Ctrl+Shift+Z" style="padding:5px 10px">↷ Redo</button>
+            <span class="service-scroll-actions" style="display:flex;gap:6px;align-items:center;flex:0 0 auto">
+              <button type="button" class="sec" onclick="goTop()" title="Lên đầu bảng" aria-label="Lên đầu bảng" style="width:32px;padding:5px 0">▲</button>
+              <button type="button" class="sec" onclick="goBot()" title="Xuống cuối bảng" aria-label="Xuống cuối bảng" style="width:32px;padding:5px 0">▼</button>
+            </span>
+            <button type="button" class="sec" onclick="undo()" aria-label="Undo" style="padding:5px 10px">↶</button>
+            <button type="button" class="sec" onclick="redo()" aria-label="Redo" style="padding:5px 10px">↷</button>
             <button class="sec" onclick="addStaffQuick()">＋ Thêm nhân viên</button>
             <button type="button" class="sec mobile-service-create" onclick="openMobileNewService()">＋ Tạo</button>
             <button type="button" class="danger mobile-service-error-find" onclick="gotoErr()" title="Đến đơn thiếu người phân công hoặc chưa nhập tiền" aria-label="Đến đơn thiếu người phân công hoặc chưa nhập tiền">🔍</button>
@@ -2236,7 +2239,6 @@
 
 <div id="zoomBox" style="display:none;position:fixed;z-index:97;width:256px;height:256px;background:#fff;border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-md);pointer-events:none;padding:4px"><img style="width:100%;height:100%;object-fit:contain"></div>
 <input type="file" id="imgf" accept="image/*" style="display:none">
-<div id="scrl" style="display:none;position:fixed;right:18px;bottom:18px;flex-direction:column;gap:8px;z-index:70"><button onclick="goTop()" title="Lên đầu trang">▲</button><button onclick="goBot()" title="Xuống cuối trang">▼</button></div>
 <div id="lg-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.5);z-index:80;align-items:center;justify-content:center;padding:12px">
   <div style="background:#fff;border-radius:12px;padding:20px;width:min(760px,95vw);max-height:84vh;overflow:auto;box-shadow:var(--shadow-md)">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px">
@@ -2452,7 +2454,6 @@ async function load() {
 
 function draw() {
   $('page-title').textContent = TABN[CUR] || 'Kin Pet ERP';
-  $('scrl').style.display = CUR === 'nhap' ? 'flex' : 'none';
   const allSections = ['db', 'crm', 'nhap', 'ban', 'hh', 'xc', 'nv', 'fn', 'bc', 'io', 'ql'];
   allSections.forEach(x => {
     const e = $('t-' + x);

@@ -3153,6 +3153,15 @@ function renderMobileEditor(errorText='') {
   }
   $('mobile-record-body').innerHTML=html+(errorText?`<div class="mobile-form-error" id="mobile-form-error">${esc(errorText)}</div>`:'');
   $('mobile-record-actions').innerHTML=`<button type="button" class="sec" onclick="closeMobileRecord()">Hủy</button><button type="button" id="mobile-editor-save" onclick="saveMobileEditor()">Lưu</button>`;
+  if(e.type==='product'){
+    ['ten','sku'].forEach(field=>{
+      const input=$('m-'+field);if(!input)return;
+      input.addEventListener('blur',()=>{
+        const duplicate=findProductDuplicate(field,input.value,e.data.id,GX.hh&&GX.hh.D);
+        if(duplicate)showProductDuplicateToast(productDuplicateInfo(field==='sku'?'sku':'name',duplicate[field]));
+      });
+    });
+  }
   if(e.type==='order') renderMobileOrderItems();
 }
 function mobileShowFormError(message) {

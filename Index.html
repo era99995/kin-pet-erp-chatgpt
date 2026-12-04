@@ -2938,6 +2938,7 @@ async function openCRMCustomer(index) {
 const MOBILE_PAGE_SIZE=20;
 let MOBILE_LIST_LIMITS={};
 let MOBILE_SERVICE_OBSERVER=null;
+let MOBILE_INVENTORY_OBSERVER=null;
 function mobileListLimit(key,total){if(!MOBILE_LIST_LIMITS[key])MOBILE_LIST_LIMITS[key]=MOBILE_PAGE_SIZE;return Math.min(total,MOBILE_LIST_LIMITS[key]);}
 function mobileMoreButton(key,total){
   const shown=mobileListLimit(key,total);
@@ -2946,6 +2947,7 @@ function mobileMoreButton(key,total){
 function mobileResetList(key){
   MOBILE_LIST_LIMITS[key]=MOBILE_PAGE_SIZE;
   if(key==='service'&&MOBILE_SERVICE_OBSERVER){MOBILE_SERVICE_OBSERVER.disconnect();MOBILE_SERVICE_OBSERVER=null;}
+  if(key==='inventory'&&MOBILE_INVENTORY_OBSERVER){MOBILE_INVENTORY_OBSERVER.disconnect();MOBILE_INVENTORY_OBSERVER=null;}
 }
 function observeMobileServiceTail(total,shown){
   if(MOBILE_SERVICE_OBSERVER){MOBILE_SERVICE_OBSERVER.disconnect();MOBILE_SERVICE_OBSERVER=null;}
@@ -2958,6 +2960,16 @@ function observeMobileServiceTail(total,shown){
     }
   },{root,rootMargin:'0px 0px 180px 0px',threshold:0});
   MOBILE_SERVICE_OBSERVER.observe(sentinel);
+}
+function observeMobileInventoryTail(total,shown){
+  if(MOBILE_INVENTORY_OBSERVER){MOBILE_INVENTORY_OBSERVER.disconnect();MOBILE_INVENTORY_OBSERVER=null;}
+  if(!isMobileView()||CUR!=='hh'||shown>=total||!('IntersectionObserver' in window))return;
+  const sentinel=$('mobile-inventory-list-end'),root=document.querySelector('.content-wrap');
+  if(!sentinel||!root)return;
+  MOBILE_INVENTORY_OBSERVER=new IntersectionObserver(entries=>{
+    if(entries.some(entry=>entry.isIntersecting))mobileLoadMore('inventory');
+  },{root,rootMargin:'0px 0px 220px 0px',threshold:0});
+  MOBILE_INVENTORY_OBSERVER.observe(sentinel);
 }
 function mobileLoadMore(key){
   MOBILE_LIST_LIMITS[key]=(MOBILE_LIST_LIMITS[key]||MOBILE_PAGE_SIZE)+MOBILE_PAGE_SIZE;
@@ -3592,7 +3604,8 @@ function renderMobileInventory() {
     return `<button type="button" class="mobile-filter-chip ${CAT===n?'active':''}" onclick="setMobileInventoryCategory('${esc(n)}')">${label}</button>`;
   }).join('');
   const q=nrm($('hh-q').value||'');
-  const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>(CAT===HH_UNCATEGORIZED?isHHUncategorizedProduct(x.r):(!CAT||x.r.loai===CAT))&&(!q||nrm(x.r.ten).includes(q)||nrm(x.r.sku||'').includes(q)));
+  // Grid keeps blank entry rows at the end for spreadsheet-style editing; never render those as mobile product cards.
+  const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>x.r&&!GX.hh.empty(x.r)&&(CAT===HH_UNCATEGORIZED?isHHUncategorizedProduct(x.r):(!CAT||x.r.loai===CAT))&&(!q||nrm(x.r.ten||'').includes(q)||nrm(x.r.sku||'').includes(q)));
   const visible=rows.slice(0,mobileListLimit('inventory',rows.length));
   list.innerHTML=(visible.length?visible.map(({r,i})=>`
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('product',${i})">
@@ -3602,7 +3615,8 @@ function renderMobileInventory() {
         <span class="mobile-stock-badge ${+r.ton<=0?'out':(+r.ton<=5?'low':'safe')}">${+r.ton<=0?'Hết':r.ton}</span>
       </div>
       <div class="mobile-card-stats"><span>Giá nhập: ${money(+r.nhap||0)}</span><span>Giá bán: ${money(+r.ban||0)}</span></div>
-    </button>`).join('')+mobileMoreButton('inventory',rows.length):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>');
+    </button>`).join('')+(visible.length<rows.length?'<div id="mobile-inventory-list-end" class="mobile-service-list-end" aria-hidden="true"></div>':''):'<p class="hint">Không tìm thấy sản phẩm phù hợp.</p>');
+  observeMobileInventoryTail(rows.length,visible.length);
 }
 function setMobileInventoryCategory(name) {
   CAT = name === HH_UNCATEGORIZED && !hhUncategorizedCount() ? '' : name;

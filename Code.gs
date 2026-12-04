@@ -1269,8 +1269,8 @@ function hhList(t) {
   return hhSh_().getDataRange().getValues().slice(1).map(r => ({ id: r[0], ten: r[1], loai: r[2], nhap: r[3], ban: r[4], ton: r[5], sku: r[6] || '', img: r[7] || '' }));
 }
 function hhDuplicateKey_(value) {
-  return String(value == null ? '' : value).trim().replace(/\\s+/g, ' ')
-    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+  return String(value == null ? '' : value).trim().replace(/\s+/g, ' ')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
 }
 function hhSave(t, list) {
   const u = authP_(t, 'hh');

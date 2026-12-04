@@ -1270,7 +1270,7 @@ function hhList(t) {
 }
 function hhDuplicateKey_(value) {
   return String(value == null ? '' : value).trim().replace(/\s+/g, ' ')
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd');
 }
 function hhSave(t, list) {
   const u = authP_(t, 'hh');

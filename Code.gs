@@ -1279,21 +1279,28 @@ function hhSave(t, list) {
   try {
     const sh = hhSh_(), lastRow = sh.getLastRow();
     const data = lastRow ? sh.getRange(1, 1, lastRow, 7).getValues() : [];
-    const byName = Object.create(null), bySku = Object.create(null);
+    const byName = Object.create(null), bySku = Object.create(null), byId = Object.create(null);
+    const incomingIds = new Set(list.map(e => String(e.id || '')).filter(Boolean));
     const remember = (map, key, item) => { if (key) (map[key] || (map[key] = [])).push(item); };
     data.forEach((r, i) => {
       if (!i) return;
       const item = { id: String(r[0] || ''), ten: String(r[1] || ''), sku: String(r[6] || '') };
-      remember(byName, hhDuplicateKey_(item.ten), item);
-      remember(bySku, hhDuplicateKey_(item.sku), item);
+      byId[item.id] = item;
+      if (!incomingIds.has(item.id)) {
+        remember(byName, hhDuplicateKey_(item.ten), item);
+        remember(bySku, hhDuplicateKey_(item.sku), item);
+      }
     });
     list.forEach((e, i) => {
       const id = String(e.id || ''), candidateId = id || ('__incoming_' + i);
       const ten = String(e.ten || '').trim(), sku = String(e.sku || '').trim();
       const nameKey = hhDuplicateKey_(ten), skuKey = hhDuplicateKey_(sku);
-      const duplicateName = nameKey && (byName[nameKey] || []).find(x => x.id !== candidateId);
+      const old = id ? byId[id] : null;
+      const changedName = !old || hhDuplicateKey_(old.ten) !== nameKey;
+      const changedSku = !old || hhDuplicateKey_(old.sku) !== skuKey;
+      const duplicateName = changedName && nameKey && (byName[nameKey] || [])[0];
       if (duplicateName) throw new Error('DUPLICATE_NAME|' + duplicateName.ten);
-      const duplicateSku = skuKey && (bySku[skuKey] || []).find(x => x.id !== candidateId);
+      const duplicateSku = changedSku && skuKey && (bySku[skuKey] || [])[0];
       if (duplicateSku) throw new Error('DUPLICATE_SKU|' + duplicateSku.sku);
       const item = { id: candidateId, ten, sku };
       remember(byName, nameKey, item);

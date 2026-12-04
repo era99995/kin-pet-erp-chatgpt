@@ -3192,14 +3192,14 @@ function mobileShowServiceToast(message) {
 }
 
 let PRODUCT_DUPLICATE_TOAST_TIMER=null;
-function productDuplicateKey(value){return nrm(String(value==null?'':value).trim().replace(/\s+/g,' '));}
+function productDuplicateKey(value){return nrm(String(value==null?'':value).trim().replace(/\s+/g,' ')).replace(/đ/g,'d');}
 function findProductDuplicate(field,value,id,products){
   const key=productDuplicateKey(value);if(!key)return null;
   return (products||[]).find(p=>p&&(!id||String(p.id||'')!==String(id))&&productDuplicateKey(p[field])===key)||null;
 }
 function productDuplicateInfo(kind,existing){return {kind:kind==='sku'?'sku':'name',existing:String(existing||'')};}
 function parseProductDuplicateError(message){
-  const m=String(message||'').match(/^DUPLICATE_(NAME|SKU)\|([\s\S]*)$/);
+  const m=String(message||'').match(/DUPLICATE_(NAME|SKU)\|([^\r\n]*)/;
   return m?productDuplicateInfo(m[1]==='SKU'?'sku':'name',m[2]):null;
 }
 function showProductDuplicateToast(info){

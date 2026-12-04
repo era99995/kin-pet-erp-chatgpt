@@ -4416,6 +4416,37 @@ function Grid(cfg) {
   const trc = r => cfg.rowCls ? cfg.rowCls(G.D[G.V[r]], G) : '';
   const repaint = r => { const e = gb.querySelector(`tr[data-r="${r}"]`); if (e) { e.innerHTML = rowH(r); e.className = trc(r); } };
   G.render = () => { gb.innerHTML = G.V.map((_, r) => `<tr data-r="${r}" class="${trc(r)}">${rowH(r)}</tr>`).join(''); G.paint(); if (cfg.sum) (cfg.sumEl ? $(cfg.sumEl) : s2).textContent = cfg.sum(G); };
+  // Rebuild a filtered/sorted view without losing the active cell. Row indexes can
+  // change when a blank row becomes a product, so retain each endpoint by its stable _k.
+  G.refreshKeepingSelection = () => {
+    const saved = G.sel && [G.sel.a, G.sel.b].map(([r, c]) => {
+      const row = G.D[G.V[r]];
+      return { key: row && row._k, r, c };
+    });
+    G.build();
+    if (saved && G.V.length) {
+      const locate = p => {
+        if (p.key !== undefined) {
+          const dataIndex = G.D.findIndex(row => row._k === p.key);
+          const viewIndex = G.V.indexOf(dataIndex);
+          if (viewIndex >= 0) return viewIndex;
+          return -1;
+        }
+        return Math.min(Math.max(p.r, 0), G.V.length - 1);
+      };
+      const a = locate(saved[0]), b = locate(saved[1]);
+      const col = p => Math.min(C.length - 1, Math.max(0, p.c));
+      if (a >= 0 && b >= 0) {
+        G.sel = { a: [a, col(saved[0])], b: [b, col(saved[1])] };
+      } else {
+        const target = b >= 0 ? b : Math.min(saved[1].r, G.V.length - 1);
+        G.sel = { a: [target, col(saved[1])], b: [target, col(saved[1])] };
+      }
+    } else if (saved) {
+      G.sel = null;
+    }
+    G.render();
+  };
   const sync = () => {
     G.tail(); G.V = G.V.filter(i => i < G.D.length);
     const inV = new Set(G.V);
@@ -4734,8 +4765,14 @@ function scheduleHHCategoryRefresh(rebuildGrid) {
     HH_CATEGORY_REFRESH_TIMER = null;
     const previousCategory = CAT;
     drawCats();
-    if (rebuildGrid || previousCategory !== CAT) hhSearch();
-    else if (isMobileView()) renderMobileInventory();
+    if (rebuildGrid || previousCategory !== CAT) {
+      // Re-apply category/search filtering while keeping the selected product cell.
+      GX.hh.refreshKeepingSelection();
+      if (isMobileView()) {
+        mobileResetList('inventory');
+        renderMobileInventory();
+      }
+    } else if (isMobileView()) renderMobileInventory();
   }, 0);
 }
 GX.hh = Grid({

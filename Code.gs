@@ -1268,11 +1268,43 @@ function hhList(t) {
   authP_(t, 'hh|ban');
   return hhSh_().getDataRange().getValues().slice(1).map(r => ({ id: r[0], ten: r[1], loai: r[2], nhap: r[3], ban: r[4], ton: r[5], sku: r[6] || '', img: r[7] || '' }));
 }
+function hhDuplicateKey_(value) {
+  return String(value == null ? '' : value).trim().replace(/\\s+/g, ' ')
+    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+}
 function hhSave(t, list) {
   const u = authP_(t, 'hh');
-  const ids = upsert_(hhSh_(), list, e => [String(e.ten || ''), String(e.loai || ''), nn_(e.nhap), nn_(e.ban), nn_(e.ton), String(e.sku || ''), String(e.img || '')], id => [id], 2);
-  logAct_(u, 'Hàng hóa', 'Lưu ' + list.length + ' mặt hàng: ' + list.slice(0, 3).map(e => e.ten).join(', ') + (list.length > 3 ? '...' : ''));
-  return ids;
+  if (!list || !list.length) return [];
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const sh = hhSh_(), lastRow = sh.getLastRow();
+    const data = lastRow ? sh.getRange(1, 1, lastRow, 7).getValues() : [];
+    const byName = Object.create(null), bySku = Object.create(null);
+    const remember = (map, key, item) => { if (key) (map[key] || (map[key] = [])).push(item); };
+    data.forEach((r, i) => {
+      if (!i) return;
+      const item = { id: String(r[0] || ''), ten: String(r[1] || ''), sku: String(r[6] || '') };
+      remember(byName, hhDuplicateKey_(item.ten), item);
+      remember(bySku, hhDuplicateKey_(item.sku), item);
+    });
+    list.forEach((e, i) => {
+      const id = String(e.id || ''), candidateId = id || ('__incoming_' + i);
+      const ten = String(e.ten || '').trim(), sku = String(e.sku || '').trim();
+      const nameKey = hhDuplicateKey_(ten), skuKey = hhDuplicateKey_(sku);
+      const duplicateName = nameKey && (byName[nameKey] || []).find(x => x.id !== candidateId);
+      if (duplicateName) throw new Error('DUPLICATE_NAME|' + duplicateName.ten);
+      const duplicateSku = skuKey && (bySku[skuKey] || []).find(x => x.id !== candidateId);
+      if (duplicateSku) throw new Error('DUPLICATE_SKU|' + duplicateSku.sku);
+      const item = { id: candidateId, ten, sku };
+      remember(byName, nameKey, item);
+      remember(bySku, skuKey, item);
+    });
+    const ids = upsertFromData_(sh, list,
+      e => [String(e.ten || ''), String(e.loai || ''), nn_(e.nhap), nn_(e.ban), nn_(e.ton), String(e.sku || ''), String(e.img || '')],
+      id => [id], 2, data);
+    logAct_(u, 'Hàng hóa', 'Lưu ' + list.length + ' mặt hàng: ' + list.slice(0, 3).map(e => e.ten).join(', ') + (list.length > 3 ? '...' : ''));
+    return ids;
+  } finally { lock.releaseLock(); }
 }
 function hhDel(t, id) {
   const u = authP_(t, 'hh'), sh = hhSh_(), r = delRow_(sh, id);

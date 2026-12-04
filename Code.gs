@@ -1291,20 +1291,29 @@ function hhSave(t, list) {
         remember(bySku, hhDuplicateKey_(item.sku), item);
       }
     });
-    list.forEach((e, i) => {
+    const incoming = list.map((e, i) => {
       const id = String(e.id || ''), candidateId = id || ('__incoming_' + i);
       const ten = String(e.ten || '').trim(), sku = String(e.sku || '').trim();
       const nameKey = hhDuplicateKey_(ten), skuKey = hhDuplicateKey_(sku);
       const old = id ? byId[id] : null;
-      const changedName = !old || hhDuplicateKey_(old.ten) !== nameKey;
-      const changedSku = !old || hhDuplicateKey_(old.sku) !== skuKey;
-      const duplicateName = changedName && nameKey && (byName[nameKey] || [])[0];
+      return {
+        id: candidateId, ten, sku, nameKey, skuKey,
+        changedName: !old || hhDuplicateKey_(old.ten) !== nameKey,
+        changedSku: !old || hhDuplicateKey_(old.sku) !== skuKey
+      };
+    });
+    // Nạp trước các giá trị không thay đổi để việc đổi tên/SKU ở dòng khác vẫn phát hiện được.
+    incoming.forEach(item => {
+      if (!item.changedName) remember(byName, item.nameKey, item);
+      if (!item.changedSku) remember(bySku, item.skuKey, item);
+    });
+    incoming.forEach(item => {
+      const duplicateName = item.changedName && item.nameKey && (byName[item.nameKey] || []).find(x => x.id !== item.id);
       if (duplicateName) throw new Error('DUPLICATE_NAME|' + duplicateName.ten);
-      const duplicateSku = changedSku && skuKey && (bySku[skuKey] || [])[0];
+      const duplicateSku = item.changedSku && item.skuKey && (bySku[item.skuKey] || []).find(x => x.id !== item.id);
       if (duplicateSku) throw new Error('DUPLICATE_SKU|' + duplicateSku.sku);
-      const item = { id: candidateId, ten, sku };
-      remember(byName, nameKey, item);
-      remember(bySku, skuKey, item);
+      if (item.changedName) remember(byName, item.nameKey, item);
+      if (item.changedSku) remember(bySku, item.skuKey, item);
     });
     const ids = upsertFromData_(sh, list,
       e => [String(e.ten || ''), String(e.loai || ''), nn_(e.nhap), nn_(e.ban), nn_(e.ton), String(e.sku || ''), String(e.img || '')],

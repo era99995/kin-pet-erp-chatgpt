@@ -3221,7 +3221,7 @@ function showProductDuplicateToast(info){
   }
   if(toast.parentNode!==document.body)document.body.appendChild(toast);
   toast.querySelector('strong').textContent=info.kind==='sku'?'Mã SKU đã tồn tại':'Tên sản phẩm đã tồn tại';
-  toast.querySelector('span').textContent=info.kind==='sku'
+  toast.querySelector('.product-duplicate-toast-copy span').textContent=info.kind==='sku'
     ? 'Mã '+info.existing+' đang được sử dụng bởi một sản phẩm khác.'
     : 'Sản phẩm “'+info.existing+'” đã có trong kho.';
   if(PRODUCT_DUPLICATE_TOAST_TIMER)clearTimeout(PRODUCT_DUPLICATE_TOAST_TIMER);

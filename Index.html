@@ -917,6 +917,23 @@
       border-radius:50%; background:#fee2e2; color:#b91c1c; font-size:13px; font-weight:800;
     }
     .mobile-service-error-text { min-width:0; overflow-wrap:anywhere; }
+    .product-duplicate-toast {
+      position:fixed; top:calc(var(--header-h) + 8px + env(safe-area-inset-top, 0px)); left:50%; z-index:180;
+      display:flex; align-items:flex-start; gap:10px; width:max-content; max-width:min(460px,calc(100vw - 28px));
+      padding:12px 15px; border:1px solid #fdba74; border-radius:12px;
+      background:#fff7ed; color:#9a3412; box-shadow:0 8px 24px rgba(124,45,18,.16);
+      font-size:13px; line-height:1.4; opacity:0; pointer-events:none;
+      transform:translate(-50%,-14px); transition:opacity .22s ease,transform .22s ease;
+    }
+    .product-duplicate-toast.is-visible { opacity:1; transform:translate(-50%,0); }
+    .product-duplicate-toast.is-hiding { opacity:0; transform:translate(-50%,-8px); }
+    .product-duplicate-toast-icon { width:21px; height:21px; flex:0 0 21px; display:flex; align-items:center; justify-content:center; border-radius:50%; background:#ffedd5; color:#c2410c; font-weight:800; }
+    .product-duplicate-toast-copy { min-width:0; overflow-wrap:anywhere; }
+    .product-duplicate-toast-copy strong { display:block; margin-bottom:2px; }
+    .product-duplicate-toast-copy span { display:block; font-weight:400; }
+    @media (max-width:767px) {
+      .product-duplicate-toast { width:calc(100vw - 24px); max-width:calc(100vw - 24px); padding:11px 13px; }
+    }
     .mobile-total-row { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:8px 0; }
     .mobile-editor-item { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #f1f5f9; font-size:13px; }
     .mobile-editor-item div { display:flex; flex-direction:column; gap:3px; min-width:0; }
@@ -3174,6 +3191,39 @@ function mobileShowServiceToast(message) {
   },1780);
 }
 
+let PRODUCT_DUPLICATE_TOAST_TIMER=null;
+function productDuplicateKey(value){return nrm(String(value==null?'':value).trim().replace(/\\s+/g,' '));}
+function findProductDuplicate(field,value,id,products){
+  const key=productDuplicateKey(value);if(!key)return null;
+  return (products||[]).find(p=>p&&(!id||String(p.id||'')!==String(id))&&productDuplicateKey(p[field])===key)||null;
+}
+function productDuplicateInfo(kind,existing){return {kind:kind==='sku'?'sku':'name',existing:String(existing||'')};}
+function parseProductDuplicateError(message){
+  const m=String(message||'').match(/^DUPLICATE_(NAME|SKU)\\|([\\s\\S]*)$/);
+  return m?productDuplicateInfo(m[1]==='SKU'?'sku':'name',m[2]):null;
+}
+function showProductDuplicateToast(info){
+  if(!info)return;
+  let toast=$('product-duplicate-toast');
+  if(!toast){
+    toast=document.createElement('div');toast.id='product-duplicate-toast';toast.className='product-duplicate-toast';
+    toast.setAttribute('role','alert');toast.setAttribute('aria-live','assertive');
+    toast.innerHTML='<span class="product-duplicate-toast-icon" aria-hidden="true">!</span><div class="product-duplicate-toast-copy"><strong></strong><span></span></div>';
+  }
+  if(toast.parentNode!==document.body)document.body.appendChild(toast);
+  toast.querySelector('strong').textContent=info.kind==='sku'?'Mã SKU đã tồn tại':'Tên sản phẩm đã tồn tại';
+  toast.querySelector('span').textContent=info.kind==='sku'
+    ? 'Mã '+info.existing+' đang được sử dụng bởi một sản phẩm khác.'
+    : 'Sản phẩm “'+info.existing+'” đã có trong kho.';
+  if(PRODUCT_DUPLICATE_TOAST_TIMER)clearTimeout(PRODUCT_DUPLICATE_TOAST_TIMER);
+  toast.classList.remove('is-visible','is-hiding');
+  requestAnimationFrame(()=>{if(toast.isConnected)toast.classList.add('is-visible');});
+  PRODUCT_DUPLICATE_TOAST_TIMER=setTimeout(()=>{
+    toast.classList.remove('is-visible');toast.classList.add('is-hiding');
+    PRODUCT_DUPLICATE_TOAST_TIMER=setTimeout(()=>{if(toast.isConnected)toast.remove();PRODUCT_DUPLICATE_TOAST_TIMER=null;},220);
+  },1780);
+}
+
 /* ===== Mobile pickers, confirmation and scanner · Phase 5 ===== */
 let MOBILE_PICKER=null,MOBILE_SHIFT_PICKER=null,MOBILE_PAGE_SIZE_PICKER=20;
 function openMobileProductPicker(){
@@ -3448,6 +3498,9 @@ async function saveMobileEditor() {
       const nhap=$('m-nhap').value===''?'':Number($('m-nhap').value),ban=$('m-ban').value===''?'':Number($('m-ban').value),ton=$('m-ton').value===''?'':Number($('m-ton').value);
       if(!ten)throw new Error('Vui lòng nhập tên sản phẩm.');
       if([nhap,ban,ton].some(x=>x!==''&&(!Number.isFinite(x)||x<0)))throw new Error('Giá và số lượng không được âm hoặc không hợp lệ.');
+      const nameDup=findProductDuplicate('ten',ten,id,GX.hh&&GX.hh.D),skuDup=findProductDuplicate('sku',sku,id,GX.hh&&GX.hh.D);
+      if(skuDup){showProductDuplicateToast(productDuplicateInfo('sku',skuDup.sku));return;}
+      if(nameDup){showProductDuplicateToast(productDuplicateInfo('name',nameDup.ten));return;}
       const out=await run('hhSave',[{id,ten,sku,loai,nhap,ban,ton,img:d.img||''}]);
       if(!out||!out[0])throw new Error('Không nhận được kết quả lưu sản phẩm.');
       id=out[0];
@@ -3474,7 +3527,9 @@ async function saveMobileEditor() {
     closeMobileRecord();
     showMobileSaveSummary(e.type,id,idx);
   }catch(err){
-    if(e.type==='service')mobileShowServiceToast(err.message);
+    const duplicate=e.type==='product'?parseProductDuplicateError(err.message):null;
+    if(duplicate)showProductDuplicateToast(duplicate);
+    else if(e.type==='service')mobileShowServiceToast(err.message);
     else mobileShowFormError(err.message);
   }finally{
     const b=$('mobile-editor-save');if(b)b.disabled=false;
@@ -4284,8 +4339,13 @@ function Grid(cfg) {
     if (k.t === 'items') return cfg.itemTxt(G.D[G.V[r]]);
     const v = val(G.D[G.V[r]], c); return v === '' || v == null ? '' : String(v);
   };
-  function setV(r, c, v) {
+  function validateV(r,c,v){
+    if(!cfg.validate)return null;
+    const di=G.V[r];return cfg.validate(G.D[di],C[c].k,v,G,di)||null;
+  }
+  function setV(r, c, v, skipValidation) {
     const di = G.V[r], row = G.D[di], k = C[c];
+    if(!skipValidation){const duplicate=validateV(r,c,v);if(duplicate){showProductDuplicateToast(duplicate);return false;}}
     if (k.t === 'items') { if (String(v == null ? '' : v).trim() === '') { row.items = []; G.dirty.add(di); } return; }
     if (k.ro || k.t === 'items' || (cfg.dis && cfg.dis(row, k, G))) return;
     v = String(v == null ? '' : v).trim();
@@ -4302,6 +4362,7 @@ function Grid(cfg) {
     else row[k.k] = v;
     if (cfg.onSet) cfg.onSet(row, k.k);
     G.dirty.add(di);
+    return true;
   }
   const sv = (row, c) => /money|num|calc|day/.test(C[c].t) ? (+val(row, c) || 0) : String(val(row, c));
   const pass = row => (!cfg.ext || cfg.ext(row)) && Object.keys(G.flt).every(c => {
@@ -4384,8 +4445,12 @@ function Grid(cfg) {
     }
   };
   function commit() {
-    closeSg(); const e = G.ed; if (!e) return; G.ed = null; snap();
-    setV(e.r, e.c, e.td.firstChild ? e.td.firstChild.value : '');
+    closeSg(); const e = G.ed; if (!e) return;
+    const value=e.td.firstChild ? e.td.firstChild.value : '';
+    const duplicate=validateV(e.r,e.c,value);
+    if(duplicate){showProductDuplicateToast(duplicate);cancel();return false;}
+    G.ed = null; snap();
+    setV(e.r, e.c, value, true);
     if (C[e.c].t === 'day' || cfg.full) G.render(); else repaint(e.r);
     G.paint(); G.queue(); gw.focus();
   }
@@ -4586,7 +4651,11 @@ function Grid(cfg) {
         out.forEach((id, k) => { G.D[ids[k]].id = id; IDS[G.D[ids[k]]._k] = id; });
       }
       s1.textContent = '✓ Đã lưu ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    } catch (e) { s1.textContent = '⚠ Lỗi lưu: ' + e.message; }
+    } catch (e) {
+      const duplicate=cfg.id==='gx-hh'?parseProductDuplicateError(e.message):null;
+      if(duplicate){showProductDuplicateToast(duplicate);s1.textContent='⚠ Dữ liệu sản phẩm bị trùng. Hãy chỉnh lại thông tin.';}
+      else s1.textContent = '⚠ Lỗi lưu: ' + e.message;
+    }
     G.saving = 0; sync();
     ids.concat(del).forEach(i => { const r = G.V.indexOf(i); if (r >= 0 && !(G.ed && G.ed.r === r)) repaint(r); });
     G.paint();
@@ -4672,6 +4741,11 @@ GX.hh = Grid({
     { t: 'calcm', l: 'Tổng giá trị', w: 140, ro: 1, a: 'rt', calc: r => (r.nhap === '' && r.ton === '') ? '' : (+r.nhap || 0) * (+r.ton || 0) }
   ],
   blank: () => ({ id: '', ten: '', img: '', sku: '', loai: '', nhap: '', ban: '', ton: '' }),
+  validate: (row,key,value,grid,index) => {
+    if(key!=='ten'&&key!=='sku')return null;
+    const duplicate=findProductDuplicate(key,String(value||'').trim(),row.id,grid.D.filter((_,i)=>i!==index));
+    return duplicate?productDuplicateInfo(key==='sku'?'sku':'name',duplicate[key]):null;
+  },
   ext: r => {
     const categoryMatch = CAT === HH_UNCATEGORIZED
       ? isHHUncategorizedProduct(r)

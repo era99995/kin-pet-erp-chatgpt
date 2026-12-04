@@ -3199,7 +3199,7 @@ function findProductDuplicate(field,value,id,products){
 }
 function productDuplicateInfo(kind,existing){return {kind:kind==='sku'?'sku':'name',existing:String(existing||'')};}
 function parseProductDuplicateError(message){
-  const m=String(message||'').match(/DUPLICATE_(NAME|SKU)\|([^\r\n]*)/;
+  const m=String(message||'').match(/DUPLICATE_(NAME|SKU)\|([^\r\n]*)/);
   return m?productDuplicateInfo(m[1]==='SKU'?'sku':'name',m[2]):null;
 }
 function showProductDuplicateToast(info){

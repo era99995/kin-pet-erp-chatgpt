@@ -1483,7 +1483,7 @@ function hhImport(t, rows, cong) {
       const skuIndex = sk && bySku[sk], nameIndex = byName[ten.toLowerCase()], barcodeIndex = barcodeKey && byBarcode[barcodeKey];
       const n = skuIndex || nameIndex || barcodeIndex;
       if (barcodeIndex && n !== barcodeIndex) throw new Error('DUPLICATE_BARCODE|' + barcode);
-      if (barcodeIndex !== undefined && barcodeIndex >= d.length) throw new Error('DUPLICATE_BARCODE|' + barcode);
+      if (barcodeIndex !== undefined && barcodeIndex !== '' && barcodeIndex >= d.length) throw new Error('DUPLICATE_BARCODE|' + barcode);
       if (n) {
         const r = d[n];
         r[1] = ten; if (e.loai) r[2] = e.loai;

@@ -5121,7 +5121,12 @@ async function doImportHH() {
     msg.textContent = 'Đang tải lên...';
     const r = await run('hhImport', rows, $('hh-cong').checked);
     GX.hh.loaded = false; msg.textContent = 'Xong: thêm mới ' + r.them + ', cập nhật ' + r.sua + ' mặt hàng.';
-  } catch (e) { msg.textContent = e.message; }
+  } catch (e) {
+    const duplicate=parseProductDuplicateError(e.message);
+    msg.textContent=duplicate
+      ? (duplicate.kind==='barcode'?'Barcode đã tồn tại: '+duplicate.existing:(duplicate.kind==='sku'?'SKU đã tồn tại: '+duplicate.existing:'Tên sản phẩm đã tồn tại: '+duplicate.existing))
+      : e.message;
+  }
 }
 async function doExport(mode) {
   const m = $('ex-thang').value, msg = $('ex-msg');

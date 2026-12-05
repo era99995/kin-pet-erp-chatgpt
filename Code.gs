@@ -1483,13 +1483,18 @@ function hhImport(t, rows, cong) {
       const skuIndex = sk && bySku[sk], nameIndex = byName[ten.toLowerCase()], barcodeIndex = barcodeKey && byBarcode[barcodeKey];
       const n = skuIndex || nameIndex || barcodeIndex;
       if (barcodeIndex && n !== barcodeIndex) throw new Error('DUPLICATE_BARCODE|' + barcode);
+      if (barcodeIndex !== undefined && barcodeIndex >= d.length) throw new Error('DUPLICATE_BARCODE|' + barcode);
       if (n) {
         const r = d[n];
         r[1] = ten; if (e.loai) r[2] = e.loai;
         if (nn_(e.nhap) !== '') r[3] = nn_(e.nhap); if (nn_(e.ban) !== '') r[4] = nn_(e.ban);
         if (nn_(e.sl) !== '') r[5] = cong ? (+r[5] || 0) + nn_(e.sl) : nn_(e.sl);
         if (e.sku) r[6] = e.sku;
-        if (barcode) { r[8] = barcode; byBarcode[barcodeKey] = n; }
+        if (barcode) {
+          const oldBarcodeKey = hhDuplicateKey_(r[8]);
+          if (oldBarcodeKey && byBarcode[oldBarcodeKey] === n) delete byBarcode[oldBarcodeKey];
+          r[8] = barcode; byBarcode[barcodeKey] = n;
+        }
         touched.add(n); sua++;
       } else {
         const newIndex = d.length + news.length;

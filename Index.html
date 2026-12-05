@@ -2054,9 +2054,9 @@
           <div style="flex:1;padding:16px;min-width:0">
             <div class="mobile-inventory-toolbar">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-              <input id="hh-q" placeholder="Tìm tên sản phẩm hoặc mã SKU..." oninput="hhSearch()" style="flex:1;min-width:200px">
+              <input id="hh-q" placeholder="Tìm tên, SKU hoặc Barcode..." oninput="hhSearch()" style="flex:1;min-width:200px">
               <button class="sec" onclick="hhSearch()" title="Tìm">🔍 Tìm</button>
-              <button onclick="scanCode()" style="background:#0f172a">▦ Quét mã</button>
+              <button onclick="scanCode()" style="background:#0f172a" title="Quét SKU hoặc Barcode">▦ Quét mã</button>
               <button class="sec" onclick="GX.hh.undo()" title="Ctrl+Z">↶ Undo</button>
               <button class="sec" onclick="GX.hh.redo()" title="Ctrl+Shift+Z">↷ Redo</button>
             </div>
@@ -3087,7 +3087,7 @@ function openMobileEditor(type,index) {
   let data;
   if(type==='service') data=index==null?{id:'',ngay:new Date().getDate(),khach:'',dv:'',tia:'',ts:[],tien:'',msg:''}:Object.assign({},R[index],{ts:(R[index].ts||[]).slice()});
   else if(type==='order') data=index==null?{id:'',ngay:new Date().getDate(),khach:'',sdt:'',items:[],tra:'',pt:'',ghichu:'',nguon:''}:JSON.parse(JSON.stringify(GX.ban.D[index]));
-  else if(type==='product') data=index==null?{id:'',ten:'',loai:'',nhap:'',ban:'',ton:'',sku:'',img:''}:Object.assign({},GX.hh.D[index]);
+  else if(type==='product') data=index==null?{id:'',ten:'',loai:'',nhap:'',ban:'',ton:'',sku:'',barcode:'',img:''}:Object.assign({},GX.hh.D[index]);
   else if(type==='employee') data=index==null?{ten:'',tia:false,mau:'#4f46e5',heso:25000,ung:0}:Object.assign({},M.staff[index]);
   if(!data) return;
   MOBILE_EDITOR={type,index,data};
@@ -3136,6 +3136,7 @@ function renderMobileEditor(errorText='') {
       </div>
       ${mobileFormField('Tên sản phẩm','m-ten',d.ten)}
       ${mobileFormField('Mã SKU','m-sku',d.sku)}
+      <div class="mobile-form-field"><span>Barcode</span><div style="display:flex;align-items:center;gap:8px"><input id="m-barcode" type="text" autocomplete="off" value="${esc(d.barcode||'')}" style="flex:1;min-width:0"><button type="button" class="sec" onclick="scanCode('m-barcode')" title="Quét Barcode" aria-label="Quét Barcode" style="min-width:46px;padding:10px"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M7 8v8m3-8v8m2-8v8m3-8v8m2-8v8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div></div>
       ${mobileFormSelect('Danh mục','m-loai',d.loai,['',...CATS])}
     </section>
     <section class="mobile-editor-section"><h3>Giá và tồn kho</h3>
@@ -3154,12 +3155,12 @@ function renderMobileEditor(errorText='') {
   $('mobile-record-body').innerHTML=html+(errorText?`<div class="mobile-form-error" id="mobile-form-error">${esc(errorText)}</div>`:'');
   $('mobile-record-actions').innerHTML=`<button type="button" class="sec" onclick="closeMobileRecord()">Hủy</button><button type="button" id="mobile-editor-save" onclick="saveMobileEditor()">Lưu</button>`;
   if(e.type==='product'){
-    ['ten','sku'].forEach(field=>{
+    ['ten','sku','barcode'].forEach(field=>{
       const input=$('m-'+field);if(!input)return;
       input.addEventListener('blur',()=>{
         if(productDuplicateKey(input.value)===productDuplicateKey(e.data[field]))return;
         const duplicate=findProductDuplicate(field,input.value,e.data.id,GX.hh&&GX.hh.D);
-        if(duplicate)showProductDuplicateToast(productDuplicateInfo(field==='sku'?'sku':'name',duplicate[field]));
+        if(duplicate)showProductDuplicateToast(productDuplicateInfo(field,duplicate[field]));
       });
     });
   }
@@ -3207,10 +3208,10 @@ function findProductDuplicate(field,value,id,products){
   const key=productDuplicateKey(value);if(!key)return null;
   return (products||[]).find(p=>p&&(!id||String(p.id||'')!==String(id))&&productDuplicateKey(p[field])===key)||null;
 }
-function productDuplicateInfo(kind,existing){return {kind:kind==='sku'?'sku':'name',existing:String(existing||'')};}
+function productDuplicateInfo(kind,existing){return {kind:['sku','barcode'].includes(kind)?kind:'name',existing:String(existing||'')};}
 function parseProductDuplicateError(message){
-  const m=String(message||'').match(/DUPLICATE_(NAME|SKU)\|([^\r\n]*)/);
-  return m?productDuplicateInfo(m[1]==='SKU'?'sku':'name',m[2]):null;
+  const m=String(message||'').match(/DUPLICATE_(NAME|SKU|BARCODE)\|([^\r\n]*)/);
+  return m?productDuplicateInfo(m[1]==='SKU'?'sku':(m[1]==='BARCODE'?'barcode':'name'),m[2]):null;
 }
 function showProductDuplicateToast(info){
   if(!info)return;
@@ -3221,10 +3222,10 @@ function showProductDuplicateToast(info){
     toast.innerHTML='<span class="product-duplicate-toast-icon" aria-hidden="true">!</span><div class="product-duplicate-toast-copy"><strong></strong><span></span></div>';
   }
   if(toast.parentNode!==document.body)document.body.appendChild(toast);
-  toast.querySelector('strong').textContent=info.kind==='sku'?'Mã SKU đã tồn tại':'Tên sản phẩm đã tồn tại';
+  toast.querySelector('strong').textContent=info.kind==='sku'?'Mã SKU đã tồn tại':(info.kind==='barcode'?'Barcode đã tồn tại':'Tên sản phẩm đã tồn tại');
   toast.querySelector('.product-duplicate-toast-copy span').textContent=info.kind==='sku'
     ? 'Mã '+info.existing+' đang được sử dụng bởi một sản phẩm khác.'
-    : 'Sản phẩm “'+info.existing+'” đã có trong kho.';
+    : (info.kind==='barcode'?'Barcode '+info.existing+' đang được gán cho một sản phẩm khác.':'Sản phẩm “'+info.existing+'” đã có trong kho.');
   if(PRODUCT_DUPLICATE_TOAST_TIMER)clearTimeout(PRODUCT_DUPLICATE_TOAST_TIMER);
   toast.classList.remove('is-visible','is-hiding');
   requestAnimationFrame(()=>{if(toast.isConnected)toast.classList.add('is-visible');});
@@ -3371,7 +3372,14 @@ function confirmMobileShiftPicker(){
   if(p.selected.length)X.gan[p.day][p.shiftId]=p.selected.slice();else delete X.gan[p.day][p.shiftId];
   xcSave();closeMobileShiftPicker();renderMobileSchedule();renderSal();
 }
+let MOBILE_SCANNER_TARGET='';
 function mobileScanCodeSet(value){
+  const target=MOBILE_SCANNER_TARGET;
+  if(target){
+    const input=$(target);
+    if(input){input.value=value;input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();}
+    closeMobileScanner();return;
+  }
   $('hh-q').value=value;hhSearch();closeMobileScanner();
 }
 let MOBILE_SCANNER_STREAM=null,MOBILE_SCANNER_STOP=false;
@@ -3379,12 +3387,14 @@ function closeMobileScanner(){
   MOBILE_SCANNER_STOP=true;
   if(MOBILE_SCANNER_STREAM){MOBILE_SCANNER_STREAM.getTracks().forEach(t=>t.stop());MOBILE_SCANNER_STREAM=null;}
   const o=$('mobile-scan-screen');if(o)o.remove();
+  MOBILE_SCANNER_TARGET='';
   syncMobileScreenLock();
 }
-async function openMobileScanner(){
+async function openMobileScanner(targetInputId=''){
   closeMobileScanner();
+  MOBILE_SCANNER_TARGET=targetInputId||'';
   const o=document.createElement('div');o.id='mobile-scan-screen';o.className='mobile-scanner-screen';
-  o.innerHTML='<header><button type="button" class="mobile-scanner-back-btn" onclick="closeMobileScanner()" aria-label="Quay lại"><svg class="mobile-back-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>Quét mã sản phẩm</b><button type="button" class="mobile-close-btn" onclick="closeMobileScanner()" aria-label="Đóng"><svg class="mobile-close-icon" viewBox="0 0 24 24" width="21" height="21" fill="none" aria-hidden="true" focusable="false"><path d="M20.7457 3.32851C20.3552 2.93798 19.722 2.93798 19.3315 3.32851L12.0371 10.6229L4.74275 3.32851C4.35223 2.93798 3.71906 2.93798 3.32854 3.32851C2.93801 3.71903 2.93801 4.3522 3.32854 4.74272L10.6229 12.0371L3.32856 19.3314C2.93803 19.722 2.93803 20.3551 3.32856 20.7457C3.71908 21.1362 4.35225 21.1362 4.74277 20.7457L12.0371 13.4513L19.3315 20.7457C19.722 21.1362 20.3552 21.1362 20.7457 20.7457C21.1362 20.3551 21.1362 19.722 20.7457 19.3315L13.4513 12.0371L20.7457 4.74272C21.1362 4.3522 21.1362 3.71903 20.7457 3.32851Z" fill="currentColor"/></svg></button></header><div class="mobile-scanner-content"><video id="mobile-scanner-video" autoplay playsinline muted></video><div class="mobile-scan-frame"><span></span></div><p id="mobile-scan-message">Đưa mã vạch vào khung quét</p><div class="mobile-scan-manual"><label>Hoặc nhập SKU thủ công<input id="mobile-scan-sku" placeholder="Nhập mã SKU"></label><button type="button" onclick="mobileScanCodeSet($(\'mobile-scan-sku\').value.trim())">Tìm sản phẩm</button></div></div>';
+  o.innerHTML='<header><button type="button" class="mobile-scanner-back-btn" onclick="closeMobileScanner()" aria-label="Quay lại"><svg class="mobile-back-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true" focusable="false"><path d="M15.5 4.5 8 12l7.5 7.5" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>Quét mã sản phẩm</b><button type="button" class="mobile-close-btn" onclick="closeMobileScanner()" aria-label="Đóng"><svg class="mobile-close-icon" viewBox="0 0 24 24" width="21" height="21" fill="none" aria-hidden="true" focusable="false"><path d="M20.7457 3.32851C20.3552 2.93798 19.722 2.93798 19.3315 3.32851L12.0371 10.6229L4.74275 3.32851C4.35223 2.93798 3.71906 2.93798 3.32854 3.32851C2.93801 3.71903 2.93801 4.3522 3.32854 4.74272L10.6229 12.0371L3.32856 19.3314C2.93803 19.722 2.93803 20.3551 3.32856 20.7457C3.71908 21.1362 4.35225 21.1362 4.74277 20.7457L12.0371 13.4513L19.3315 20.7457C19.722 21.1362 20.3552 21.1362 20.7457 20.7457C21.1362 20.3551 21.1362 19.722 20.7457 19.3315L13.4513 12.0371L20.7457 4.74272C21.1362 4.3522 21.1362 3.71903 20.7457 3.32851Z" fill="currentColor"/></svg></button></header><div class="mobile-scanner-content"><video id="mobile-scanner-video" autoplay playsinline muted></video><div class="mobile-scan-frame"><span></span></div><p id="mobile-scan-message">Đưa mã vạch vào khung quét</p><div class="mobile-scan-manual"><label>Hoặc nhập mã thủ công<input id="mobile-scan-sku" placeholder="Nhập SKU hoặc Barcode"></label><button type="button" onclick="mobileScanCodeSet($(\'mobile-scan-sku\').value.trim())">Xác nhận mã</button></div></div>';
   document.body.appendChild(o);document.body.classList.add('mobile-screen-open');
   try{
     if(!('BarcodeDetector'in window)||!navigator.mediaDevices?.getUserMedia)throw new Error('Thiết bị hoặc trình duyệt chưa hỗ trợ quét mã tự động.');
@@ -3504,18 +3514,20 @@ async function saveMobileEditor() {
       idx=GX.ban.cacheUpsert(savedOrder,(a,b)=>(+a.ngay||0)-(+b.ngay||0));
       renderMobileOrders();
     } else if(e.type==='product'){
-      const ten=$('m-ten').value.trim(),sku=$('m-sku').value.trim(),loai=$('m-loai').value;
+      const ten=$('m-ten').value.trim(),sku=$('m-sku').value.trim(),barcode=$('m-barcode').value.trim(),loai=$('m-loai').value;
       const nhap=$('m-nhap').value===''?'':Number($('m-nhap').value),ban=$('m-ban').value===''?'':Number($('m-ban').value),ton=$('m-ton').value===''?'':Number($('m-ton').value);
       if(!ten)throw new Error('Vui lòng nhập tên sản phẩm.');
       if([nhap,ban,ton].some(x=>x!==''&&(!Number.isFinite(x)||x<0)))throw new Error('Giá và số lượng không được âm hoặc không hợp lệ.');
       const nameDup=productDuplicateKey(ten)!==productDuplicateKey(d.ten)?findProductDuplicate('ten',ten,id,GX.hh&&GX.hh.D):null;
       const skuDup=productDuplicateKey(sku)!==productDuplicateKey(d.sku)?findProductDuplicate('sku',sku,id,GX.hh&&GX.hh.D):null;
+      const barcodeDup=productDuplicateKey(barcode)!==productDuplicateKey(d.barcode)?findProductDuplicate('barcode',barcode,id,GX.hh&&GX.hh.D):null;
       if(skuDup){showProductDuplicateToast(productDuplicateInfo('sku',skuDup.sku));return;}
       if(nameDup){showProductDuplicateToast(productDuplicateInfo('name',nameDup.ten));return;}
-      const out=await run('hhSave',[{id,ten,sku,loai,nhap,ban,ton,img:d.img||''}]);
+      if(barcodeDup){showProductDuplicateToast(productDuplicateInfo('barcode',barcodeDup.barcode));return;}
+      const out=await run('hhSave',[{id,ten,sku,barcode,loai,nhap,ban,ton,img:d.img||''}]);
       if(!out||!out[0])throw new Error('Không nhận được kết quả lưu sản phẩm.');
       id=out[0];
-      const savedProduct={id,ten,sku,loai,nhap,ban,ton,img:d.img||''};
+      const savedProduct={id,ten,sku,barcode,loai,nhap,ban,ton,img:d.img||''};
       idx=GX.hh.cacheUpsert(savedProduct);
       drawCats();hhSearch();
     } else if(e.type==='employee'){
@@ -3671,13 +3683,13 @@ function renderMobileInventory() {
   }).join('');
   const q=nrm($('hh-q').value||'');
   // Grid keeps blank entry rows at the end for spreadsheet-style editing; never render those as mobile product cards.
-  const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>x.r&&!GX.hh.empty(x.r)&&(CAT===HH_UNCATEGORIZED?isHHUncategorizedProduct(x.r):(!CAT||x.r.loai===CAT))&&(!q||nrm(x.r.ten||'').includes(q)||nrm(x.r.sku||'').includes(q)));
+  const rows=GX.hh.D.map((r,i)=>({r,i})).filter(x=>x.r&&!GX.hh.empty(x.r)&&(CAT===HH_UNCATEGORIZED?isHHUncategorizedProduct(x.r):(!CAT||x.r.loai===CAT))&&(!q||nrm(x.r.ten||'').includes(q)||nrm(x.r.sku||'').includes(q)||nrm(x.r.barcode||'').includes(q)));
   const visible=rows.slice(0,mobileListLimit('inventory',rows.length));
   list.innerHTML=(visible.length?visible.map(({r,i})=>`
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('product',${i})">
       <div class="mobile-product-row">
         ${r.img?'<img class="mobile-product-thumb" src="'+esc(r.img)+'" alt="">':'<span class="mobile-product-thumb mobile-product-placeholder">📦</span>'}
-        <span class="mobile-product-main"><b>${esc(r.ten||'Sản phẩm chưa đặt tên')}</b><small>${esc(r.sku||'Chưa có SKU')} · ${esc(r.loai||'Chưa phân loại')}</small></span>
+        <span class="mobile-product-main"><b>${esc(r.ten||'Sản phẩm chưa đặt tên')}</b><small>${esc(r.sku||'Chưa có SKU')} · ${esc(r.loai||'Chưa phân loại')}</small>${r.barcode?`<small>Barcode: ${esc(r.barcode)}</small>`:''}</span>
         <span class="mobile-stock-badge ${+r.ton<=0?'out':(+r.ton<=5?'low':'safe')}">${+r.ton<=0?'Hết':r.ton}</span>
       </div>
       <div class="mobile-card-stats"><span>Giá nhập: ${money(+r.nhap||0)}</span><span>Giá bán: ${money(+r.ban||0)}</span></div>
@@ -3728,7 +3740,7 @@ function openMobileRecord(type,index) {
   if(type==='crm'){data=DB_DATA&&DB_DATA.crm.list[index];title='Chi tiết khách hàng';if(!data)return;
     body=mobileDetailSection('Thông tin khách hàng',[['Tên khách hàng',esc(data.ten)],['Số điện thoại',esc(fmtPhone(data.sdt||''))],['Giao dịch dịch vụ',data.dvCount],['Đơn bán hàng',data.banCount],['Tổng chi tiêu',money(data.totalSpent)],['Công nợ',money(data.debt)],['Giao dịch gần nhất',data.lastDay?String(data.lastDay).padStart(2,'0')+'/'+thang().slice(5):'—']])+`<p class="mobile-detail-note">Thông tin CRM được tổng hợp từ lịch sử giao dịch. Muốn thay đổi thông tin khách hàng, hãy chỉnh sửa đơn giao dịch tương ứng.</p>`;
   } else if(type==='product'){data=GX.hh.D[index];title='Chi tiết sản phẩm';if(!data)return;
-    body=(data.img?`<img class="mobile-detail-product-image" src="${esc(data.img)}" alt="">`:'')+mobileDetailSection('Thông tin sản phẩm',[['Tên sản phẩm',esc(data.ten)],['SKU',esc(data.sku)],['Danh mục',esc(data.loai)],['Giá nhập',money(+data.nhap||0)],['Giá bán',money(+data.ban||0)],['Tồn kho',data.ton],['Giá trị tồn',money((+data.nhap||0)*(+data.ton||0))]]);
+    body=(data.img?`<img class="mobile-detail-product-image" src="${esc(data.img)}" alt="">`:'')+mobileDetailSection('Thông tin sản phẩm',[['Tên sản phẩm',esc(data.ten)],['SKU',esc(data.sku)],['Barcode',esc(data.barcode)],['Danh mục',esc(data.loai)],['Giá nhập',money(+data.nhap||0)],['Giá bán',money(+data.ban||0)],['Tồn kho',data.ton],['Giá trị tồn',money((+data.nhap||0)*(+data.ton||0))]]);
   } else if(type==='order'){data=GX.ban.D[index];title='Chi tiết đơn hàng';if(!data)return;
     const items=(data.items||[]).filter(x=>x.sp);
     body=mobileDetailSection('Thông tin đơn hàng',[['Ngày giao dịch',String(data.ngay).padStart(2,'0')+'/'+thang().slice(5)],['Khách hàng',esc(data.khach||'Khách lẻ')],['Điện thoại',esc(fmtPhone(data.sdt||''))],['Tổng đơn',money(ordTotal(data))],['Khách trả',money(+data.tra||0)],['Còn nợ',money(Math.max(0,ordTotal(data)-(+data.tra||0)))],['Phương thức',esc(data.pt)],['Ghi chú',esc(data.ghichu)]] )+`<section class="mobile-detail-section"><h3>Sản phẩm</h3>${items.map(x=>`<div class="mobile-detail-item"><b>${esc(x.sp)}</b><span>${x.sl} × ${money(+x.dg||0)} = ${money((+x.sl||0)*(+x.dg||0))}</span></div>`).join('')}</section>`;
@@ -4782,18 +4794,19 @@ GX.hh = Grid({
     { k: 'ten', t: 'text', l: 'Tên sản phẩm', w: 240 },
     { k: 'img', t: 'img', l: 'Hình ảnh', w: 110 },
     { k: 'sku', t: 'text', l: 'SKU', w: 120 },
+    { k: 'barcode', t: 'text', l: 'Barcode', w: 145 },
     { k: 'loai', t: 'dd', strict: 1, l: 'Danh mục', w: 150, opts: () => CATS },
     { k: 'ton', t: 'num', l: 'Số lượng', w: 100, a: 'rt' },
     { k: 'nhap', t: 'money', l: 'Giá nhập', w: 115, a: 'rt' },
     { k: 'ban', t: 'money', l: 'Giá bán', w: 115, a: 'rt' },
     { t: 'calcm', l: 'Tổng giá trị', w: 140, ro: 1, a: 'rt', calc: r => (r.nhap === '' && r.ton === '') ? '' : (+r.nhap || 0) * (+r.ton || 0) }
   ],
-  blank: () => ({ id: '', ten: '', img: '', sku: '', loai: '', nhap: '', ban: '', ton: '' }),
+  blank: () => ({ id: '', ten: '', img: '', sku: '', barcode: '', loai: '', nhap: '', ban: '', ton: '' }),
   validate: (row,key,value,grid,index) => {
-    if(key!=='ten'&&key!=='sku')return null;
+    if(key!=='ten'&&key!=='sku'&&key!=='barcode')return null;
     if(productDuplicateKey(value)===productDuplicateKey(row[key]))return null;
     const duplicate=findProductDuplicate(key,String(value||'').trim(),row.id,grid.D.filter((_,i)=>i!==index));
-    return duplicate?productDuplicateInfo(key==='sku'?'sku':'name',duplicate[key]):null;
+    return duplicate?productDuplicateInfo(key,duplicate[key]):null;
   },
   ext: r => {
     const categoryMatch = CAT === HH_UNCATEGORIZED
@@ -4801,7 +4814,7 @@ GX.hh = Grid({
       : (!CAT || r.loai === CAT);
     if (!categoryMatch) return false;
     const q = nrm($('hh-q').value || '');
-    return !q || nrm(r.ten || '').indexOf(q) >= 0 || nrm(r.sku || '').indexOf(q) >= 0;
+    return !q || nrm(r.ten || '').indexOf(q) >= 0 || nrm(r.sku || '').indexOf(q) >= 0 || nrm(r.barcode || '').indexOf(q) >= 0;
   },
   onSet: (row, key) => {
     if (key === 'loai' || key === 'ten') scheduleHHCategoryRefresh(true);
@@ -4864,9 +4877,11 @@ function renameCat(old) {
   inp.onblur = () => fin(true);
 }
 async function delCat(n) { if (!await ask('Xóa danh mục "' + n + '"?')) return; try { await run('dmDel', n); if (CAT === n) CAT = ''; await loadCats(); hhSearch(); } catch (e) { alert(e.message); } }
-async function scanCode() {
-  if(isMobileView()){await openMobileScanner();return;}
-  const q = $('hh-q'); q.focus();
+async function scanCode(targetInputId='') {
+  if(isMobileView()){await openMobileScanner(targetInputId);return;}
+  const q = targetInputId ? $(targetInputId) : $('hh-q');
+  if(!q)return;
+  q.focus();
   try {
     if (!('BarcodeDetector' in window)) throw 0;
     const st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }), v = document.createElement('video');
@@ -4877,7 +4892,7 @@ async function scanCode() {
     v.onclick = stop;
     const loop = async () => {
       if (!v.isConnected) return;
-      try { const r = await bd.detect(v); if (r.length) { q.value = r[0].rawValue; stop(); hhSearch(); return; } } catch (e) {}
+      try { const r = await bd.detect(v); if (r.length) { q.value = r[0].rawValue; q.dispatchEvent(new Event('input',{bubbles:true})); stop(); if(!targetInputId)hhSearch(); else q.focus(); return; } } catch (e) {}
       setTimeout(loop, 300);
     };
     loop();
@@ -5091,9 +5106,9 @@ async function doImport() {
 function parseHH(aoa) {
   const hi = aoa.findIndex(r => r.some(c => /ten (san pham|mat hang)/.test(nrm(String(c == null ? '' : c)))));
   if (hi < 0) throw new Error('Không thấy dòng tiêu đề có cột "Tên sản phẩm".');
-  const H = aoa[hi].map(x => nrm(String(x == null ? '' : x).trim())), f = re => H.findIndex(h => re.test(h)), c = { ten: f(/ten (san pham|mat hang)/), sku: f(/^sku$/), loai: f(/danh muc|phan loai/), sl: f(/so luong/), nhap: f(/gia nhap/), ban: f(/gia ban/) };
+  const H = aoa[hi].map(x => nrm(String(x == null ? '' : x).trim())), f = re => H.findIndex(h => re.test(h)), c = { ten: f(/ten (san pham|mat hang)/), sku: f(/^sku$/), barcode: f(/barcode|ma vach|gtin|ean|upc/), loai: f(/danh muc|phan loai/), sl: f(/so luong/), nhap: f(/gia nhap/), ban: f(/gia ban/) };
   const n = v => { const d = String(v == null ? '' : v).replace(/[^\d]/g, ''); return d === '' ? '' : +d; }, g = (r, i) => i < 0 || r[i] == null ? '' : String(r[i]).trim();
-  return aoa.slice(hi + 1).map(r => ({ ten: g(r, c.ten), sku: g(r, c.sku), loai: g(r, c.loai), sl: c.sl < 0 ? '' : n(r[c.sl]), nhap: c.nhap < 0 ? '' : n(r[c.nhap]), ban: c.ban < 0 ? '' : n(r[c.ban]) })).filter(x => x.ten);
+  return aoa.slice(hi + 1).map(r => ({ ten: g(r, c.ten), sku: g(r, c.sku), barcode: g(r, c.barcode), loai: g(r, c.loai), sl: c.sl < 0 ? '' : n(r[c.sl]), nhap: c.nhap < 0 ? '' : n(r[c.nhap]), ban: c.ban < 0 ? '' : n(r[c.ban]) })).filter(x => x.ten);
 }
 async function doImportHH() {
   const msg = $('hh-msg'), f = $('hh-file').files[0]; msg.textContent = '';

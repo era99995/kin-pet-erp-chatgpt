@@ -1097,7 +1097,20 @@ function ping(t, thang, me, since) {
 }
 
 /* ---------- Danh mục hàng hóa & Doanh số bán hàng ---------- */
-const hhSh_ = () => { const sh = shEnsure_('HangHoa', ['ID', 'Ten', 'PhanLoai', 'GiaNhap', 'GiaBan', 'TonKho', 'SKU', 'HinhAnh']); if (sh.getLastColumn() < 8) sh.getRange(1, 7, 1, 2).setValues([['SKU', 'HinhAnh']]); return sh; };
+const hhSh_ = () => {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const existed = ss.getSheetByName('HangHoa');
+  const sh = shEnsure_('HangHoa', ['ID', 'Ten', 'PhanLoai', 'GiaNhap', 'GiaBan', 'TonKho', 'SKU', 'HinhAnh', 'Barcode']);
+  if (sh.getLastColumn() < 8) sh.getRange(1, 7, 1, 2).setValues([['SKU', 'HinhAnh']]);
+  const barcodeHeader = String(sh.getRange(1, 9).getValue() || '').trim();
+  if (!barcodeHeader) {
+    sh.getRange(1, 9).setValue('Barcode');
+    sh.getRange('I:I').setNumberFormat('@');
+  } else if (!existed) {
+    sh.getRange('I:I').setNumberFormat('@');
+  }
+  return sh;
+};
 const banSh_ = () => { const sh = shEnsure_('BanHang', ['ID', 'ThoiGian', 'NguoiNhap', 'Thang', 'Ngay', 'KhachHang', 'SanPham', 'SoLuong', 'DonGia', 'PTTT', 'KhachTra', 'GhiChu', 'SDT', 'Items'], 'D'); if (sh.getLastColumn() < 14) sh.getRange(1, 13, 1, 2).setValues([['SDT', 'Items']]); return sh; };
 const nn_ = v => (v === '' || v === null || v === undefined || isNaN(+v)) ? '' : +v;
 function writeRowRuns_(sh, rows, startCol) {
@@ -1266,7 +1279,7 @@ function delRows_(sh, ids) {
 }
 function hhList(t) {
   authP_(t, 'hh|ban');
-  return hhSh_().getDataRange().getValues().slice(1).map(r => ({ id: r[0], ten: r[1], loai: r[2], nhap: r[3], ban: r[4], ton: r[5], sku: r[6] || '', img: r[7] || '' }));
+  return hhSh_().getDataRange().getValues().slice(1).map(r => ({ id: r[0], ten: r[1], loai: r[2], nhap: r[3], ban: r[4], ton: r[5], sku: r[6] || '', img: r[7] || '', barcode: String(r[8] == null ? '' : r[8]) }));
 }
 function hhDuplicateKey_(value) {
   return String(value == null ? '' : value).trim().replace(/\s+/g, ' ')
@@ -1278,45 +1291,51 @@ function hhSave(t, list) {
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
     const sh = hhSh_(), lastRow = sh.getLastRow();
-    const data = lastRow ? sh.getRange(1, 1, lastRow, 7).getValues() : [];
-    const byName = Object.create(null), bySku = Object.create(null), byId = Object.create(null);
+    const data = lastRow ? sh.getRange(1, 1, lastRow, 9).getValues() : [];
+    const byName = Object.create(null), bySku = Object.create(null), byBarcode = Object.create(null), byId = Object.create(null);
     const incomingIds = new Set(list.map(e => String(e.id || '')).filter(Boolean));
     const remember = (map, key, item) => { if (key) (map[key] || (map[key] = [])).push(item); };
     data.forEach((r, i) => {
       if (!i) return;
-      const item = { id: String(r[0] || ''), ten: String(r[1] || ''), sku: String(r[6] || '') };
+      const item = { id: String(r[0] || ''), ten: String(r[1] || ''), sku: String(r[6] || ''), barcode: String(r[8] || '') };
       byId[item.id] = item;
       if (!incomingIds.has(item.id)) {
         remember(byName, hhDuplicateKey_(item.ten), item);
         remember(bySku, hhDuplicateKey_(item.sku), item);
+        remember(byBarcode, hhDuplicateKey_(item.barcode), item);
       }
     });
     const incoming = list.map((e, i) => {
       const id = String(e.id || ''), candidateId = id || ('__incoming_' + i);
-      const ten = String(e.ten || '').trim(), sku = String(e.sku || '').trim();
-      const nameKey = hhDuplicateKey_(ten), skuKey = hhDuplicateKey_(sku);
+      const ten = String(e.ten || '').trim(), sku = String(e.sku || '').trim(), barcode = String(e.barcode || '').trim();
+      const nameKey = hhDuplicateKey_(ten), skuKey = hhDuplicateKey_(sku), barcodeKey = hhDuplicateKey_(barcode);
       const old = id ? byId[id] : null;
       return {
-        id: candidateId, ten, sku, nameKey, skuKey,
+        id: candidateId, ten, sku, barcode, nameKey, skuKey, barcodeKey,
         changedName: !old || hhDuplicateKey_(old.ten) !== nameKey,
-        changedSku: !old || hhDuplicateKey_(old.sku) !== skuKey
+        changedSku: !old || hhDuplicateKey_(old.sku) !== skuKey,
+        changedBarcode: !old || hhDuplicateKey_(old.barcode) !== barcodeKey
       };
     });
     // Nạp trước các giá trị không thay đổi để việc đổi tên/SKU ở dòng khác vẫn phát hiện được.
     incoming.forEach(item => {
       if (!item.changedName) remember(byName, item.nameKey, item);
       if (!item.changedSku) remember(bySku, item.skuKey, item);
+      if (!item.changedBarcode) remember(byBarcode, item.barcodeKey, item);
     });
     incoming.forEach(item => {
       const duplicateName = item.changedName && item.nameKey && (byName[item.nameKey] || []).find(x => x.id !== item.id);
       if (duplicateName) throw new Error('DUPLICATE_NAME|' + duplicateName.ten);
       const duplicateSku = item.changedSku && item.skuKey && (bySku[item.skuKey] || []).find(x => x.id !== item.id);
       if (duplicateSku) throw new Error('DUPLICATE_SKU|' + duplicateSku.sku);
+      const duplicateBarcode = item.changedBarcode && item.barcodeKey && (byBarcode[item.barcodeKey] || []).find(x => x.id !== item.id);
+      if (duplicateBarcode) throw new Error('DUPLICATE_BARCODE|' + duplicateBarcode.barcode);
       if (item.changedName) remember(byName, item.nameKey, item);
       if (item.changedSku) remember(bySku, item.skuKey, item);
+      if (item.changedBarcode) remember(byBarcode, item.barcodeKey, item);
     });
     const ids = upsertFromData_(sh, list,
-      e => [String(e.ten || ''), String(e.loai || ''), nn_(e.nhap), nn_(e.ban), nn_(e.ton), String(e.sku || ''), String(e.img || '')],
+      e => [String(e.ten || ''), String(e.loai || ''), nn_(e.nhap), nn_(e.ban), nn_(e.ton), String(e.sku || ''), String(e.img || ''), String(e.barcode || '')],
       id => [id], 2, data);
     logAct_(u, 'Hàng hóa', 'Lưu ' + list.length + ' mặt hàng: ' + list.slice(0, 3).map(e => e.ten).join(', ') + (list.length > 3 ? '...' : ''));
     return ids;
@@ -1450,25 +1469,38 @@ function hhImport(t, rows, cong) {
   const u = authP_(t, 'hh|io'), lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
     const sh = hhSh_(), lastRow = sh.getLastRow();
-    // Import needs existing product fields A:G; product image H is left untouched.
-    const d = lastRow ? sh.getRange(1, 1, lastRow, 7).getValues() : [];
-    const bySku = {}, byName = {}, news = [], touched = new Set(); let them = 0, sua = 0;
-    d.forEach((r, n) => { if (n > 0) { if (r[6]) bySku[String(r[6]).trim().toLowerCase()] = n; byName[String(r[1]).trim().toLowerCase()] = n; } });
+    // Import reads through Barcode (I) and preserves image (H) and existing Barcode when omitted.
+    const d = lastRow ? sh.getRange(1, 1, lastRow, 9).getValues() : [];
+    const bySku = {}, byName = {}, byBarcode = {}, news = [], touched = new Set(); let them = 0, sua = 0;
+    d.forEach((r, n) => { if (n > 0) {
+      if (r[6]) bySku[String(r[6]).trim().toLowerCase()] = n;
+      if (r[1]) byName[String(r[1]).trim().toLowerCase()] = n;
+      if (r[8]) byBarcode[hhDuplicateKey_(r[8])] = n;
+    } });
     rows.forEach(e => {
       const ten = String(e.ten || '').trim(); if (!ten) return;
-      const sk = String(e.sku || '').trim().toLowerCase(), n = (sk && bySku[sk]) || byName[ten.toLowerCase()];
+      const sk = String(e.sku || '').trim().toLowerCase(), barcode = String(e.barcode || '').trim(), barcodeKey = hhDuplicateKey_(barcode);
+      const skuIndex = sk && bySku[sk], nameIndex = byName[ten.toLowerCase()], barcodeIndex = barcodeKey && byBarcode[barcodeKey];
+      const n = skuIndex || nameIndex || barcodeIndex;
+      if (barcodeIndex && n !== barcodeIndex) throw new Error('DUPLICATE_BARCODE|' + barcode);
       if (n) {
         const r = d[n];
         r[1] = ten; if (e.loai) r[2] = e.loai;
         if (nn_(e.nhap) !== '') r[3] = nn_(e.nhap); if (nn_(e.ban) !== '') r[4] = nn_(e.ban);
         if (nn_(e.sl) !== '') r[5] = cong ? (+r[5] || 0) + nn_(e.sl) : nn_(e.sl);
         if (e.sku) r[6] = e.sku;
+        if (barcode) { r[8] = barcode; byBarcode[barcodeKey] = n; }
         touched.add(n); sua++;
-      } else { news.push([Utilities.getUuid(), ten, e.loai || '', nn_(e.nhap), nn_(e.ban), nn_(e.sl), e.sku || '', '']); them++; }
+      } else {
+        const newIndex = d.length + news.length;
+        news.push([Utilities.getUuid(), ten, e.loai || '', nn_(e.nhap), nn_(e.ban), nn_(e.sl), e.sku || '', '', barcode]);
+        if (barcodeKey) byBarcode[barcodeKey] = newIndex;
+        them++;
+      }
     });
-    const updates = [...touched].map(n => ({ row: n + 1, values: d[n].slice(1, 7) }));
+    const updates = [...touched].map(n => ({ row: n + 1, values: d[n].slice(1, 9) }));
     writeRowRuns_(sh, updates, 2);
-    if (news.length) sh.getRange(sh.getLastRow() + 1, 1, news.length, 8).setValues(news);
+    if (news.length) sh.getRange(sh.getLastRow() + 1, 1, news.length, 9).setValues(news);
     const dm = dmSh_(), have = {}, nw = [];
     dm.getDataRange().getValues().slice(1).forEach(r => have[String(r[0]).toLowerCase()] = 1);
     rows.forEach(e => { const l = String(e.loai || '').trim(); if (l && !have[l.toLowerCase()]) { have[l.toLowerCase()] = 1; nw.push([l]); } });

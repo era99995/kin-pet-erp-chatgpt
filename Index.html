@@ -4690,6 +4690,10 @@ async function liveReload() {
   if (CUR === 'nhap' || CUR === 'xc' || CUR === 'nv') {
     M = await run('getMonth', thang());
     buildRows();
+    if (CUR === 'nhap') {
+      BG_SAVE_APPLIED.clear();
+      applyPendingBackgroundJobsToCache('service');
+    }
   }
 
   // Wait for each refresh to finish. A busy grid returns false so STALE remains
@@ -4703,9 +4707,11 @@ async function liveReload() {
     renderNV();
   } else if (CUR === 'ban') {
     if (!(await GX.ban.reload())) return false;
+    applyPendingBackgroundJobsToCache('order');
     if (isMobileView()) renderMobileOrders();
   } else if (CUR === 'hh') {
     if (!(await GX.hh.reload())) return false;
+    applyPendingBackgroundJobsToCache('product');
     await loadCats();
     if (isMobileView()) renderMobileInventory();
   } else if (CUR === 'db') {

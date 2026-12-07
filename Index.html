@@ -374,6 +374,21 @@
       border: 1px solid #a7f3d0; padding: 4px 10px; border-radius: 99px;
       white-space: nowrap;
     }
+    .background-save-status {
+      border:1px solid #bfdbfe; background:#eff6ff; color:#1d4ed8;
+      border-radius:99px; padding:4px 9px; min-height:28px;
+      font-size:11px; font-weight:600; white-space:nowrap;
+    }
+    .background-save-status.has-errors { border-color:#fecaca; background:#fef2f2; color:#b91c1c; }
+    .background-save-item { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--border); }
+    .background-save-item:last-of-type { border-bottom:0; }
+    .background-save-item div { min-width:0; display:flex; flex-direction:column; gap:3px; }
+    .background-save-item small { color:var(--text-muted); overflow-wrap:anywhere; }
+    .background-save-dialog { width:min(460px,calc(100vw - 28px)); max-height:80vh; overflow:auto; }
+    .mobile-save-sync-note { max-width:360px; line-height:1.5; }
+    .mobile-save-sync-note.is-pending { color:var(--text-muted); }
+    .mobile-save-sync-note.is-synced { color:#15803d; }
+    .mobile-save-sync-note.is-error { color:#b91c1c; }
     .user-chip {
       display: flex; align-items: center; gap: 8px;
       padding: 4px 10px; background: #f1f5f9; border-radius: 8px; font-size: 13px; font-weight: 500;
@@ -947,6 +962,9 @@
     .mobile-success-icon { width:64px; height:64px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#dcfce7; color:#15803d; font-size:32px; font-weight:700; }
     .mobile-save-success h2 { font-size:20px; }
     .mobile-save-success p { color:var(--text-muted); font-size:14px; }
+    .mobile-status.error { color:#b91c1c; background:#fef2f2; }
+    .mobile-sync-pending { color:#1d4ed8 !important; }
+    .mobile-sync-error { color:#b91c1c !important; }
     @media (max-width:767px) {
       .mobile-detail-actions { gap:7px; }
       .mobile-detail-actions button { padding-left:10px; padding-right:10px; font-size:13px; }
@@ -1812,6 +1830,7 @@
       </div>
       <div class="top-right">
         <span id="live" class="live-badge">● Đồng bộ trực tiếp</span>
+        <button type="button" id="background-save-status" class="background-save-status hide" onclick="showBackgroundSaveDetails()" aria-label="Trạng thái đồng bộ"></button>
         <div class="month-pill">
           <span style="font-size:12px;color:var(--text-muted)">Tháng:</span>
           <div class="month-format-wrap month-format-wrap-main">
@@ -2715,6 +2734,7 @@ async function start() {
   // Chốt mốc đồng bộ trước khi tải dữ liệu ban đầu để không bỏ lỡ thay đổi xảy ra lúc mở trang.
   try { const syncState = await run('ping', thang(), null, null); VER = syncState.n; } catch (e) {}
   await load();
+  resumeBackgroundSaveQueue();
   run('logTab', TABN[CUR]).catch(() => {});
 }
 
@@ -2774,6 +2794,8 @@ async function load() {
   try {
     M = await run('getMonth', $('thang').value);
     buildRows();
+    BG_SAVE_APPLIED.clear();
+    applyPendingBackgroundJobsToCache('service');
     draw();
   } catch (e) {
     alert(e.message);
@@ -2794,8 +2816,8 @@ function draw() {
     db: loadDashboard,
     crm: loadCRM,
     nhap: renderServiceRecords,
-    ban: async () => { await GX.ban.show(); renderMobileOrders(); },
-    hh: async () => { await GX.hh.show(); await loadCats(); renderMobileInventory(); },
+    ban: async () => { await GX.ban.show(); applyPendingBackgroundJobsToCache('order'); renderMobileOrders(); },
+    hh: async () => { await GX.hh.show(); applyPendingBackgroundJobsToCache('product'); await loadCats(); renderMobileInventory(); },
     xc: renderXC,
     nv: renderNV,
     fn: loadFinance,
@@ -3957,7 +3979,7 @@ function renderServiceRecords(focusIndex) {
     <button type="button" id="mobile-service-card-${i}" class="mobile-record-card" onclick="openMobileRecord('service',${i})">
       <div class="mobile-card-heading"><b><span class="mobile-order-number">${serviceNo+1}.</span> ${esc(r.khach || 'Khách vãng lai')}</b><strong>${r.tien === '' || r.tien == null ? 'Chưa nhập tiền' : money(+r.tien || 0)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${esc(r.dv || 'Chưa chọn dịch vụ')}</div>
-      <div class="mobile-card-stats"><span>${r.ts.length ? esc(r.ts.join(', ')) : (r.tia ? 'Thợ tỉa: ' + esc(r.tia) : 'Chưa phân công')}</span><span class="mobile-status ${r.msg && r.msg[0] === '✓' ? 'ok' : 'pending'}">${r.id && (r.tien === '' || r.tien == null) ? 'Đã lưu · Chưa nhập tiền' : esc(r.msg || 'Chưa lưu')}</span></div>
+      <div class="mobile-card-stats"><span>${r.ts.length ? esc(r.ts.join(', ')) : (r.tia ? 'Thợ tỉa: ' + esc(r.tia) : 'Chưa phân công')}</span><span class="mobile-status ${r.syncState==='error'?'error':(r.syncState==='pending'?'pending':(r.msg && r.msg[0] === '✓' ? 'ok' : 'pending'))}">${r.syncState==='pending'?'Đang đồng bộ...':(r.syncState==='error'?'Lỗi đồng bộ · kiểm tra trạng thái':(r.id && (r.tien === '' || r.tien == null) ? 'Đã lưu · Chưa nhập tiền' : esc(r.msg || 'Chưa lưu')))}</span></div>
     </button>`).join('') : '<p class="hint">Chưa có giao dịch dịch vụ trong tháng này.</p>') +
     (hasMore ? '<div id="mobile-service-list-end" class="mobile-service-list-end" aria-hidden="true"></div>' : '');
   observeMobileServiceTail(orderedRows.length,visible.length);
@@ -3974,7 +3996,7 @@ function renderMobileOrders() {
     return `<button type="button" class="mobile-record-card" onclick="openMobileRecord('order',${i})">
       <div class="mobile-card-heading"><b><span class="mobile-order-number">${orderNo+1}.</span> ${esc(r.khach || 'Khách lẻ')}</b><strong>${money(total)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${(r.items||[]).filter(p=>p.sp).length} mặt hàng</div>
-      <div class="mobile-card-stats"><span>Khách trả: ${money(paid)}</span><span class="mobile-status ${status==='Hoàn thành'?'ok':'pending'}">${status}</span></div>
+      <div class="mobile-card-stats"><span>Khách trả: ${money(paid)}</span><span class="mobile-status ${r.syncState==='error'?'error':(r.syncState==='pending'?'pending':(status==='Hoàn thành'?'ok':'pending'))}">${r.syncState==='pending'?'Đang đồng bộ...':(r.syncState==='error'?'Lỗi đồng bộ':status)}</span></div>
     </button>`;
   }).join('') + mobileMoreButton('order',rows.length) : '<p class="hint">Chưa có đơn hàng trong tháng này.</p>');
 }
@@ -4001,7 +4023,7 @@ function renderMobileInventory() {
     <button type="button" class="mobile-record-card" onclick="openMobileRecord('product',${i})">
       <div class="mobile-product-row">
         ${r.img?'<img class="mobile-product-thumb" src="'+esc(r.img)+'" alt="">':'<span class="mobile-product-thumb mobile-product-placeholder">📦</span>'}
-        <span class="mobile-product-main"><b>${esc(r.ten||'Sản phẩm chưa đặt tên')}</b><small>${esc(r.sku||'Chưa có SKU')} · ${esc(r.loai||'Chưa phân loại')}</small>${r.barcode?`<small>Barcode: ${esc(r.barcode)}</small>`:''}</span>
+        <span class="mobile-product-main"><b>${esc(r.ten||'Sản phẩm chưa đặt tên')}</b><small>${esc(r.sku||'Chưa có SKU')} · ${esc(r.loai||'Chưa phân loại')}</small>${r.barcode?`<small>Barcode: ${esc(r.barcode)}</small>`:''}${r.syncState==='pending'?'<small class="mobile-sync-pending">Đang đồng bộ...</small>':(r.syncState==='error'?'<small class="mobile-sync-error">Lỗi đồng bộ</small>':'')}</span>
         <span class="mobile-stock-badge ${+r.ton<=0?'out':(+r.ton<=5?'low':'safe')}">${+r.ton<=0?'Hết':r.ton}</span>
       </div>
       <div class="mobile-card-stats"><span>Giá nhập: ${money(+r.nhap||0)}</span><span>Giá bán: ${money(+r.ban||0)}</span></div>
@@ -4159,7 +4181,8 @@ function buildRows() {
   R = M.rows.sort((a, b) => a.ngay - b.ngay || a.tg - b.tg).map(r => ({
     k: (IDS[++KC] = r.id, KC), id: r.id, ngay: r.ngay, khach: r.khach, dv: r.dv, tia: r.tia,
     ts: String(r.ts || '').split(',').filter(Boolean), tien: r.tien,
-    msg: '✓ ' + Object.keys(r.chia).map(m => m + ' ' + money(r.chia[m])).join(' · ')
+    syncState: r.syncState || '', syncError: r.syncError || '',
+    msg: '✓ ' + Object.keys(r.chia || {}).map(m => m + ' ' + money(r.chia[m])).join(' · ')
   }));
   R.forEach(x => { const m = check(x); if (m) x.msg = m; });
   fillTail();

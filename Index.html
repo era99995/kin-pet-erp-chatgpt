@@ -2480,7 +2480,7 @@ function applyOptimisticBackgroundJob(job) {
     });
     if (index >= 0) Object.assign(GX.ban.D[index], saved);
     else GX.ban.cacheUpsert(saved, (a, b) => (+a.ngay || 0) - (+b.ngay || 0));
-    if (CUR === 'ban') renderMobileOrders();
+    if (CUR === 'ban') { if (isMobileView()) renderMobileOrders(); else GX.ban.render(); }
   }
   BG_SAVE_APPLIED.add(job.id);
 }
@@ -2501,7 +2501,7 @@ function setBackgroundRecordState(job, state, error, result) {
   } else if (job.type === 'product' && GX.hh && GX.hh.D) {
     const row = GX.hh.D.find(item => String(item.id) === String(job.recordId));
     if (row) { row.syncState = syncState; row.syncError = error || ''; }
-    if (CUR === 'hh' && isMobileView()) renderMobileInventory();
+    if (CUR === 'hh') { if (isMobileView()) renderMobileInventory(); else GX.hh.render(); }
   }
   updateMobileSaveSummary(job, state, error);
 }

@@ -725,6 +725,7 @@
       .top-left { gap:8px; min-width:0; flex:1; }
       .page-title { font-size:16px; max-width:42vw; }
       .top-right { gap:6px; flex:0 0 auto; }
+      .background-save-status { min-height:30px; min-width:34px; padding:3px 7px; font-size:11px; }
       .live-badge, .user-chip, .month-pill > span { display:none !important; }
       .month-pill { padding:2px 5px; min-width:0; border:0; background:transparent; }
       .month-pill .month-format-wrap-main { width:120px; max-width:36vw; height:40px; }
@@ -2362,7 +2363,9 @@ function updateBackgroundSaveIndicator() {
   if (!jobs.length) { button.classList.add('hide'); button.textContent = ''; return; }
   button.classList.remove('hide');
   button.classList.toggle('has-errors', failed > 0);
-  button.textContent = failed ? ('⚠ ' + failed + ' lỗi lưu') : ('↻ Đang lưu ' + active);
+  button.textContent = isMobileView()
+    ? (failed ? ('⚠ ' + failed) : ('↻ ' + active))
+    : (failed ? ('⚠ ' + failed + ' lỗi lưu') : ('↻ Đang lưu ' + active));
   button.title = failed ? failed + ' yêu cầu chưa đồng bộ' : active + ' yêu cầu đang đồng bộ';
 }
 async function queueMobileBackgroundSave(job) {

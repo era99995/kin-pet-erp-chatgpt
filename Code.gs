@@ -722,7 +722,9 @@ function saveRows(t, thang, list) {
           out.push({ id: e.id, chia: p.chia });
           updL.push(dsc_(e));
         } else {
-          const id = Utilities.getUuid();
+          // Mobile optimistic saves send a client-generated ID. Reusing it makes
+          // a retry update the same row instead of creating a duplicate service entry.
+          const id = e.id ? String(e.id) : Utilities.getUuid();
           news.push([id, new Date(), u.ma, thang].concat(p.body));
           out.push({ id, chia: p.chia });
           addL.push(dsc_(e));
@@ -1144,7 +1146,7 @@ function upsertFromData_(sh, list, part, pre, from, data, textColumn) {
   list.forEach(e => {
     const p = part(e);
     if (e.id && idx[e.id]) { updates.set(idx[e.id], p); ids.push(e.id); }
-    else { const id = Utilities.getUuid(); news.push(pre(id).concat(p)); ids.push(id); }
+    else { const id = e.id ? String(e.id) : Utilities.getUuid(); news.push(pre(id).concat(p)); ids.push(id); }
   });
   const updateRows = [...updates.entries()].map(([row, values]) => ({ row, values })).sort((a, b) => a.row - b.row);
   const firstNewRow = data.length + 1;

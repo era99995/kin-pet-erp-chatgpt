@@ -2497,7 +2497,7 @@ function setBackgroundRecordState(job, state, error, result) {
   } else if (job.type === 'order' && GX.ban && GX.ban.D) {
     const row = GX.ban.D.find(item => String(item.id) === String(job.recordId));
     if (row) { row.syncState = syncState; row.syncError = error || ''; }
-    if (CUR === 'ban') renderMobileOrders();
+    if (CUR === 'ban') { if (isMobileView()) renderMobileOrders(); else GX.ban.render(); }
   } else if (job.type === 'product' && GX.hh && GX.hh.D) {
     const row = GX.hh.D.find(item => String(item.id) === String(job.recordId));
     if (row) { row.syncState = syncState; row.syncError = error || ''; }
@@ -3833,6 +3833,9 @@ async function saveMobileEditorInBackground() {
   const btn=$('mobile-editor-save');if(btn)btn.disabled=true;
   try{
     const d=e.data,id=d.id||createClientRecordId();
+    // Persist the client-side ID into the editor model before any network fallback,
+    // so a second tap/retry updates the same server row instead of creating another.
+    d.id=id;
     let job=null;
     if(e.type==='service'){
       const day=mobileReadDate(),dv=$('m-dv').value,rawTien=$('m-tien').value.trim();

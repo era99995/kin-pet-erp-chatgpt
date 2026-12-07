@@ -4333,8 +4333,9 @@ function cellHTML(r, c) {
 function rowHTML(r) {
   let h = '';
   for (let c = 0; c < cols().length; c++) h += cellHTML(r, c);
-  const x = R[r];
-  return h + `<td class="st"><span class="${x.msg[0] === '✓' ? 'ok' : 'warn'}">${esc(x.msg)}</span>${x.id ? '<b data-del="1" title="Xóa dòng">✕</b>' : ''}</td>`;
+  const x = R[r], status = x.syncState === 'pending' ? 'Đang đồng bộ…' : (x.syncState === 'error' ? 'Lỗi đồng bộ' : x.msg);
+  const statusClass = x.syncState === 'error' ? 'bad' : (x.syncState === 'pending' ? 'warn' : (x.msg[0] === '✓' ? 'ok' : 'warn'));
+  return h + `<td class="st"><span class="${statusClass}">${esc(status)}</span>${x.id ? '<b data-del="1" title="Xóa dòng">✕</b>' : ''}</td>`;
 }
 const rowEl = i => gb.querySelector(`tr[data-i="${i}"]`);
 const repaintRow = r => { const e = rowEl(r); if (e) e.innerHTML = rowHTML(r); applyPeers(); };

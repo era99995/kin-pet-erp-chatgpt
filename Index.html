@@ -2379,14 +2379,24 @@ async function queueMobileBackgroundSave(job) {
   if (prior) {
     Object.assign(prior, job, { id: prior.id, createdAt: prior.createdAt, state: 'pending', attempts: 0, lastError: '' });
     BG_SAVE_APPLIED.delete(prior.id);
-    await backgroundSavePut(prior);
-    updateBackgroundSaveIndicator();
-    return prior;
+    try {
+      await backgroundSavePut(prior);
+      updateBackgroundSaveIndicator();
+      return { queued: true, job: prior };
+    } catch (storageError) {
+      return { queued: false, job: prior, result: await sendBackgroundSave(prior) };
+    }
   }
-  await backgroundSavePut(job);
-  BG_SAVE_JOBS.push(job);
-  updateBackgroundSaveIndicator();
-  return job;
+  try {
+    await backgroundSavePut(job);
+    BG_SAVE_JOBS.push(job);
+    updateBackgroundSaveIndicator();
+    return { queued: true, job };
+  } catch (storageError) {
+    // On browsers where durable local storage is unavailable, fall back to the
+    // original blocking save rather than risk losing the employee's data.
+    return { queued: false, job, result: await sendBackgroundSave(job) };
+  }
 }
 async function sendBackgroundSave(job) {
   if (job.type === 'service') {
@@ -2584,7 +2594,20 @@ async function resumeBackgroundSaveQueue() {
   }
 }
 function applyPendingBackgroundJobsToCache(type) {
-  currentBackgroundSaveJobs().filter(job => job.type === type).sort((a, b) => a.createdAt - b.createdAt).forEach(applyOptimisticBackgroundJob);
+  currentBackgroundSaveJobs()
+    .filter(job => job.type === type && (!job.month || job.month === thang()))
+    .sort((a, b) => a.createdAt - b.createdAt)
+    .forEach(job => {
+      // A tab/month reload replaces the in-memory cache, so reapply its pending overlay.
+      BG_SAVE_APPLIED.delete(job.id);
+      applyOptimisticBackgroundJob(job);
+    });
+}
+function backgroundRecordIndex(type, id) {
+  if (type === 'service') return R.findIndex(row => String(row.id) === String(id));
+  if (type === 'order' && GX.ban && GX.ban.D) return GX.ban.D.findIndex(row => String(row.id) === String(id));
+  if (type === 'product' && GX.hh && GX.hh.D) return GX.hh.D.findIndex(row => String(row.id) === String(id));
+  return -1;
 }
 function showBackgroundSaveDetails() {
   const jobs = currentBackgroundSaveJobs();

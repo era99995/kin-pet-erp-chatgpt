@@ -2273,10 +2273,321 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
 const run = (f, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => {
-  if (String(e.message).indexOf('HET_PHIEN') >= 0) { logout(); return; }
+  if (String(e.message).indexOf('HET_PHIEN') >= 0) logout();
   no(e);
 })[f](T, ...a));
 const now = new Date(), TODAY = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+
+/* ===== Mobile background save queue (durable, sequential, idempotent) ===== */
+const BG_SAVE_DB_NAME = 'kinpet-mobile-save-queue-v1';
+let BG_SAVE_DB_PROMISE = null, BG_SAVE_JOBS = [], BG_SAVE_RUNNING = false, BG_SAVE_RETRY_TIMER = null;
+const BG_SAVE_APPLIED = new Set();
+
+function createClientRecordId() {
+  try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
+  return 'kp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 14);
+}
+function openBackgroundSaveDB() {
+  if (!window.indexedDB) return Promise.reject(new Error('Thiết bị không hỗ trợ lưu hàng đợi an toàn.'));
+  if (BG_SAVE_DB_PROMISE) return BG_SAVE_DB_PROMISE;
+  BG_SAVE_DB_PROMISE = new Promise((resolve, reject) => {
+    const request = indexedDB.open(BG_SAVE_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('jobs')) db.createObjectStore('jobs', { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Không mở được bộ nhớ hàng đợi.'));
+    request.onblocked = () => reject(new Error('Bộ nhớ hàng đợi đang bị khóa bởi tab khác.'));
+  }).catch(error => { BG_SAVE_DB_PROMISE = null; throw error; });
+  return BG_SAVE_DB_PROMISE;
+}
+async function backgroundSavePut(job) {
+  const db = await openBackgroundSaveDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('jobs', 'readwrite');
+    tx.objectStore('jobs').put(job);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || new Error('Không thể lưu yêu cầu trên thiết bị.'));
+    tx.onabort = () => reject(tx.error || new Error('Không thể lưu yêu cầu trên thiết bị.'));
+  });
+}
+async function backgroundSaveDelete(id) {
+  const db = await openBackgroundSaveDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('jobs', 'readwrite');
+    tx.objectStore('jobs').delete(id);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || new Error('Không thể cập nhật hàng đợi.'));
+  });
+}
+async function backgroundSaveGetAll() {
+  const db = await openBackgroundSaveDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('jobs', 'readonly'), request = tx.objectStore('jobs').getAll();
+    request.onsuccess = () => resolve(request.result || []);
+    request.onerror = () => reject(request.error || new Error('Không đọc được hàng đợi.'));
+  });
+}
+function backgroundSaveLabel(job) {
+  return job.label || ({ service: 'Giao dịch dịch vụ', order: 'Đơn hàng bán lẻ', product: 'Sản phẩm' }[job.type] || 'Dữ liệu');
+}
+function currentBackgroundSaveJobs() {
+  return BG_SAVE_JOBS.filter(job => U && job.user === U.ma).sort((a, b) => a.createdAt - b.createdAt);
+}
+function updateBackgroundSaveIndicator() {
+  const button = $('background-save-status');
+  if (!button) return;
+  const jobs = currentBackgroundSaveJobs(), failed = jobs.filter(job => job.state === 'failed').length;
+  const active = jobs.filter(job => job.state !== 'failed').length;
+  if (!jobs.length) { button.classList.add('hide'); button.textContent = ''; return; }
+  button.classList.remove('hide');
+  button.classList.toggle('has-errors', failed > 0);
+  button.textContent = failed ? ('⚠ ' + failed + ' lỗi lưu') : ('↻ Đang lưu ' + active);
+  button.title = failed ? failed + ' yêu cầu chưa đồng bộ' : active + ' yêu cầu đang đồng bộ';
+}
+async function queueMobileBackgroundSave(job) {
+  job.id = createClientRecordId();
+  job.user = U && U.ma || '';
+  job.createdAt = Date.now();
+  job.state = 'pending';
+  job.attempts = 0;
+  job.lastError = '';
+  const prior = BG_SAVE_JOBS.find(item =>
+    item.user === job.user && item.type === job.type &&
+    item.recordId === job.recordId && item.state !== 'sending'
+  );
+  if (prior) {
+    Object.assign(prior, job, { id: prior.id, createdAt: prior.createdAt, state: 'pending', attempts: 0, lastError: '' });
+    BG_SAVE_APPLIED.delete(prior.id);
+    await backgroundSavePut(prior);
+    updateBackgroundSaveIndicator();
+    return prior;
+  }
+  await backgroundSavePut(job);
+  BG_SAVE_JOBS.push(job);
+  updateBackgroundSaveIndicator();
+  return job;
+}
+async function sendBackgroundSave(job) {
+  if (job.type === 'service') {
+    const out = await run('saveRows', job.month, [job.payload]);
+    if (!out || !out[0]) throw new Error('Máy chủ không trả kết quả lưu giao dịch.');
+    if (out[0].error) throw new Error(out[0].error);
+    return out[0];
+  }
+  if (job.type === 'order') {
+    const ids = await run('banSave', job.month, [job.payload]);
+    if (!ids || !ids[0]) throw new Error('Máy chủ không trả mã đơn hàng.');
+    return { id: ids[0] };
+  }
+  if (job.type === 'product') {
+    const ids = await run('hhSave', [job.payload]);
+    if (!ids || !ids[0]) throw new Error('Máy chủ không trả mã sản phẩm.');
+    return { id: ids[0] };
+  }
+  throw new Error('Loại dữ liệu đồng bộ không được hỗ trợ.');
+}
+function applyOrderStockDeltaLocally(previous, next) {
+  if (!GX.hh || !GX.hh.loaded || !Array.isArray(GX.hh.D)) return;
+  const deltas = Object.create(null);
+  const add = (items, sign) => (items || []).forEach(item => {
+    const key = String(item.sp || '').trim().toLowerCase(), qty = Number(item.sl) || 0;
+    if (key && qty) deltas[key] = (deltas[key] || 0) + sign * qty;
+  });
+  if (previous) add(previous.items || [], -1);
+  add(next.items || [], 1);
+  GX.hh.D.forEach(product => {
+    const key = String(product.ten || '').trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(deltas, key)) product.ton = (Number(product.ton) || 0) - deltas[key];
+  });
+  GX.hh.cacheRefresh();
+  if (CUR === 'hh' && isMobileView()) renderMobileInventory();
+}
+function sameBackgroundOrder(a, b) {
+  if (!a || !b) return false;
+  const items = value => (value || []).map(x => [String(x.sp || ''), Number(x.sl) || 0, Number(x.dg) || 0]);
+  return Number(a.ngay) === Number(b.ngay) && String(a.khach || '') === String(b.khach || '') &&
+    String(a.sdt || '') === String(b.sdt || '') && Number(a.tra || 0) === Number(b.tra || 0) &&
+    String(a.pt || '') === String(b.pt || '') && String(a.ghichu || '') === String(b.ghichu || '') &&
+    JSON.stringify(items(a.items)) === JSON.stringify(items(b.items));
+}
+function applyOptimisticBackgroundJob(job) {
+  if (!job || BG_SAVE_APPLIED.has(job.id)) return;
+  const pendingState = job.state === 'failed' ? 'error' : 'pending';
+  if (job.type === 'service') {
+    const rows = M.rows || (M.rows = []);
+    const payload = job.payload, index = rows.findIndex(row => String(row.id) === String(job.recordId));
+    const previous = index >= 0 ? rows[index] : null;
+    const saved = Object.assign({}, previous || {}, {
+      id: job.recordId, tg: previous ? previous.tg : job.createdAt,
+      nguoiNhap: previous ? previous.nguoiNhap : ((U && U.ma) || ''),
+      ngay: payload.ngay, khach: payload.khach, dv: payload.dv, tia: payload.tia,
+      ts: (payload.ts || []).join(','), tien: payload.tien,
+      chia: previous && previous.chia || {}, syncState: pendingState, syncError: job.lastError || ''
+    });
+    if (index >= 0) rows[index] = saved; else rows.push(saved);
+    buildRows();
+    if (CUR === 'nhap') renderServiceRecords();
+  } else if (job.type === 'product') {
+    if (!GX.hh || !GX.hh.loaded || !Array.isArray(GX.hh.D)) return;
+    const saved = Object.assign({}, job.payload, { syncState: pendingState, syncError: job.lastError || '' });
+    const index = GX.hh.D.findIndex(row => String(row.id) === String(job.recordId));
+    if (index >= 0) Object.assign(GX.hh.D[index], saved);
+    else GX.hh.cacheUpsert(saved);
+    drawCats();
+    if (CUR === 'hh') {
+      if (isMobileView()) renderMobileInventory();
+      else GX.hh.render();
+    }
+  } else if (job.type === 'order') {
+    if (!GX.ban || !GX.ban.loaded || !Array.isArray(GX.ban.D)) return;
+    const payload = job.payload, index = GX.ban.D.findIndex(row => String(row.id) === String(job.recordId));
+    const existing = index >= 0 ? GX.ban.D[index] : null;
+    if (!sameBackgroundOrder(existing, payload)) applyOrderStockDeltaLocally(existing || job.before || null, payload);
+    const saved = Object.assign({}, existing || {}, payload, {
+      id: job.recordId, nguon: existing ? existing.nguon : ((U && U.ten) || ''),
+      syncState: pendingState, syncError: job.lastError || ''
+    });
+    if (index >= 0) Object.assign(GX.ban.D[index], saved);
+    else GX.ban.cacheUpsert(saved, (a, b) => (+a.ngay || 0) - (+b.ngay || 0));
+    if (CUR === 'ban') renderMobileOrders();
+  }
+  BG_SAVE_APPLIED.add(job.id);
+}
+function setBackgroundRecordState(job, state, error, result) {
+  const syncState = state === 'failed' ? 'error' : (state === 'synced' ? 'synced' : 'pending');
+  if (job.type === 'service') {
+    const row = (M.rows || []).find(item => String(item.id) === String(job.recordId));
+    if (row) {
+      if (result && result.chia) row.chia = result.chia;
+      row.syncState = syncState; row.syncError = error || '';
+      buildRows();
+      if (CUR === 'nhap') renderServiceRecords();
+    }
+  } else if (job.type === 'order' && GX.ban && GX.ban.D) {
+    const row = GX.ban.D.find(item => String(item.id) === String(job.recordId));
+    if (row) { row.syncState = syncState; row.syncError = error || ''; }
+    if (CUR === 'ban') renderMobileOrders();
+  } else if (job.type === 'product' && GX.hh && GX.hh.D) {
+    const row = GX.hh.D.find(item => String(item.id) === String(job.recordId));
+    if (row) { row.syncState = syncState; row.syncError = error || ''; }
+    if (CUR === 'hh' && isMobileView()) renderMobileInventory();
+  }
+  updateMobileSaveSummary(job, state, error);
+}
+function updateMobileSaveSummary(job, state, error) {
+  if (!MOBILE_DETAIL || String(MOBILE_DETAIL.id || '') !== String(job.recordId)) return;
+  const heading = $('mobile-save-sync-title'), status = $('mobile-save-sync-status');
+  if (!heading || !status) return;
+  if (state === 'synced') {
+    heading.textContent = 'Đã lưu thành công';
+    status.textContent = 'Dữ liệu đã được ghi vào hệ thống.';
+    status.className = 'mobile-save-sync-note is-synced';
+  } else if (state === 'failed') {
+    heading.textContent = 'Chưa đồng bộ được';
+    status.textContent = 'Dữ liệu vẫn được giữ trên thiết bị. ' + (error || 'Hãy thử đồng bộ lại.');
+    status.className = 'mobile-save-sync-note is-error';
+  } else {
+    heading.textContent = 'Đã tiếp nhận';
+    status.textContent = 'Bạn có thể tiếp tục thao tác. Dữ liệu đang được lưu trong nền.';
+    status.className = 'mobile-save-sync-note is-pending';
+  }
+}
+async function processBackgroundSaveQueue() {
+  if (BG_SAVE_RUNNING || !T || !U) return;
+  const job = currentBackgroundSaveJobs().find(item => item.state === 'pending');
+  if (!job) { updateBackgroundSaveIndicator(); return; }
+  BG_SAVE_RUNNING = true;
+  job.state = 'sending';
+  try { await backgroundSavePut(job); } catch (e) {}
+  updateBackgroundSaveIndicator();
+  try {
+    const result = await sendBackgroundSave(job);
+    await backgroundSaveDelete(job.id);
+    BG_SAVE_JOBS = BG_SAVE_JOBS.filter(item => item.id !== job.id);
+    const sibling = BG_SAVE_JOBS.some(item => item.user === job.user && item.type === job.type && item.recordId === job.recordId);
+    if (sibling) setBackgroundRecordState(job, 'pending', '', result);
+    else setBackgroundRecordState(job, 'synced', '', result);
+  } catch (e) {
+    if (!T || String(e && e.message || '').indexOf('HET_PHIEN') >= 0) {
+      job.state = 'pending';
+      try { await backgroundSavePut(job); } catch (storageError) {}
+    } else {
+      job.attempts = (+job.attempts || 0) + 1;
+      job.lastError = String(e && e.message || e || 'Lỗi không xác định');
+      if (job.attempts < 2) {
+        job.state = 'pending';
+        try { await backgroundSavePut(job); } catch (storageError) {}
+        if (BG_SAVE_RETRY_TIMER) clearTimeout(BG_SAVE_RETRY_TIMER);
+        BG_SAVE_RETRY_TIMER = setTimeout(() => {
+          BG_SAVE_RETRY_TIMER = null;
+          processBackgroundSaveQueue();
+        }, 1800);
+      } else {
+        job.state = 'failed';
+        try { await backgroundSavePut(job); } catch (storageError) {}
+        setBackgroundRecordState(job, 'failed', job.lastError);
+      }
+    }
+  } finally {
+    BG_SAVE_RUNNING = false;
+    updateBackgroundSaveIndicator();
+    if (!BG_SAVE_RETRY_TIMER && currentBackgroundSaveJobs().some(item => item.state === 'pending')) {
+      setTimeout(() => processBackgroundSaveQueue(), 0);
+    }
+  }
+}
+async function retryBackgroundSave(id) {
+  const job = BG_SAVE_JOBS.find(item => item.id === id && U && item.user === U.ma);
+  if (!job) return;
+  job.state = 'pending'; job.attempts = 0; job.lastError = '';
+  try { await backgroundSavePut(job); } catch (e) {}
+  setBackgroundRecordState(job, 'pending', '');
+  updateBackgroundSaveIndicator();
+  processBackgroundSaveQueue();
+  showBackgroundSaveDetails();
+}
+async function resumeBackgroundSaveQueue() {
+  if (!window.indexedDB || !U) return;
+  try {
+    BG_SAVE_JOBS = await backgroundSaveGetAll();
+    const now = Date.now();
+    for (const job of BG_SAVE_JOBS) {
+      if (job.state === 'sending') { job.state = 'pending'; await backgroundSavePut(job); }
+    }
+    updateBackgroundSaveIndicator();
+    applyPendingBackgroundJobsToCache('service');
+    processBackgroundSaveQueue();
+  } catch (e) {
+    const button = $('background-save-status');
+    if (button) { button.classList.remove('hide'); button.classList.add('has-errors'); button.textContent = '⚠ Lỗi hàng đợi'; button.title = e.message; }
+  }
+}
+function applyPendingBackgroundJobsToCache(type) {
+  currentBackgroundSaveJobs().filter(job => job.type === type).sort((a, b) => a.createdAt - b.createdAt).forEach(applyOptimisticBackgroundJob);
+}
+function showBackgroundSaveDetails() {
+  const jobs = currentBackgroundSaveJobs();
+  const existing = $('background-save-overlay'); if (existing) existing.remove();
+  const overlay = document.createElement('div');
+  overlay.id = 'background-save-overlay'; overlay.className = 'confirm-overlay';
+  const items = jobs.map(job => {
+    const failed = job.state === 'failed';
+    const detail = failed ? (job.lastError || 'Không thể đồng bộ dữ liệu.') : (job.state === 'sending' ? 'Đang gửi lên máy chủ...' : 'Đang chờ đồng bộ');
+    return '<div class="background-save-item"><div><b>' + esc(backgroundSaveLabel(job)) + '</b><small>' + esc(detail) + '</small></div>' +
+      (failed ? '<button type="button" class="sec" data-bg-retry="' + esc(job.id) + '">Thử lại</button>' : '<span>' + (job.state === 'sending' ? 'Đang lưu' : 'Đang chờ') + '</span>') + '</div>';
+  }).join('');
+  overlay.innerHTML = '<div class="confirm-dialog background-save-dialog" role="dialog" aria-modal="true"><h3>Trạng thái đồng bộ</h3>' +
+    (items || '<p class="hint">Không có dữ liệu đang chờ đồng bộ.</p>') +
+    '<div class="confirm-actions"><button type="button" class="sec" data-bg-close>Đóng</button></div></div>';
+  document.body.appendChild(overlay);
+  document.body.classList.add('mobile-screen-open');
+  overlay.querySelector('[data-bg-close]').onclick = () => { overlay.remove(); syncMobileScreenLock(); };
+  overlay.addEventListener('click', event => { if (event.target === overlay) { overlay.remove(); syncMobileScreenLock(); } });
+  overlay.querySelectorAll('[data-bg-retry]').forEach(button => button.onclick = () => retryBackgroundSave(button.dataset.bgRetry));
+}
+
 try { W = JSON.parse(localStorage.getItem('kp_w') || '{}'); } catch (e) {}
 
 /* Khôi phục trạng thái thu gọn / mở rộng Sidebar */

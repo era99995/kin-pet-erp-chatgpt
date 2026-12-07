@@ -3440,6 +3440,7 @@ function openMobileNewOrder(){ openMobileEditor('order',null); }
 function openMobileNewProduct(){ openMobileEditor('product',null); }
 function openMobileNewEmployee(){ openMobileEditor('employee',null); }
 function openMobileEditor(type,index) {
+  MOBILE_DETAIL=null;
   let data;
   if(type==='service') data=index==null?{id:'',ngay:new Date().getDate(),khach:'',dv:'',tia:'',ts:[],tien:'',msg:''}:Object.assign({},R[index],{ts:(R[index].ts||[]).slice()});
   else if(type==='order') data=index==null?{id:'',ngay:new Date().getDate(),khach:'',sdt:'',items:[],tra:'',pt:'',ghichu:'',nguon:''}:JSON.parse(JSON.stringify(GX.ban.D[index]));
@@ -3804,12 +3805,13 @@ function mobileReadDate() {
   if(!value||value.slice(0,7)!==thang())throw new Error('Ngày giao dịch phải thuộc tháng đang chọn.');
   return +value.slice(8,10);
 }
-function showMobileSaveSummary(type,id,index) {
+function showMobileSaveSummary(type,id,index,syncState='synced') {
   const titleMap={service:'Giao dịch dịch vụ',order:'Đơn hàng bán lẻ',product:'Sản phẩm',employee:'Nhân viên'};
-  $('mobile-record-title').textContent='Lưu thành công';
-  $('mobile-record-body').innerHTML=`<div class="mobile-save-success"><div class="mobile-success-icon">✓</div><h2>${titleMap[type]} đã được lưu</h2><p>Dữ liệu đã được cập nhật thành công.</p></div>`;
+  const pending=syncState==='pending', failed=syncState==='error';
+  $('mobile-record-title').textContent=pending?'Đã tiếp nhận':(failed?'Chưa đồng bộ':'Lưu thành công');
+  $('mobile-record-body').innerHTML=`<div class="mobile-save-success"><div class="mobile-success-icon" style="${pending?'background:#dbeafe;color:#1d4ed8':(failed?'background:#fee2e2;color:#b91c1c':'')}">${pending?'…':(failed?'!':'✓')}</div><h2 id="mobile-save-sync-title">${pending?'Đã tiếp nhận':(failed?'Chưa đồng bộ được':titleMap[type]+' đã được lưu')}</h2><p id="mobile-save-sync-status" class="mobile-save-sync-note ${pending?'is-pending':(failed?'is-error':'is-synced')}">${pending?'Bạn có thể tiếp tục thao tác. Dữ liệu đang được lưu trong nền.':(failed?'Dữ liệu vẫn được giữ trên thiết bị. Hãy mở trạng thái đồng bộ để thử lại.':'Dữ liệu đã được ghi vào hệ thống.')}</p></div>`;
   $('mobile-record-actions').innerHTML=`<button type="button" class="sec" onclick="closeMobileRecord()">Đóng</button><button type="button" onclick="openMobileRecord('${type}',${index})">Xem chi tiết</button><button type="button" onclick="createAnotherMobileRecord('${type}')">Tạo tiếp</button>`;
-  MOBILE_DETAIL={type,index,id};MOBILE_EDITOR=null;
+  MOBILE_DETAIL={type,index,id,syncId:id};MOBILE_EDITOR=null;
   $('mobile-record-screen').classList.add('open');
   $('mobile-record-screen').setAttribute('aria-hidden','false');
   document.body.classList.add('mobile-screen-open');
@@ -3821,6 +3823,70 @@ function createAnotherMobileRecord(type) {
   else if(type==='employee')openMobileNewEmployee();
 }
 async function saveMobileEditor() {
+  const e=MOBILE_EDITOR;
+  if(!e)return;
+  if(['service','order','product'].includes(e.type)) return saveMobileEditorInBackground();
+  return saveMobileEditorLegacy();
+}
+async function saveMobileEditorInBackground() {
+  const e=MOBILE_EDITOR;if(!e)return;
+  const btn=$('mobile-editor-save');if(btn)btn.disabled=true;
+  try{
+    const d=e.data,id=d.id||createClientRecordId();
+    let job=null;
+    if(e.type==='service'){
+      const day=mobileReadDate(),dv=$('m-dv').value,rawTien=$('m-tien').value.trim();
+      const tien=rawTien===''?'':Number(rawTien);
+      const tia=dv==='Tỉa'?$('m-tia').value:'';
+      const ts=[...document.querySelectorAll('[data-mstaff]:checked')].map(x=>x.dataset.mstaff).filter(n=>n!==tia);
+      const khach=$('m-khach').value.trim();
+      if(!dv)throw new Error('Vui lòng chọn loại dịch vụ.');
+      if(rawTien!==''&&(!Number.isFinite(tien)||tien<=0))throw new Error('Số tiền phải lớn hơn 0 hoặc để trống nếu chưa nhập.');
+      if(dv==='Tỉa'&&!tia)throw new Error('Vui lòng chọn thợ tỉa.');
+      if(dv!=='Tỉa'&&!ts.length)throw new Error('Vui lòng chọn ít nhất một nhân viên thực hiện.');
+      const payload={id,ngay:day,khach,dv,tia,ts,tien};
+      const previous=(M.rows||[]).find(row=>String(row.id)===String(id))||null;
+      job={type:'service',recordId:id,month:thang(),payload,before:previous,label:'Giao dịch dịch vụ · '+(khach||dv)};
+    }else if(e.type==='order'){
+      const day=mobileReadDate(),khach=$('m-khach').value.trim(),sdt=$('m-sdt').value.replace(/\D/g,'');
+      const items=(d.items||[]).filter(x=>x.sp&&(+x.sl||0)>0).map(x=>({sp:String(x.sp||''),sl:Number(x.sl)||0,dg:Number(x.dg)||0}));
+      const tra=Number($('m-tra').value)||0,pt=$('m-pt').value,ghichu=$('m-ghichu').value.trim();
+      if(!items.length)throw new Error('Vui lòng chọn ít nhất một sản phẩm và nhập số lượng.');
+      if(tra<0)throw new Error('Số tiền khách trả không hợp lệ.');
+      const previous=id?GX.ban.D.find(x=>String(x.id)===String(id)):null;
+      const payload={id,ngay:day,khach,sdt,items,tra,pt,ghichu};
+      job={type:'order',recordId:id,month:thang(),payload,before:previous?JSON.parse(JSON.stringify(previous)):null,label:'Đơn bán hàng · '+(khach||'Khách lẻ')};
+    }else if(e.type==='product'){
+      const ten=$('m-ten').value.trim(),sku=$('m-sku').value.trim(),barcode=$('m-barcode').value.trim(),loai=$('m-loai').value;
+      const nhap=$('m-nhap').value===''?'':Number($('m-nhap').value),ban=$('m-ban').value===''?'':Number($('m-ban').value),ton=$('m-ton').value===''?'':Number($('m-ton').value);
+      if(!ten)throw new Error('Vui lòng nhập tên sản phẩm.');
+      if([nhap,ban,ton].some(x=>x!==''&&(!Number.isFinite(x)||x<0)))throw new Error('Giá và số lượng không được âm hoặc không hợp lệ.');
+      const nameDup=productDuplicateKey(ten)!==productDuplicateKey(d.ten)?findProductDuplicate('ten',ten,id,GX.hh&&GX.hh.D):null;
+      const skuDup=productDuplicateKey(sku)!==productDuplicateKey(d.sku)?findProductDuplicate('sku',sku,id,GX.hh&&GX.hh.D):null;
+      const barcodeDup=productDuplicateKey(barcode)!==productDuplicateKey(d.barcode)?findProductDuplicate('barcode',barcode,id,GX.hh&&GX.hh.D):null;
+      if(skuDup){showProductDuplicateToast(productDuplicateInfo('sku',skuDup.sku));return;}
+      if(nameDup){showProductDuplicateToast(productDuplicateInfo('name',nameDup.ten));return;}
+      if(barcodeDup){showProductDuplicateToast(productDuplicateInfo('barcode',barcodeDup.barcode));return;}
+      const payload={id,ten,sku,barcode,loai,nhap,ban,ton,img:d.img||''};
+      job={type:'product',recordId:id,payload,label:'Sản phẩm · '+ten};
+    }
+    const queued=await queueMobileBackgroundSave(job);
+    applyOptimisticBackgroundJob(queued.job);
+    const index=backgroundRecordIndex(e.type,id);
+    closeMobileRecord();
+    showMobileSaveSummary(e.type,id,index,queued.queued?'pending':'synced');
+    if(queued.queued) processBackgroundSaveQueue();
+    else setBackgroundRecordState(queued.job,'synced','',queued.result);
+  }catch(err){
+    const duplicate=e.type==='product'?parseProductDuplicateError(err.message):null;
+    if(duplicate)showProductDuplicateToast(duplicate);
+    else if(e.type==='service')mobileShowServiceToast(err.message);
+    else mobileShowFormError(err.message);
+  }finally{
+    const b=$('mobile-editor-save');if(b)b.disabled=false;
+  }
+}
+async function saveMobileEditorLegacy() {
   const e=MOBILE_EDITOR;if(!e)return;
   const btn=$('mobile-editor-save');if(btn)btn.disabled=true;
   try{

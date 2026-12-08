@@ -1178,7 +1178,8 @@ function syncScopesForEventTypes_(types) {
     'Sửa nhân viên': ['staff', 'report'],
     'Xóa nhân viên': ['staff', 'report'],
     'Đổi vị trí nhân viên': ['staff', 'report'],
-    'Xếp ca': ['schedule']
+    'Xếp ca': ['schedule'],
+    'Công khai': ['report']
   };
   const scopes = {};
   for (const type of types) {
@@ -1196,7 +1197,7 @@ function touch_(u) {
   c.put(k, '1', 60);
   try { psSh_().getRange(u.row, 6).setValue(new Date()); } catch (e) {}
 }
-const SYNC_IGNORE_ = ['Truy cập thẻ', 'Phiên', 'Xuất file', 'Công khai'];
+const SYNC_IGNORE_ = ['Truy cập thẻ', 'Phiên', 'Xuất file'];
 function logAct_(u, loai, mo) {
   if (SYNC_IGNORE_.indexOf(loai) < 0) bump_(u);
   if (!u || !u.sid) return;

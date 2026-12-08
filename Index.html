@@ -2303,20 +2303,29 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
 const MUTATING_RPC_METHODS = new Set(['saveRows','delRow','delRows','deleteEntry','deleteEntries','importRows','banSave','banDel','banDelMany','hhSave','hhDel','hhDelMany','hhImport','dmAdd','dmRename','dmSave','dmDel','saveStaff','renameStaff','delStaff','saveXC']);
-function invalidateAppDataCaches() {
-  DB_DATA = null;
-  CRM_DATA = null;
-  CRM_CACHE_MONTH = '';
-  MONTH_DATA_KEY = '';
-  REVENUE_DATA_CACHE.clear();
-  if (typeof CATS_LOADED !== 'undefined') CATS_LOADED = false;
-  // A product/order change also invalidates the linked grid cache, even when
-  // the current tab is different. The data is fetched again on next visit.
+function invalidateAppDataCaches(scopes) {
+  const all = !Array.isArray(scopes) || scopes.includes('all');
+  const has = name => all || scopes.includes(name);
+  if (has('dashboard') || has('finance')) DB_DATA = null;
+  if (has('crm')) { CRM_DATA = null; CRM_CACHE_MONTH = ''; }
+  if (has('service')) MONTH_DATA_KEY = '';
+  if (has('revenue')) REVENUE_DATA_CACHE.clear();
+  if (has('inventory') && typeof CATS_LOADED !== 'undefined') CATS_LOADED = false;
   if (typeof GX !== 'undefined') {
-    if (GX.hh) GX.hh.loaded = false;
-    if (GX.ban) GX.ban.loaded = false;
+    if (has('inventory') || has('sales')) { if (GX.hh) GX.hh.loaded = false; }
+    if (has('sales')) { if (GX.ban) GX.ban.loaded = false; }
   }
-  if (['db','crm','fn'].includes(CUR)) STALE = true;
+  if (syncTabAffected(CUR, all ? ['all'] : (scopes || []))) STALE = true;
+}
+function syncTabAffected(tab, scopes) {
+  if (!scopes || !scopes.length || scopes.includes('all')) return true;
+  const map = {
+    db: ['dashboard'], crm: ['crm'], nhap: ['service'], ban: ['sales'],
+    hh: ['inventory'], fn: ['finance'], bc: ['report'], xc: ['schedule'],
+    nv: ['staff'], io: ['all'], ql: ['all']
+  };
+  const needed = map[tab] || ['all'];
+  return needed.some(scope => scopes.includes(scope));
 }
 const run = (f, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(value => {
   if (MUTATING_RPC_METHODS.has(f)) invalidateAppDataCaches();
@@ -4886,7 +4895,8 @@ function applyPeers() {
   });
   PEER_CELLS = next;
 }
-async function liveReload() {
+async function liveReload(scopes) {
+  if (!syncTabAffected(CUR, scopes)) return true;
   // Keep remote changes pending while this device has unsaved edits or an open editor.
   if (EDIT || DIRTY.size || SAVING || XCP || $('pop') || $('ip') || document.querySelector('.confirm-overlay') || MOBILE_EDITOR || MOBILE_DETAIL) return false;
   const ae = document.activeElement;
@@ -4944,11 +4954,17 @@ async function poll() {
     const r = await run('ping', thang(), meNow(), VER);
     if (VER === null) { VER = r.n; STALE = true; }
     else if (r.n !== VER) {
-      if (r.foreign || r.n < VER) { invalidateAppDataCaches(); STALE = true; }
+      if (r.foreign || r.n < VER) {
+        const scopes = r.n < VER ? ['all'] : (r.scopes || ['all']);
+        if (syncTabAffected(CUR, scopes)) {
+          invalidateAppDataCaches(scopes);
+          STALE = true;
+        }
+      }
       VER = r.n;
     }
     PEERS = r.others;
-    if (STALE && await liveReload()) STALE = false;
+    if (STALE && await liveReload(r.scopes || [])) STALE = false;
     applyPeers();
     const names = r.others.map(o => o.ten).filter((v, i, a) => a.indexOf(v) === i);
     $('live').textContent = names.length ? '● ' + names.join(', ') + ' đang nhập' : '● Đồng bộ trực tiếp';
@@ -4959,9 +4975,8 @@ async function poll() {
   finally { PL = 0; }
 }
 setInterval(() => {
-  if (isMobileView() && Date.now() - LAST_POLL_AT < 8000) return;
   poll();
-}, 2500);
+}, 2000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
 /* ===== Bảng Excel dùng chung: Hàng hóa + Bán hàng ===== */

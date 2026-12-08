@@ -1745,6 +1745,14 @@
     .crm-detail-stat b { display:block; margin-top:4px; font-size:15px; overflow-wrap:anywhere; }
     .crm-history-list { display:flex; flex-direction:column; gap:8px; }
     .crm-history-item { padding:11px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; }
+    .crm-history-item-link { display:block; width:100%; color:inherit; font:inherit; text-align:left; cursor:pointer; appearance:none; }
+    .crm-history-item-link:hover { border-color:var(--primary); }
+    .crm-history-item-link:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+    .crm-return-bar { display:flex; align-items:center; gap:8px; margin:0 0 12px; }
+    .crm-return-button { min-height:40px; padding:8px 12px; font-size:13px; }
+    .crm-nav-highlight { outline:2px solid var(--primary) !important; outline-offset:-2px; animation:crmNavPulse 1.6s ease-in-out 2; }
+    @keyframes crmNavPulse { 0%,100% { background-color:rgba(79,70,229,.08); } 50% { background-color:rgba(79,70,229,.22); } }
+    .mobile-record-card.crm-nav-highlight { border-color:var(--primary) !important; }
     .crm-history-head { display:flex; justify-content:space-between; align-items:center; gap:10px; }
     .crm-history-meta { color:var(--text-muted); font-size:12px; }
     .crm-history-description { margin-top:6px; font-weight:600; overflow-wrap:anywhere; }
@@ -2289,6 +2297,7 @@
 <script>
 let T = null, U = null, M = { staff: [], rows: [], gio: {} }, R = [], W = {}, DB_DATA = null, REV_CHART = null;
 let CRM_DATA = null, CRM_VISIBLE_LIST = [], CRM_SCOPE = 'month', CRM_SORT = 'spend', CRM_FILTER = 'all';
+let CRM_NAV_TARGET = null, CRM_RETURN_CONTEXT = null, CRM_NAV_IN_PROGRESS = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
@@ -2770,12 +2779,13 @@ function tab(n) {
   CUR = n;
   toggleSidebar(false);
   renderMobileNavigation();
-  draw();
+  const rendered = draw();
   // Các màn hình dùng chung snapshot theo tháng cần tải mới khi được mở lại.
-  if (['nhap', 'xc', 'nv'].includes(n)) {
+  if (!CRM_NAV_IN_PROGRESS && ['nhap', 'xc', 'nv'].includes(n)) {
     liveReload().then(ok => { if (!ok) STALE = true; }).catch(() => { STALE = true; });
   }
   run('logTab', TABN[n]).catch(() => {});
+  return rendered;
 }
 
 function renderMobileMoreMenu() {
@@ -2822,7 +2832,8 @@ async function load() {
     buildRows();
     BG_SAVE_APPLIED.clear();
     applyPendingBackgroundJobsToCache('service');
-    draw();
+    const rendered = draw();
+    if (rendered && typeof rendered.then === 'function') await rendered;
   } catch (e) {
     alert(e.message);
   }
@@ -2851,7 +2862,7 @@ function draw() {
     io: () => { ['io-thang', 'ex-thang'].forEach(i => { $(i).value = $(i).value || thang(); syncMonthDisplay(i); }); },
     ql: loadQL
   };
-  if (handlers[CUR]) handlers[CUR]();
+  if (handlers[CUR]) return handlers[CUR]();
 }
 
 /* ===== DASHBOARD, CRM & FINANCE (CHỈ SỐ THỰC TẾ) ===== */
@@ -3268,15 +3279,137 @@ function crmCustomerDetailHtml(customer, transactions) {
     const detail = x.type === 'dv'
       ? (x.staff ? 'Nhân viên: ' + esc(x.staff) : '')
       : (x.items || []).map(it => esc(it.sp) + ' × ' + it.sl).join(' · ');
-    return '<div class="crm-history-item"><div class="crm-history-head"><span class="badge ' + badge + '">' + (x.type === 'dv' ? 'Dịch vụ' : 'Bán hàng') + '</span><span class="crm-history-meta">' + crmFormatDate(x.date) + '</span></div>' +
+    return '<button type="button" class="crm-history-item crm-history-item-link" data-crm-nav-id="' + esc(x.id || '') +
+      '" data-crm-nav-type="' + esc(x.type || '') + '" data-crm-nav-month="' + esc(x.month || '') +
+      '" data-crm-nav-debt="' + (Number(x.debt) > 0 ? '1' : '0') + '">' +
+      '<div class="crm-history-head"><span class="badge ' + badge + '">' + (x.type === 'dv' ? 'Dịch vụ' : 'Bán hàng') + '</span><span class="crm-history-meta">' + crmFormatDate(x.date) + ' · ↗</span></div>' +
       '<div class="crm-history-description">' + esc(x.description) + '</div>' +
       (detail ? '<div class="crm-history-meta" style="margin-top:4px">' + detail + '</div>' : '') +
       '<div class="crm-history-foot"><span>Tổng: <b>' + money(x.amount) + '</b> · Đã thu: ' + money(x.paid) + '</span>' +
       (x.debt > 0 ? '<span class="crm-history-debt">Còn nợ: ' + money(x.debt) + '</span>' : '<span>Đã thanh toán</span>') + '</div>' +
-      (x.note ? '<div class="crm-history-meta" style="margin-top:5px">Ghi chú: ' + esc(x.note) + '</div>' : '') + '</div>';
+      (x.note ? '<div class="crm-history-meta" style="margin-top:5px">Ghi chú: ' + esc(x.note) + '</div>' : '') + '</button>';
   }).join('') : '<div class="crm-empty">Chưa có lịch sử giao dịch.</div>';
   return '<section class="mobile-detail-section"><h3>' + esc(customer.ten) + '</h3><div class="mobile-detail-row"><span>Số điện thoại</span><b>' + (customer.sdt ? esc(fmtPhone(customer.sdt)) : '—') + '</b></div><div class="mobile-detail-row"><span>Giao dịch gần nhất</span><b>' + crmFormatDate(customer.lastDate) + '</b></div></section>' +
     stats + '<section class="mobile-detail-section"><h3>Lịch sử giao dịch (' + transactions.length + ')</h3><div class="crm-history-list">' + history + '</div></section>';
+}
+function bindCRMHistoryNavigation(container, customer) {
+  if (!container) return;
+  container.querySelectorAll('[data-crm-nav-id]').forEach(button => {
+    button.addEventListener('click', () => {
+      navigateCRMTransaction(
+        button.dataset.crmNavType,
+        button.dataset.crmNavId,
+        button.dataset.crmNavMonth,
+        button.dataset.crmNavDebt === '1',
+        customer.key,
+        customer.ten
+      ).catch(error => alert('Không mở được giao dịch: ' + error.message));
+    });
+  });
+}
+function clearCRMReturnBar() {
+  const bar = $('crm-return-bar');
+  if (bar) bar.remove();
+}
+function showCRMReturnBar() {
+  clearCRMReturnBar();
+  if (!CRM_RETURN_CONTEXT) return;
+  const section = $('t-' + (CRM_NAV_TARGET && CRM_NAV_TARGET.type === 'dv' ? 'nhap' : 'ban'));
+  if (!section) return;
+  const bar = document.createElement('div');
+  bar.id = 'crm-return-bar';
+  bar.className = 'crm-return-bar';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'sec crm-return-button';
+  button.textContent = '← Quay lại lịch sử ' + (CRM_RETURN_CONTEXT.customerName || 'khách hàng');
+  button.onclick = returnToCRMHistory;
+  bar.appendChild(button);
+  section.insertBefore(bar, section.firstChild);
+}
+function focusServiceCRMRecord(index) {
+  if (!Number.isInteger(index) || !R[index]) return false;
+  if (isMobileView()) {
+    renderServiceRecords(index);
+    const mobileCard = $('mobile-service-card-' + index);
+    if (mobileCard) mobileCard.scrollIntoView({block:'center',behavior:'smooth'});
+    return !!mobileCard;
+  }
+  if (EDIT) commitEdit();
+  renderGrid();
+  const columnIndex = cols().indexOf('tien');
+  if (columnIndex < 0) return false;
+  SEL = { a:[index,columnIndex], b:[index,columnIndex] };
+  paintSel();
+  const targetCell = cell(index,columnIndex);
+  if (!targetCell) return false;
+  targetCell.classList.add('crm-nav-highlight');
+  targetCell.scrollIntoView({block:'center',inline:'center',behavior:'smooth'});
+  setTimeout(() => targetCell.classList.remove('crm-nav-highlight'),3200);
+  gw.focus({preventScroll:true});
+  return true;
+}
+async function navigateCRMTransaction(type, id, month, hasDebt, customerKey, customerName) {
+  const targetTab = type === 'dv' ? 'nhap' : (type === 'ban' ? 'ban' : '');
+  if (!targetTab) throw new Error('Loại giao dịch không được hỗ trợ.');
+  if (!id) throw new Error('Giao dịch này chưa có mã ID nên không thể định vị chính xác.');
+  if (!/^\d{4}-\d{2}$/.test(String(month || ''))) throw new Error('Không xác định được tháng phát sinh giao dịch.');
+  if (!hasPerm(targetTab)) throw new Error('Tài khoản hiện tại không có quyền mở bảng ghi chép này.');
+  const originMonth = thang();
+  CRM_RETURN_CONTEXT = { customerKey, customerName, originMonth };
+  CRM_NAV_TARGET = { type, id:String(id), month:String(month), debt:!!hasDebt };
+  CRM_NAV_IN_PROGRESS = true;
+  try {
+    if (isMobileView()) closeMobileRecord();
+    else $('lg-modal').style.display = 'none';
+    if (thang() !== String(month)) {
+      $('thang').value = String(month);
+      syncMonthDisplay('thang');
+    }
+    if (type === 'dv') await load();
+    await tab(targetTab);
+    if (type === 'dv') {
+      const index = R.findIndex(row => String(row.id || '') === String(id));
+      if (index < 0) throw new Error('Không tìm thấy giao dịch dịch vụ trong tháng ' + month + '.');
+      if (!focusServiceCRMRecord(index)) throw new Error('Đã tìm thấy giao dịch nhưng không thể đưa nó ra màn hình.');
+    } else {
+      const index = GX.ban.D.findIndex(row => String(row.id || '') === String(id));
+      if (index < 0) throw new Error('Không tìm thấy đơn bán hàng trong tháng ' + month + '.');
+      if (isMobileView()) {
+        renderMobileOrders(index);
+        const mobileCard = $('mobile-order-card-' + index);
+        if (mobileCard) mobileCard.scrollIntoView({block:'center',behavior:'smooth'});
+      } else if (!GX.ban.navigateToRecord(id, 'tt')) {
+        throw new Error('Đã tìm thấy đơn hàng nhưng không thể chọn ô Trạng thái.');
+      }
+    }
+    showCRMReturnBar();
+  } finally {
+    CRM_NAV_IN_PROGRESS = false;
+  }
+}
+async function returnToCRMHistory() {
+  const context = CRM_RETURN_CONTEXT;
+  if (!context) return;
+  clearCRMReturnBar();
+  CRM_RETURN_CONTEXT = null;
+  CRM_NAV_TARGET = null;
+  CRM_NAV_IN_PROGRESS = true;
+  try {
+    if (thang() !== context.originMonth) {
+      $('thang').value = context.originMonth;
+      syncMonthDisplay('thang');
+    }
+    await load();
+    await tab('crm');
+    const index = CRM_VISIBLE_LIST.findIndex(customer => customer.key === context.customerKey);
+    if (index < 0) throw new Error('Không tìm thấy khách hàng trong phạm vi CRM hiện tại.');
+    await openCRMCustomer(index);
+  } catch (error) {
+    alert('Không quay lại được lịch sử khách hàng: ' + error.message);
+  } finally {
+    CRM_NAV_IN_PROGRESS = false;
+  }
 }
 async function openCRMCustomer(index) {
   const customer = CRM_VISIBLE_LIST[index];
@@ -3298,8 +3431,13 @@ async function openCRMCustomer(index) {
   try {
     const detail = await run('getCRMCustomerHistory', customer.key);
     const html = crmCustomerDetailHtml(detail.customer, detail.transactions || []);
-    if (mobile && MOBILE_DETAIL && MOBILE_DETAIL.key === customer.key) $('mobile-record-body').innerHTML = html;
-    else if (!mobile && $('lg-modal').style.display === 'flex') $('lg-body').innerHTML = html;
+    if (mobile && MOBILE_DETAIL && MOBILE_DETAIL.key === customer.key) {
+      $('mobile-record-body').innerHTML = html;
+      bindCRMHistoryNavigation($('mobile-record-body'), customer);
+    } else if (!mobile && $('lg-modal').style.display === 'flex') {
+      $('lg-body').innerHTML = html;
+      bindCRMHistoryNavigation($('lg-body'), customer);
+    }
   } catch (e) {
     const error = '<p class="err">' + esc(e.message) + '</p>';
     if (mobile) $('mobile-record-body').innerHTML = error;
@@ -3455,6 +3593,16 @@ function openMobileEditor(type,index) {
   $('mobile-record-screen').classList.add('open');
   $('mobile-record-screen').setAttribute('aria-hidden','false');
   document.body.classList.add('mobile-screen-open');
+  const crmFocusField = CRM_NAV_TARGET && String(CRM_NAV_TARGET.id) === String(data.id || '')
+    ? (type === 'service' ? 'm-tien' : (type === 'order' && CRM_NAV_TARGET.debt ? 'm-tra' : ''))
+    : '';
+  if (crmFocusField) setTimeout(() => {
+    const input = $(crmFocusField);
+    if (!input) return;
+    input.scrollIntoView({block:'center',behavior:'smooth'});
+    input.focus({preventScroll:true});
+    if (typeof input.select === 'function') input.select();
+  }, 100);
 }
 function renderMobileEditor(errorText='') {
   const e=MOBILE_EDITOR;if(!e)return;
@@ -4071,7 +4219,7 @@ function renderServiceRecords(focusIndex) {
   }
   const hasMore=visible.length<orderedRows.length;
   $('mobile-service-list').innerHTML = (visible.length ? visible.map(({r,i},serviceNo) => `
-    <button type="button" id="mobile-service-card-${i}" class="mobile-record-card" onclick="openMobileRecord('service',${i})">
+    <button type="button" id="mobile-service-card-${i}" class="mobile-record-card ${CRM_NAV_TARGET && CRM_NAV_TARGET.type==='dv' && String(CRM_NAV_TARGET.id)===String(r.id||'')?'crm-nav-highlight':''}" onclick="openMobileRecord('service',${i})">
       <div class="mobile-card-heading"><b><span class="mobile-order-number">${serviceNo+1}.</span> ${esc(r.khach || 'Khách vãng lai')}</b><strong>${r.tien === '' || r.tien == null ? 'Chưa nhập tiền' : money(+r.tien || 0)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${esc(r.dv || 'Chưa chọn dịch vụ')}</div>
       <div class="mobile-card-stats"><span>${r.ts.length ? esc(r.ts.join(', ')) : (r.tia ? 'Thợ tỉa: ' + esc(r.tia) : 'Chưa phân công')}</span><span class="mobile-status ${r.syncState==='error'?'error':(r.syncState==='pending'?'pending':(r.msg && r.msg[0] === '✓' ? 'ok' : 'pending'))}">${r.syncState==='pending'?'Đang đồng bộ...':(r.syncState==='error'?'Lỗi đồng bộ · kiểm tra trạng thái':(r.id && (r.tien === '' || r.tien == null) ? 'Đã lưu · Chưa nhập tiền' : esc(r.msg || 'Chưa lưu')))}</span></div>
@@ -4082,13 +4230,18 @@ function renderServiceRecords(focusIndex) {
   // the missing-assignee / missing-amount shortcut after the cards are built.
   showErr();
 }
-function renderMobileOrders() {
+function renderMobileOrders(focusIndex) {
   if (!GX.ban || !GX.ban.D) return;
   const rows = GX.ban.D.map((r,i)=>({r,i})).filter(x=>x.r && (x.r.id || x.r.khach || (x.r.items||[]).some(p=>p.sp)));
   const visible=rows.slice(0,mobileListLimit('order',rows.length));
+  if (Number.isInteger(focusIndex) && !visible.some(x=>x.i===focusIndex)) {
+    const target = rows.find(x=>x.i===focusIndex);
+    if (target) visible.push(target);
+  }
   $('mobile-order-list').innerHTML = (visible.length ? visible.map(({r,i},orderNo)=>{
     const total=ordTotal(r), paid=+r.tra||0, status=total>0?(paid>=total?'Hoàn thành':paid>0?'Chưa hoàn thành':'Còn nợ'):'Chưa có giá trị';
-    return `<button type="button" class="mobile-record-card" onclick="openMobileRecord('order',${i})">
+    const crmTarget = CRM_NAV_TARGET && CRM_NAV_TARGET.type==='ban' && String(CRM_NAV_TARGET.id)===String(r.id||'');
+    return `<button type="button" id="mobile-order-card-${i}" class="mobile-record-card ${crmTarget?'crm-nav-highlight':''}" onclick="openMobileRecord('order',${i})">
       <div class="mobile-card-heading"><b><span class="mobile-order-number">${orderNo+1}.</span> ${esc(r.khach || 'Khách lẻ')}</b><strong>${money(total)}</strong></div>
       <div class="mobile-card-sub">${String(r.ngay).padStart(2,'0')}/${thang().slice(5)} · ${(r.items||[]).filter(p=>p.sp).length} mặt hàng</div>
       <div class="mobile-card-stats"><span>Khách trả: ${money(paid)}</span><span class="mobile-status ${r.syncState==='error'?'error':(r.syncState==='pending'?'pending':(status==='Hoàn thành'?'ok':'pending'))}">${r.syncState==='pending'?'Đang đồng bộ...':(r.syncState==='error'?'Lỗi đồng bộ':status)}</span></div>
@@ -5192,6 +5345,28 @@ function Grid(cfg) {
     if (removed._k !== undefined) delete IDS[removed._k];
     G.D.splice(index, 1);
     return G.cacheRefresh(compare);
+  };
+  G.navigateToRecord = (id, columnId) => {
+    const dataIndex = G.D.findIndex(row => String(row.id || '') === String(id || ''));
+    if (dataIndex < 0) return false;
+    let viewIndex = G.V.indexOf(dataIndex);
+    if (viewIndex < 0) {
+      G.build();
+      G.render();
+      viewIndex = G.V.indexOf(dataIndex);
+    }
+    const columnIndex = C.findIndex(column => column.id === columnId || column.k === columnId);
+    if (viewIndex < 0 || columnIndex < 0) return false;
+    G.sel = { a:[viewIndex,columnIndex], b:[viewIndex,columnIndex] };
+    G.paint();
+    const targetCell = cellEl(viewIndex,columnIndex);
+    if (targetCell) {
+      targetCell.classList.add('crm-nav-highlight');
+      targetCell.scrollIntoView({block:'center',inline:'center',behavior:'smooth'});
+      setTimeout(() => targetCell.classList.remove('crm-nav-highlight'),3200);
+    }
+    gw.focus({preventScroll:true});
+    return true;
   };
   G.show = async () => { try { await G.reload(); } catch (e) { s1.textContent = '⚠ ' + e.message; } };
   G.head(); return G;

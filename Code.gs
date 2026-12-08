@@ -277,6 +277,12 @@ function crmBuildSnapshot_(selectedMonth, targetKey, summaryOnly) {
 }
 function getCRMData(t, thang) {
   authP_(t, 'crm|nhap|ban');
+  const month = String(thang || '');
+  return derivedGetOrBuild_('crm:' + month, DERIVED_DEPENDENCIES_.crm,
+    () => getCRMDataBuild_(t, month));
+}
+function getCRMDataBuild_(t, thang) {
+  authP_(t, 'crm|nhap|ban');
   const snapshot = crmBuildSnapshot_(thang, null, true);
   return {
     month: String(thang || ''),
@@ -285,6 +291,13 @@ function getCRMData(t, thang) {
   };
 }
 function getCRMCustomerHistory(t, customerKey) {
+  authP_(t, 'crm|nhap|ban');
+  const key = String(customerKey || '');
+  if (!key) throw new Error('Không xác định được khách hàng.');
+  return derivedGetOrBuild_('crm-history:' + encodeURIComponent(key), DERIVED_DEPENDENCIES_.crm,
+    () => getCRMCustomerHistoryBuild_(t, key));
+}
+function getCRMCustomerHistoryBuild_(t, customerKey) {
   authP_(t, 'crm|nhap|ban');
   const key = String(customerKey || '');
   if (!key) throw new Error('Không xác định được khách hàng.');
@@ -299,6 +312,12 @@ function getCRMCustomerHistory(t, customerKey) {
 
 /* ---------- Dữ liệu Dashboard, CRM & Finance tổng hợp từ dữ liệu thực ---------- */
 function getDashboard(t, thang) {
+  auth_(t);
+  const month = String(thang || '');
+  return derivedGetOrBuild_('dashboard:' + month, DERIVED_DEPENDENCIES_.dashboard,
+    () => getDashboardBuild_(t, month));
+}
+function getDashboardBuild_(t, thang) {
   auth_(t);
   // 1. Doanh số dịch vụ (từ sheet GiaoDich)
   const gdRows = rows_(thang);
@@ -458,6 +477,16 @@ function getMonth(t, thang) {
  * Hỗ trợ khoảng ngày tùy chỉnh, bao gồm cả khoảng vắt qua tháng/năm.
  */
 function getRevenueTrend(t, period, startDate, endDate) {
+  auth_(t);
+  period = ['today', 'week', 'month', 'custom'].indexOf(period) >= 0 ? period : 'week';
+  const dayKey = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
+  const key = period === 'custom'
+    ? 'revenue:custom:' + String(startDate || '') + ':' + String(endDate || '')
+    : 'revenue:' + period + ':' + dayKey;
+  return derivedGetOrBuild_(key, DERIVED_DEPENDENCIES_.revenue,
+    () => getRevenueTrendBuild_(t, period, startDate, endDate));
+}
+function getRevenueTrendBuild_(t, period, startDate, endDate) {
   auth_(t);
   period = ['today', 'week', 'month', 'custom'].indexOf(period) >= 0 ? period : 'week';
 
@@ -923,6 +952,12 @@ const link_ = (loai, thang, tok) => ScriptApp.getService().getUrl() + '?loai=' +
 function pubOut_(loai, thang) { const p = pub_(loai + ':' + thang); return { on: p.on, url: p.token ? link_(loai, thang, p.token) : '' }; }
 function report(t, thang) {
   authP_(t, 'bc|fn');
+  const month = String(thang || '');
+  return derivedGetOrBuild_('report:' + month, DERIVED_DEPENDENCIES_.report,
+    () => reportBuild_(t, month));
+}
+function reportBuild_(t, thang) {
+  authP_(t, 'bc|fn');
   return { bc: bc_(thang), ban: ban_(thang), pub: { bc: pubOut_('bc', thang) } };
 }
 function setPublish(t, loai, thang, on, renew) {
@@ -996,6 +1031,135 @@ function shEnsure_(name, head, txt) {
 }
 const psSh_ = () => shEnsure_(PS, ['SessionID', 'Ma', 'Ten', 'VaiTro', 'BatDau', 'CuoiCung']);
 const nkSh_ = () => shEnsure_(NK, ['SessionID', 'ThoiGian', 'Loai', 'MoTa']);
+
+/* ---------- Snapshot tổng hợp lưu bền vững trong Google Sheets ---------- */
+const DERIVED_CACHE_SHEET_ = 'TH_TongHop';
+const DERIVED_CACHE_CHUNK_ = 40000;
+const DERIVED_CACHE_SAFE_ = ['Truy cập thẻ', 'Phiên', 'Xuất file', 'Xếp ca', 'Tài khoản', 'Cấu hình', 'io', 'Đổi vị trí nhân viên'];
+
+const DERIVED_DEPENDENCIES_ = {
+  dashboard: ['Thêm đơn', 'Sửa đơn', 'Xóa đơn', 'Nhập file', 'Bán hàng', 'Hàng hóa'],
+  crm: ['Thêm đơn', 'Sửa đơn', 'Xóa đơn', 'Nhập file', 'Bán hàng'],
+  report: ['Thêm đơn', 'Sửa đơn', 'Xóa đơn', 'Nhập file', 'Bán hàng', 'Thêm nhân viên', 'Sửa nhân viên', 'Xóa nhân viên', 'Đổi vị trí nhân viên', 'Công khai'],
+  revenue: ['Thêm đơn', 'Sửa đơn', 'Xóa đơn', 'Nhập file', 'Bán hàng']
+};
+
+function derivedCacheSh_() {
+  const sh = shEnsure_(DERIVED_CACHE_SHEET_, ['Key', 'Revision', 'UpdatedAt', 'Payload_1']);
+  try { if (!sh.isSheetHidden()) sh.hideSheet(); } catch (e) {}
+  return sh;
+}
+
+function derivedRevision_() {
+  return Math.max(0, nkSh_().getLastRow() - 1);
+}
+
+function derivedCacheRead_(key, dependencies) {
+  try {
+    const sh = derivedCacheSh_(), last = sh.getLastRow();
+    if (last < 2) return null;
+    const keys = sh.getRange(2, 1, last - 1, 1).getDisplayValues();
+    const index = keys.findIndex(row => String(row[0]) === String(key));
+    if (index < 0) return null;
+
+    const row = index + 2;
+    let revision = Number(sh.getRange(row, 2).getValue()) || 0;
+    const current = derivedRevision_();
+    if (revision > current) return null;
+
+    if (revision < current) {
+      const changed = current - revision;
+      if (changed > 500) return null;
+      const types = nkSh_().getRange(revision + 2, 3, changed, 1).getDisplayValues().map(x => String(x[0] || ''));
+      const deps = dependencies || [];
+      const relevant = types.some(type =>
+        deps.indexOf(type) >= 0 ||
+        (DERIVED_CACHE_SAFE_.indexOf(type) < 0 && type !== 'Công khai')
+      );
+      if (relevant) return null;
+      // Chỉ có sự kiện không liên quan: giữ snapshot, tiến mốc phiên bản.
+      sh.getRange(row, 2).setValue(current);
+      revision = current;
+    }
+
+    const width = Math.max(0, sh.getLastColumn() - 3);
+    if (!width) return null;
+    const parts = sh.getRange(row, 4, 1, width).getValues()[0]
+      .filter(value => value !== '' && value !== null && value !== undefined);
+    if (!parts.length) return null;
+    return JSON.parse(parts.join(''));
+  } catch (e) {
+    return null;
+  }
+}
+
+function derivedCacheWrite_(key, revision, payload) {
+  let locked = false;
+  const lock = LockService.getScriptLock();
+  try {
+    locked = lock.tryLock(2000);
+    if (!locked) return;
+    // Không lưu snapshot nếu dữ liệu gốc đã thay đổi trong lúc đang tính.
+    if (derivedRevision_() !== revision) return;
+
+    const json = JSON.stringify(payload);
+    if (!json || json.length > 2000000) return;
+    const parts = [];
+    for (let i = 0; i < json.length; i += DERIVED_CACHE_CHUNK_) {
+      parts.push(json.slice(i, i + DERIVED_CACHE_CHUNK_));
+    }
+
+    const sh = derivedCacheSh_(), last = sh.getLastRow();
+    const keys = last > 1 ? sh.getRange(2, 1, last - 1, 1).getDisplayValues() : [];
+    const found = keys.findIndex(row => String(row[0]) === String(key));
+    const row = found >= 0 ? found + 2 : last + 1;
+    const values = [String(key), revision, new Date()].concat(parts);
+    sh.getRange(row, 1, 1, values.length).setValues([values]);
+    const oldLastCol = sh.getLastColumn();
+    if (oldLastCol > values.length) {
+      sh.getRange(row, values.length + 1, 1, oldLastCol - values.length).clearContent();
+    }
+  } catch (e) {
+    Logger.log('Không lưu được snapshot ' + key + ': ' + e.message);
+  } finally {
+    if (locked) lock.releaseLock();
+  }
+}
+
+function derivedGetOrBuild_(key, dependencies, builder) {
+  const cached = derivedCacheRead_(key, dependencies);
+  if (cached !== null) return cached;
+  const before = derivedRevision_();
+  const value = builder();
+  const after = derivedRevision_();
+  if (before === after) derivedCacheWrite_(key, after, value);
+  return value;
+}
+
+/* Chuyển loại nhật ký thành đúng nhóm dữ liệu cần đồng bộ trên giao diện. */
+function syncScopesForEventTypes_(types) {
+  if (!types || !types.length) return [];
+  if (types.indexOf('*') >= 0) return ['all'];
+  const map = {
+    'Thêm đơn': ['service', 'dashboard', 'finance', 'crm', 'report', 'revenue'],
+    'Sửa đơn': ['service', 'dashboard', 'finance', 'crm', 'report', 'revenue'],
+    'Xóa đơn': ['service', 'dashboard', 'finance', 'crm', 'report', 'revenue'],
+    'Nhập file': ['service', 'dashboard', 'finance', 'crm', 'report', 'revenue'],
+    'Bán hàng': ['sales', 'inventory', 'dashboard', 'finance', 'crm', 'report', 'revenue'],
+    'Hàng hóa': ['inventory', 'dashboard'],
+    'Thêm nhân viên': ['staff', 'report'],
+    'Sửa nhân viên': ['staff', 'report'],
+    'Xóa nhân viên': ['staff', 'report'],
+    'Đổi vị trí nhân viên': ['staff', 'report'],
+    'Xếp ca': ['schedule']
+  };
+  const scopes = {};
+  for (const type of types) {
+    if (map[type]) map[type].forEach(scope => { scopes[scope] = true; });
+    else if (DERIVED_CACHE_SAFE_.indexOf(type) < 0 && type !== 'Công khai') return ['all'];
+  }
+  return Object.keys(scopes);
+}
 const fm_ = n => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + 'đ';
 const dsc_ = e => 'Ngày ' + e.ngay + ' · ' + e.dv + ' · ' + fm_(e.tien) + (e.dv === 'Tỉa' && e.tia ? ' · tỉa: ' + e.tia : '') + ((e.ts || []).length ? ' · ' + e.ts.join(', ') : '') + (e.khach ? ' · khách: ' + e.khach : '');
 function touch_(u) {
@@ -1080,22 +1244,28 @@ function ping(t, thang, me, since) {
   // Dùng số dòng nhật ký làm phiên bản bền vững, không phụ thuộc CacheService.
   const log = nkSh_(), n = Math.max(0, log.getLastRow() - 1);
   let foreign = false;
+  const eventTypes = [];
   if (since !== null && since !== undefined) {
     const prev = Math.floor(Number(since));
-    if (!Number.isFinite(prev) || prev < 0 || prev > n) foreign = true;
-    else if (n > prev) {
+    if (!Number.isFinite(prev) || prev < 0 || prev > n) {
+      foreign = true;
+      eventTypes.push('*');
+    } else if (n > prev) {
       const changed = n - prev;
-      if (changed > 500) foreign = true;
-      else {
-        const events = log.getRange(prev + 2, 1, changed, 3).getValues();
-        foreign = events.some(row =>
-          String(row[0] || '') !== sid &&
-          SYNC_IGNORE_.indexOf(String(row[2] || '')) < 0
-        );
+      if (changed > 500) {
+        foreign = true;
+        eventTypes.push('*');
+      } else {
+        const events = log.getRange(prev + 2, 1, changed, 4).getValues();
+        events.forEach(row => {
+          const type = String(row[2] || '');
+          if (type) eventTypes.push(type);
+          if (String(row[0] || '') !== sid && SYNC_IGNORE_.indexOf(type) < 0) foreign = true;
+        });
       }
     }
   }
-  return { n, foreign, others };
+  return { n, foreign, others, scopes: syncScopesForEventTypes_(eventTypes) };
 }
 
 /* ---------- Danh mục hàng hóa & Doanh số bán hàng ---------- */

@@ -319,8 +319,10 @@ function getDashboard(t, thang) {
 }
 function getDashboardBuild_(t, thang) {
   auth_(t);
-  // 1. Doanh số dịch vụ (từ sheet GiaoDich)
-  const gdRows = rows_(thang);
+  // Dùng chung dữ liệu giao dịch theo tháng với Báo cáo doanh số.
+  const monthSource = getMonthSourceSnapshot_(t, thang);
+  // 1. Doanh số dịch vụ
+  const gdRows = monthSource.service;
   let dvRev = 0, dvCompleted = 0;
   const dvByType = { 'Tắm': 0, 'Cạo': 0, 'Tỉa': 0 };
   gdRows.forEach(r => {
@@ -331,7 +333,7 @@ function getDashboardBuild_(t, thang) {
   });
 
   // 2. Doanh số bán hàng & Công nợ (đọc sheet BanHang một lần, dùng chung cho Dashboard)
-  const banRows = monthRows_(banSh_(), thang, 14);
+  const banRows = monthSource.sales;
   const banItems = new Map(banRows.map(r => [r, itemsOf_(r)]));
   const banInfo = ban_(thang, banRows, banItems); // { soDon, tong, tra, con, pt, no, sp }
 
@@ -937,8 +939,8 @@ function getPublicXC(k) {
 }
 
 /* ---------- Báo cáo & công khai ---------- */
-function bc_(thang) {
-  const agg = {}; let total = 0; const rs = rows_(thang);
+function bc_(thang, sourceRows) {
+  const agg = {}; let total = 0; const rs = sourceRows || rows_(thang);
   rs.forEach(r => Object.keys(r.chia).forEach(m => {
     agg[m] = agg[m] || { ten: m, soDon: 0, ds: 0 }; agg[m].soDon++; agg[m].ds += r.chia[m]; total += r.chia[m];
   }));
@@ -958,7 +960,12 @@ function report(t, thang) {
 }
 function reportBuild_(t, thang) {
   authP_(t, 'bc|fn');
-  return { bc: bc_(thang), ban: ban_(thang), pub: { bc: pubOut_('bc', thang) } };
+  const monthSource = getMonthSourceSnapshot_(t, thang);
+  return {
+    bc: bc_(thang, monthSource.service),
+    ban: ban_(thang, monthSource.sales),
+    pub: { bc: pubOut_('bc', thang) }
+  };
 }
 function setPublish(t, loai, thang, on, renew) {
   logAct_(auth_(t, true), 'Công khai', (on ? (renew ? 'Tạo link mới ' : 'Bật ') : 'Tắt ') + 'công khai báo cáo doanh số tháng ' + thang);
@@ -1134,6 +1141,26 @@ function derivedGetOrBuild_(key, dependencies, builder) {
   const after = derivedRevision_();
   if (before === after) derivedCacheWrite_(key, after, value);
   return value;
+}
+
+function getMonthSourceSnapshot_(t, month) {
+  auth_(t);
+  const keyMonth = String(month || '');
+  const snapshot = derivedGetOrBuild_('month-source:' + keyMonth,
+    ['Thêm đơn', 'Sửa đơn', 'Xóa đơn', 'Nhập file', 'Bán hàng'],
+    () => ({
+      service: rows_(keyMonth),
+      sales: monthRows_(banSh_(), keyMonth, 14)
+    }));
+  // JSON persistence turns Date objects into ISO strings; restore the sales
+  // timestamp column because Dashboard uses it to order recent transactions.
+  (snapshot.sales || []).forEach(row => {
+    if (row && row[1] && !(row[1] instanceof Date)) {
+      const date = new Date(row[1]);
+      if (!isNaN(date.getTime())) row[1] = date;
+    }
+  });
+  return snapshot;
 }
 
 /* Chuyển loại nhật ký thành đúng nhóm dữ liệu cần đồng bộ trên giao diện. */

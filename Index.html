@@ -1748,7 +1748,7 @@
     .crm-history-item-link { display:block; width:100%; color:inherit; font:inherit; text-align:left; cursor:pointer; appearance:none; }
     .crm-history-item-link:hover { border-color:var(--primary); }
     .crm-history-item-link:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
-    .crm-return-bar { display:flex; align-items:center; gap:8px; margin:0 0 12px; }
+    .crm-return-bar { display:flex; align-items:center; gap:8px; margin:0 0 12px; padding:6px 0; position:sticky; top:var(--header-h); z-index:24; background:var(--bg-app); }
     .crm-return-button { min-height:40px; padding:8px 12px; font-size:13px; }
     .crm-nav-highlight { outline:2px solid var(--primary) !important; outline-offset:-2px; animation:crmNavPulse 1.6s ease-in-out 2; }
     @keyframes crmNavPulse { 0%,100% { background-color:rgba(79,70,229,.08); } 50% { background-color:rgba(79,70,229,.22); } }

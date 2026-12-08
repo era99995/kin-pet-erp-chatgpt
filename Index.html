@@ -3332,7 +3332,10 @@ function focusServiceCRMRecord(index) {
   if (isMobileView()) {
     renderServiceRecords(index);
     const mobileCard = $('mobile-service-card-' + index);
-    if (mobileCard) mobileCard.scrollIntoView({block:'center',behavior:'smooth'});
+    if (mobileCard) {
+      mobileCard.scrollIntoView({block:'center',behavior:'smooth'});
+      setTimeout(() => mobileCard.classList.remove('crm-nav-highlight'),4200);
+    }
     return !!mobileCard;
   }
   if (EDIT) commitEdit();
@@ -3378,12 +3381,19 @@ async function navigateCRMTransaction(type, id, month, hasDebt, customerKey, cus
       if (isMobileView()) {
         renderMobileOrders(index);
         const mobileCard = $('mobile-order-card-' + index);
-        if (mobileCard) mobileCard.scrollIntoView({block:'center',behavior:'smooth'});
+        if (mobileCard) {
+          mobileCard.scrollIntoView({block:'center',behavior:'smooth'});
+          setTimeout(() => mobileCard.classList.remove('crm-nav-highlight'),4200);
+        }
       } else if (!GX.ban.navigateToRecord(id, 'tt')) {
         throw new Error('Đã tìm thấy đơn hàng nhưng không thể chọn ô Trạng thái.');
       }
     }
     showCRMReturnBar();
+  } catch (error) {
+    // Keep a visible way back to the CRM even when a record could not be located.
+    showCRMReturnBar();
+    throw error;
   } finally {
     CRM_NAV_IN_PROGRESS = false;
   }

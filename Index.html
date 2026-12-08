@@ -2302,13 +2302,20 @@ let CRM_NAV_TARGET = null, CRM_RETURN_CONTEXT = null, CRM_NAV_IN_PROGRESS = fals
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
-const MUTATING_RPC_METHODS = new Set(['saveRows','delRow','delRows','deleteEntry','deleteEntries','importRows','banSave','banDel','banDelMany','hhSave','hhDel','hhDelMany','hhImport','dmAdd','dmRename','dmSave','dmDel']);
+const MUTATING_RPC_METHODS = new Set(['saveRows','delRow','delRows','deleteEntry','deleteEntries','importRows','banSave','banDel','banDelMany','hhSave','hhDel','hhDelMany','hhImport','dmAdd','dmRename','dmSave','dmDel','saveStaff','renameStaff','delStaff','saveXC']);
 function invalidateAppDataCaches() {
   DB_DATA = null;
   CRM_DATA = null;
   CRM_CACHE_MONTH = '';
+  MONTH_DATA_KEY = '';
   REVENUE_DATA_CACHE.clear();
   if (typeof CATS_LOADED !== 'undefined') CATS_LOADED = false;
+  // A product/order change also invalidates the linked grid cache, even when
+  // the current tab is different. The data is fetched again on next visit.
+  if (typeof GX !== 'undefined') {
+    if (GX.hh) GX.hh.loaded = false;
+    if (GX.ban) GX.ban.loaded = false;
+  }
   if (['db','crm','fn'].includes(CUR)) STALE = true;
 }
 const run = (f, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(value => {

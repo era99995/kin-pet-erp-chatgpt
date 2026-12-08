@@ -2297,11 +2297,24 @@
 <script>
 let T = null, U = null, M = { staff: [], rows: [], gio: {} }, R = [], W = {}, DB_DATA = null, REV_CHART = null;
 let CRM_DATA = null, CRM_VISIBLE_LIST = [], CRM_SCOPE = 'month', CRM_SORT = 'spend', CRM_FILTER = 'all';
+let CRM_CACHE_MONTH = '', MONTH_DATA_KEY = '', DB_CACHE_MONTH = '';
 let CRM_NAV_TARGET = null, CRM_RETURN_CONTEXT = null, CRM_NAV_IN_PROGRESS = false;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
-const run = (f, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler(e => {
+const MUTATING_RPC_METHODS = new Set(['saveRows','delRow','delRows','banSave','banDel','banDelMany','hhSave','hhDel','hhDelMany','hhImport','dmSave','dmDel']);
+function invalidateAppDataCaches() {
+  DB_DATA = null;
+  CRM_DATA = null;
+  CRM_CACHE_MONTH = '';
+  REVENUE_DATA_CACHE.clear();
+  if (typeof CATS_LOADED !== 'undefined') CATS_LOADED = false;
+  if (['db','crm','fn'].includes(CUR)) STALE = true;
+}
+const run = (f, ...a) => new Promise((ok, no) => google.script.run.withSuccessHandler(value => {
+  if (MUTATING_RPC_METHODS.has(f)) invalidateAppDataCaches();
+  ok(value);
+}).withFailureHandler(e => {
   if (String(e.message).indexOf('HET_PHIEN') >= 0) logout();
   no(e);
 })[f](T, ...a));
@@ -2779,10 +2792,12 @@ function tab(n) {
   CUR = n;
   toggleSidebar(false);
   renderMobileNavigation();
-  const rendered = draw();
-  // Các màn hình dùng chung snapshot theo tháng cần tải mới khi được mở lại.
-  if (!CRM_NAV_IN_PROGRESS && ['nhap', 'xc', 'nv'].includes(n)) {
-    liveReload().then(ok => { if (!ok) STALE = true; }).catch(() => { STALE = true; });
+  const needsMonth = ['nhap', 'xc', 'nv'].includes(n);
+  const rendered = needsMonth
+    ? ensureMonthData().then(() => draw())
+    : draw();
+  if (STALE && !CRM_NAV_IN_PROGRESS) {
+    Promise.resolve(rendered).then(() => liveReload().then(ok => { if (ok) STALE = false; })).catch(() => { STALE = true; });
   }
   run('logTab', TABN[n]).catch(() => {});
   return rendered;
@@ -2826,19 +2841,26 @@ document.addEventListener('keydown',e=>{
 
 function doLogout() { closeMobileMoreMenu(); if (T) run('logout').catch(() => {}); logout(); }
 
-async function load() {
+async function ensureMonthData(force = false) {
+  const month = thang();
+  if (!force && M && MONTH_DATA_KEY === month) return M;
+  M = await run('getMonth', month);
+  MONTH_DATA_KEY = month;
+  buildRows();
+  BG_SAVE_APPLIED.clear();
+  applyPendingBackgroundJobsToCache('service');
+  return M;
+}
+
+async function load(forceMonth = false) {
   try {
-    M = await run('getMonth', $('thang').value);
-    buildRows();
-    BG_SAVE_APPLIED.clear();
-    applyPendingBackgroundJobsToCache('service');
+    if (forceMonth || ['nhap', 'xc', 'nv'].includes(CUR)) await ensureMonthData(!!forceMonth);
     const rendered = draw();
     if (rendered && typeof rendered.then === 'function') await rendered;
   } catch (e) {
     alert(e.message);
   }
 }
-
 function draw() {
   $('page-title').textContent = TABN[CUR] || 'Kin Pet ERP';
   const allSections = ['db', 'crm', 'nhap', 'ban', 'hh', 'xc', 'nv', 'fn', 'bc', 'io', 'ql'];
@@ -2866,19 +2888,22 @@ function draw() {
 }
 
 /* ===== DASHBOARD, CRM & FINANCE (CHỈ SỐ THỰC TẾ) ===== */
-async function fetchDashData() {
+async function fetchDashData(force = false) {
+  const month = thang();
+  if (!force && DB_DATA && DB_CACHE_MONTH === month) return DB_DATA;
   $('db-loading').classList.remove('hide');
   try {
-    DB_DATA = await run('getDashboard', thang());
+    DB_DATA = await run('getDashboard', month);
+    DB_CACHE_MONTH = month;
   } finally {
     $('db-loading').classList.add('hide');
   }
   return DB_DATA;
 }
 
-async function loadDashboard() {
+async function loadDashboard(force = false) {
   try {
-    const d = await fetchDashData();
+    const [d] = await Promise.all([fetchDashData(force), renderRevenueTrend(force)]);
     const k = d.kpi;
 
     // 1. KPI Cards
@@ -2894,8 +2919,7 @@ async function loadDashboard() {
     $('kpi-inv').textContent = money(k.inventoryValue);
     $('kpi-inv-sub').textContent = `${k.totalProducts} mã SP (${k.totalStockQty} đơn vị) · Theo giá nhập`;
 
-    // 2. Biểu đồ tiền thực thu theo ngày giao dịch
-    await renderRevenueTrend();
+    // Biểu đồ đã được tải song song với dữ liệu KPI ở phía trên.
 
     // 3. Thống kê khách hàng giao dịch
     const topCusts = d.crm.list.slice(0, 4);
@@ -2964,6 +2988,7 @@ async function loadDashboard() {
 
 let REVENUE_PERIOD = 'week';
 let REVENUE_CUSTOM_RANGE = null;
+const REVENUE_DATA_CACHE = new Map();
 
 function revenueDateToIso(date) {
   return date.getFullYear() + '-' +
@@ -3119,16 +3144,22 @@ async function applyRevenueCustomRange() {
   }
 }
 
-async function renderRevenueTrend() {
+async function renderRevenueTrend(force = false) {
   const period = REVENUE_PERIOD || 'week';
   syncRevenuePeriodButtons();
 
-  let data;
-  if (period === 'custom') {
-    if (!REVENUE_CUSTOM_RANGE) return;
-    data = await run('getRevenueTrend', 'custom', REVENUE_CUSTOM_RANGE.startDate, REVENUE_CUSTOM_RANGE.endDate);
-  } else {
-    data = await run('getRevenueTrend', period);
+  const cacheKey = period === 'custom'
+    ? 'custom:' + (REVENUE_CUSTOM_RANGE ? REVENUE_CUSTOM_RANGE.startDate + ':' + REVENUE_CUSTOM_RANGE.endDate : '')
+    : period;
+  if (period === 'custom' && !REVENUE_CUSTOM_RANGE) return;
+  let data = !force ? REVENUE_DATA_CACHE.get(cacheKey) : null;
+  if (!data) {
+    if (period === 'custom') {
+      data = await run('getRevenueTrend', 'custom', REVENUE_CUSTOM_RANGE.startDate, REVENUE_CUSTOM_RANGE.endDate);
+    } else {
+      data = await run('getRevenueTrend', period);
+    }
+    REVENUE_DATA_CACHE.set(cacheKey, data);
   }
 
   $('db-revenue-total').textContent = money(data.total || 0);
@@ -3166,11 +3197,18 @@ async function renderRevenueTrend() {
 }
 
 let CRM_MENU_OPEN = '';
-async function loadCRM() {
+async function loadCRM(force = false) {
   const output = $('crm-out');
+  const month = thang();
+  if (!force && CRM_DATA && CRM_CACHE_MONTH === month) {
+    mobileResetList('crm');
+    renderCRM();
+    return;
+  }
   output.innerHTML = '<div class="crm-empty">Đang tải danh sách khách hàng...</div>';
   try {
-    CRM_DATA = await run('getCRMData', thang());
+    CRM_DATA = await run('getCRMData', month);
+    CRM_CACHE_MONTH = month;
     mobileResetList('crm');
     renderCRM();
   } catch (e) {
@@ -3251,7 +3289,7 @@ function renderCRM() {
     $('crm-out').innerHTML = '<div class="crm-empty">Không tìm thấy khách hàng phù hợp.</div>';
     return;
   }
-  const table = '<div class="desktop-data-table"><table class="t"><tr><th>STT</th><th>Tên khách hàng</th><th>Số điện thoại</th><th class="r">Dịch vụ</th><th class="r">Bán hàng</th><th class="r">Tổng chi tiêu</th><th class="r">Còn nợ</th><th class="r">Giao dịch gần nhất</th></tr>' +
+  const table = isMobileView() ? '' : '<div class="desktop-data-table"><table class="t"><tr><th>STT</th><th>Tên khách hàng</th><th>Số điện thoại</th><th class="r">Dịch vụ</th><th class="r">Bán hàng</th><th class="r">Tổng chi tiêu</th><th class="r">Còn nợ</th><th class="r">Giao dịch gần nhất</th></tr>' +
     list.map((c,i) => '<tr class="crm-click-row" tabindex="0" onclick="openCRMCustomer(' + i + ')" onkeydown="if(event.key===\'Enter\')openCRMCustomer(' + i + ')"><td>' + (i+1) + '</td><td><b>' + esc(c.ten) + '</b></td><td>' + (c.sdt ? esc(fmtPhone(c.sdt)) : '—') + '</td><td class="r">' + c.dvCount + '</td><td class="r">' + c.banCount + '</td><td class="r"><b>' + money(c.totalSpent) + '</b></td><td class="r">' + (c.debt > 0 ? '<span class="badge b-red">' + money(c.debt) + '</span>' : '<span class="badge b-green">0 đ</span>') + '</td><td class="r">' + crmFormatDate(c.lastDate) + '</td></tr>').join('') + '</table></div>';
 
   const visible = list.slice(0, mobileListLimit('crm', list.length));
@@ -3369,7 +3407,7 @@ async function navigateCRMTransaction(type, id, month, hasDebt, customerKey, cus
       $('thang').value = String(month);
       syncMonthDisplay('thang');
     }
-    if (type === 'dv') await load();
+    if (type === 'dv') await ensureMonthData(true);
     await tab(targetTab);
     if (type === 'dv') {
       const index = R.findIndex(row => String(row.id || '') === String(id));
@@ -4357,10 +4395,10 @@ function closeMobileRecord() {
   MOBILE_DETAIL=null;MOBILE_EDITOR=null;
 }
 
-async function loadFinance() {
+async function loadFinance(force = false) {
   $('fn-out').innerHTML = '<p class="hint">Đang tổng hợp dữ liệu tài chính...</p>';
   try {
-    const d = await fetchDashData();
+    const d = await fetchDashData(force);
     const k = d.kpi, b = d.finance.ban;
     const ptRows = Object.keys(b.pt).map(m => `<tr><td>${esc(m)}</td><td class="r"><b>${money(b.pt[m])}</b></td></tr>`).join('');
     $('fn-out').innerHTML = `
@@ -4411,7 +4449,7 @@ const thang = () => $('thang').value;
 async function addStaffQuick() { const n = prompt('Tên nhân viên mới (thêm vào tháng ' + thang() + '):'); if (!n) return; await addStaffReq(n); }
 async function addStaff() { await addStaffReq($('nv-new').value); $('nv-new').value = ''; }
 async function addStaffReq(n) { try { await run('saveStaff', thang(), { ten: n, tia: false, heso: 25000 }); await keepLoad(); } catch (e) { alert(e.message); $('nv-err').textContent = e.message; } }
-async function keepLoad() { M = await run('getMonth', thang()); draw(); }
+async function keepLoad() { await ensureMonthData(true); draw(); }
 function renderNV() {
   $('nv-out').innerHTML = '<div class="desktop-data-table"><table class="t"><tr><th>Tên · màu</th><th>Thợ tỉa</th><th>Lương/giờ</th><th></th></tr>' + M.staff.map((s, i) =>
     `<tr data-drop="${esc(s.ten)}"><td style="white-space:nowrap"><span class="gr" draggable="true" data-nv="${esc(s.ten)}" title="Kéo thả để hoán đổi vị trí">⠿</span><b>${esc(s.ten)}</b> <input type="color" value="${esc(s.mau)}" title="Màu nhân viên" style="width:32px;height:24px;padding:0;border:1px solid var(--border);border-radius:6px;vertical-align:middle;margin-left:6px" onchange="upd(${i},'mau',this.value)"></td><td><input type="checkbox" ${s.tia ? 'checked' : ''} onchange="upd(${i},'tia',this.checked)"></td><td><input type="number" value="${s.heso}" onchange="upd(${i},'heso',this.value)"></td><td style="white-space:nowrap"><button class="sec" onclick="renameStaff(${i})">✎ Sửa tên</button> <button class="sec" onclick="delStaff(${i})">Xóa khỏi tháng</button></td></tr>`).join('') + '</table></div>';
@@ -4420,7 +4458,7 @@ function renderNV() {
 async function renameStaff(i) {
   const s = M.staff[i], n = prompt('Tên mới cho "' + s.ten + '" (đổi trong tháng ' + thang() + '; đơn hàng và xếp ca của tháng cũng được đổi theo):', s.ten);
   if (n == null || n.trim() === '' || n.trim() === s.ten) return;
-  try { await run('renameStaff', thang(), s.ten, n.trim()); M = await run('getMonth', thang()); buildRows(); draw(); } catch (e) { alert(e.message); }
+  try { await run('renameStaff', thang(), s.ten, n.trim()); await ensureMonthData(true); draw(); } catch (e) { alert(e.message); }
 }
 async function upd(i, f, v) { const s = M.staff[i]; s[f] = v; try { await run('saveStaff', thang(), s); } catch (e) { alert(e.message); } }
 async function delStaff(i) {
@@ -4852,8 +4890,7 @@ async function liveReload() {
 
   // Tabs backed by the monthly dataset need a fresh snapshot before rendering.
   if (CUR === 'nhap' || CUR === 'xc' || CUR === 'nv') {
-    M = await run('getMonth', thang());
-    buildRows();
+    await ensureMonthData(true);
     if (CUR === 'nhap') {
       BG_SAVE_APPLIED.clear();
       applyPendingBackgroundJobsToCache('service');
@@ -4879,11 +4916,11 @@ async function liveReload() {
     await loadCats();
     if (isMobileView()) renderMobileInventory();
   } else if (CUR === 'db') {
-    await loadDashboard();
+    await loadDashboard(true);
   } else if (CUR === 'crm') {
-    await loadCRM();
+    await loadCRM(true);
   } else if (CUR === 'fn') {
-    await loadFinance();
+    await loadFinance(true);
   } else if (CUR === 'bc') {
     await loadBC();
   } else if (CUR === 'ql') {
@@ -4891,14 +4928,16 @@ async function liveReload() {
   }
   return true;
 }
+let LAST_POLL_AT = 0;
 async function poll() {
   if (PL || !T || document.hidden) return;
   PL = 1;
+  LAST_POLL_AT = Date.now();
   try {
     const r = await run('ping', thang(), meNow(), VER);
     if (VER === null) { VER = r.n; STALE = true; }
     else if (r.n !== VER) {
-      if (r.foreign || r.n < VER) STALE = true;
+      if (r.foreign || r.n < VER) { invalidateAppDataCaches(); STALE = true; }
       VER = r.n;
     }
     PEERS = r.others;
@@ -4912,7 +4951,10 @@ async function poll() {
   }
   finally { PL = 0; }
 }
-setInterval(poll, 2500);
+setInterval(() => {
+  if (isMobileView() && Date.now() - LAST_POLL_AT < 8000) return;
+  poll();
+}, 2500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
 /* ===== Bảng Excel dùng chung: Hàng hóa + Bán hàng ===== */
@@ -4940,7 +4982,7 @@ function ask(msg) {
   });
 }
 function Grid(cfg) {
-  const C = cfg.cols, G = { D: [], V: [], sel: null, ed: null, dirty: new Set(), saving: 0, sort: null, flt: {}, qt: null, drag: 0, fill: null, loaded: false, hist: [], rd: [] };
+  const C = cfg.cols, G = { D: [], V: [], sel: null, ed: null, dirty: new Set(), saving: 0, sort: null, flt: {}, qt: null, drag: 0, fill: null, loaded: false, gridReady: false, cacheNeedsRender: false, hist: [], rd: [] };
   let KK = 0; const IDS = {}; const nb = () => { const r = cfg.blank(G); r._k = ++KK; return r; };
   const root = $(cfg.id);
   root.innerHTML = '<div class="hint"><b class="s2"></b> <span class="s1"></span></div><div class="gw" tabindex="0" style="max-height:66vh"><table class="g" style="table-layout:fixed"><colgroup></colgroup><thead></thead><tbody></tbody></table></div>';
@@ -5031,6 +5073,11 @@ function Grid(cfg) {
   // Rebuild a filtered/sorted view without losing the active cell. Row indexes can
   // change when a blank row becomes a product, so retain each endpoint by its stable _k.
   G.refreshKeepingSelection = () => {
+    if (isMobileView()) {
+      G.V = [];
+      G.cacheNeedsRender = true;
+      return;
+    }
     const saved = G.sel && [G.sel.a, G.sel.b].map(([r, c]) => {
       const row = G.D[G.V[r]];
       return { key: row && row._k, r, c };
@@ -5058,6 +5105,7 @@ function Grid(cfg) {
       G.sel = null;
     }
     G.render();
+    G.cacheNeedsRender = false;
   };
   const sync = () => {
     G.tail(); G.V = G.V.filter(i => i < G.D.length);
@@ -5316,9 +5364,17 @@ function Grid(cfg) {
   };
   G.reload = async () => {
     if (G.ed || G.dirty.size || G.saving) return false;
-    G.D = await cfg.load(); G.D.forEach(r => { r._k = ++KK; IDS[r._k] = r.id; });
-    G.hist = []; G.rd = []; G.loaded = true; G.tail(); G.build(); G.head(); G.render();
-    G.cacheNeedsRender = false;
+    G.D = await cfg.load();
+    G.D.forEach(r => { r._k = ++KK; IDS[r._k] = r.id; });
+    G.hist = []; G.rd = []; G.loaded = true; G.gridReady = true; G.tail();
+    if (isMobileView()) {
+      G.V = [];
+      G.cacheNeedsRender = true;
+      if (cfg.sum) (cfg.sumEl ? $(cfg.sumEl) : s2).textContent = cfg.sum(G);
+    } else {
+      G.build(); G.head(); G.render();
+      G.cacheNeedsRender = false;
+    }
     return true;
   };
   // Update the in-memory dataset after a successful mobile save, without another Apps Script read.
@@ -5327,9 +5383,16 @@ function Grid(cfg) {
     const rows = G.D.filter(r => !empty(r)), blanks = G.D.filter(empty);
     if (compare) rows.sort(compare);
     G.D = rows.concat(blanks);
-    G.tail(); G.build(); G.hist = []; G.rd = [];
-    if (typeof isMobileView !== 'function' || !isMobileView()) { G.render(); G.cacheNeedsRender = false; }
-    else G.cacheNeedsRender = true;
+    G.tail(); G.hist = []; G.rd = [];
+    if (isMobileView()) {
+      G.V = [];
+      G.cacheNeedsRender = true;
+      if (cfg.sum) (cfg.sumEl ? $(cfg.sumEl) : s2).textContent = cfg.sum(G);
+    } else {
+      G.build();
+      G.render();
+      G.cacheNeedsRender = false;
+    }
     return true;
   };
   G.cacheUpsert = (row, compare) => {
@@ -5378,12 +5441,19 @@ function Grid(cfg) {
     gw.focus({preventScroll:true});
     return true;
   };
-  G.show = async () => { try { await G.reload(); } catch (e) { s1.textContent = '⚠ ' + e.message; } };
+  G.show = async () => {
+    try {
+      if (!G.loaded || !G.gridReady) await G.reload();
+      else if (!isMobileView() && G.cacheNeedsRender) {
+        G.build(); G.head(); G.render(); G.cacheNeedsRender = false;
+      }
+    } catch (e) { s1.textContent = '⚠ ' + e.message; }
+  };
   G.head(); return G;
 }
 
 const GX = {};
-let CATS = [], CAT = '';
+let CATS = [], CAT = '', CATS_LOADED = false;
 const HH_UNCATEGORIZED = '__HH_UNCATEGORIZED__';
 let HH_CATEGORY_REFRESH_TIMER = null;
 const vnd = n => money(n).replace(' đ', ' VNĐ');
@@ -5445,10 +5515,12 @@ GX.hh = Grid({
   load: () => run('hhList'), save: rows => run('hhSave', rows), del: id => run('hhDel', id), delMany: ids => run('hhDelMany', ids),
   sum: G => 'Tổng giá trị tồn kho: ' + vnd(G.D.filter(r => r.ten).reduce((a, r) => a + (+r.nhap || 0) * (+r.ton || 0), 0))
 });
-async function loadCats() {
+async function loadCats(force = false) {
+  if (CATS_LOADED && !force) { drawCats(); return; }
   try {
     const previousCategory = CAT;
     CATS = await run('dmList');
+    CATS_LOADED = true;
     drawCats();
     if (previousCategory !== CAT) hhSearch();
   } catch (e) {}
@@ -5615,7 +5687,9 @@ GX.ban = Grid({
 window.addEventListener('resize',()=>{
   if(isMobileView())return;
   [GX.ban,GX.hh].forEach(grid=>{
-    if(grid&&grid.cacheNeedsRender){grid.render();grid.cacheNeedsRender=false;}
+    if(grid&&grid.cacheNeedsRender){
+      grid.build(); grid.head(); grid.render(); grid.cacheNeedsRender=false;
+    }
   });
 });
 

@@ -2302,7 +2302,7 @@ let CRM_NAV_TARGET = null, CRM_RETURN_CONTEXT = null, CRM_NAV_IN_PROGRESS = fals
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const money = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' đ';
-const MUTATING_RPC_METHODS = new Set(['saveRows','delRow','delRows','banSave','banDel','banDelMany','hhSave','hhDel','hhDelMany','hhImport','dmSave','dmDel']);
+const MUTATING_RPC_METHODS = new Set(['saveRows','delRow','delRows','deleteEntry','deleteEntries','importRows','banSave','banDel','banDelMany','hhSave','hhDel','hhDelMany','hhImport','dmAdd','dmRename','dmSave','dmDel']);
 function invalidateAppDataCaches() {
   DB_DATA = null;
   CRM_DATA = null;
@@ -4164,7 +4164,7 @@ async function saveMobileEditorLegacy() {
       else await run('saveStaff',thang(),{ten,tia,heso,mau,ung:d.ung||0});
       if(renamed){
         // Renaming a staff member also changes historical transaction and shift references.
-        M=await run('getMonth',thang());buildRows();renderServiceRecords();
+        await ensureMonthData(true);renderServiceRecords();
       }else{
         const savedStaff={ten,tia,heso,mau,ung:d.ung||0};
         const staffIndex=M.staff.findIndex(x=>x.ten===ten|| (e.index!=null&&x.ten===d.ten));
@@ -5443,8 +5443,24 @@ function Grid(cfg) {
   };
   G.show = async () => {
     try {
-      if (!G.loaded || !G.gridReady) await G.reload();
-      else if (!isMobileView() && G.cacheNeedsRender) {
+      if (!G.loaded) {
+        await G.reload();
+      } else if (!G.gridReady) {
+        // Another grid (sales) may already have fetched this shared dataset.
+        // Initialize its IDs/view only once instead of making another server request.
+        G.D.forEach(r => {
+          if (r._k === undefined) { r._k = ++KK; IDS[r._k] = r.id; }
+        });
+        G.hist = []; G.rd = []; G.gridReady = true; G.tail();
+        if (isMobileView()) {
+          G.V = [];
+          G.cacheNeedsRender = true;
+          if (cfg.sum) (cfg.sumEl ? $(cfg.sumEl) : s2).textContent = cfg.sum(G);
+        } else {
+          G.build(); G.head(); G.render();
+          G.cacheNeedsRender = false;
+        }
+      } else if (!isMobileView() && G.cacheNeedsRender) {
         G.build(); G.head(); G.render(); G.cacheNeedsRender = false;
       }
     } catch (e) { s1.textContent = '⚠ ' + e.message; }
